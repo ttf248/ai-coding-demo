@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEGO® 体素微缩建筑工地沙盘 · 双场景交互实验室</title>
+  <style>
+    :root {
+      --bg-glass: rgba(18, 22, 31, 0.78);
+      --border-glass: rgba(255, 255, 255, 0.14);
+      --lego-yellow: #ffd500;
+      --lego-red: #e3000b;
+      --lego-blue: #0055bf;
+      --lego-green: #237841;
+      --text-main: #f3f6fa;
+      --text-muted: #a6b2c2;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d1017;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      color: var(--text-main);
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    /* Top HUD */
+    .hud-top {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+    .brand-card {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    .lego-badge {
+      width: 38px;
+      height: 38px;
+      background: var(--lego-red);
+      border: 2px solid #fff;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 11px;
+      letter-spacing: -0.5px;
+      color: #fff;
+      text-shadow: 1px 1px 0 #000;
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .status-pills {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2ecc71;
+      box-shadow: 0 0 8px #2ecc71;
+    }
+    .pill-btn {
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .pill-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--lego-yellow);
+      background: rgba(34, 42, 58, 0.9);
+    }
+    .pill-btn.active {
+      border-color: var(--lego-yellow);
+      color: var(--lego-yellow);
+    }
+    /* Bottom physical control hint bar */
+    .hud-bottom {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 20;
+      width: min(94vw, 860px);
+    }
+    .control-banner {
+      pointer-events: auto;
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 9px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      font-size: 12px;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ctrl-chip {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .ctrl-chip:hover {
+      background: rgba(255, 213, 0, 0.16);
+      border-color: var(--lego-yellow);
+    }
+    .ctrl-chip strong {
+      color: var(--lego-yellow);
+    }
+    .hint-text {
+      color: var(--text-muted);
+      font-size: 11.5px;
+    }
+    .kbd {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #fff;
+    }
+    /* Tooltip for 3D knob hover */
+    #knob-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(12, 15, 22, 0.92);
+      border: 1px solid var(--lego-yellow);
+      color: #fff;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      transform: translate(-50%, -135%);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      z-index: 30;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+    @media (max-width: 640px) {
+      .hud-top {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+      }
+      .brand-card {
+        padding: 8px 11px;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .control-banner {
+        padding: 8px 10px;
+        justify-content: center;
+      }
+      .hint-text {
+        display: none;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script defer src="../../../../assets/analytics.js"></script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-top">
+    <div class="brand-card">
+      <div class="lego-badge">LEGO<br>VOXEL</div>
+      <div>
+        <div class="brand-title">
+          <span>乐高体素微缩建筑工地沙盘</span>
+          <span id="scene-badge" style="font-size:11px;background:#0055bf;padding:2px 8px;border-radius:6px;">场景一：摩天楼综合工地</span>
+        </div>
+        <div class="brand-sub">InstancedMesh 凸粒积木渲染 · 桌前实体旋钮可点击 · 零穿模路径规划</div>
+      </div>
+    </div>
+
+    <div class="status-pills">
+      <div class="pill">
+        <span class="pill-dot" id="fps-dot"></span>
+        <span id="fps-label">60 FPS</span>
+        <span style="color:var(--text-muted)">|</span>
+        <span id="brick-count-label">0 颗粒</span>
+      </div>
+      <div class="pill pill-btn" id="time-pill" title="点击切换时段">
+        <span id="time-icon">☀️</span>
+        <span id="time-label">正午 12:00</span>
+      </div>
+      <div class="pill pill-btn" id="weather-pill" title="按空格键或点击切换暴雨天气">
+        <span id="weather-icon">🌤️</span>
+        <span id="weather-label">晴朗</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="control-banner">
+      <div class="ctrl-group">
+        <button class="ctrl-chip" id="btn-speed">⚙️ 机械速度: <strong id="val-speed">1.0x</strong></button>
+        <button class="ctrl-chip" id="btn-daynight">🌓 昼夜循环: <strong id="val-daynight">开启</strong></button>
+        <button class="ctrl-chip" id="btn-dust">💨 施工扬尘: <strong id="val-dust">中度</strong></button>
+        <button class="ctrl-chip" id="btn-scene">🏗️ 切换沙盘: <strong id="val-scene">摩天楼工地</strong></button>
+        <button class="ctrl-chip" id="btn-rain">🌧️ 暴雨模拟 (<span class="kbd">Space</span>): <strong id="val-rain">关闭</strong></button>
+      </div>
+      <div class="hint-text">
+        💡 可直接点击<strong>桌面前方实体旋钮/开关</strong> · 拖拽环视 · 滚轮缩放
+      </div>
+    </div>
+  </div>
+
+  <div id="knob-tooltip">旋钮</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+
+    // ============================================================================
+    // 1. 全局状态与沙盘参数
+    // ============================================================================
+    const STATE = {
+      speedLevels: [0, 0.5, 1.0, 2.0],
+      speedLabels: ['暂停 0x', '慢速 0.5x', '标准 1.0x', '全速 2.0x'],
+      speedIndex: 2,
+      get simSpeed() { return this.speedLevels[this.speedIndex]; },
+
+      dayNightAuto: true,
+      timeOfDay: 0.46, // 0.0~1.0: 0.22 黎明, 0.48 正午, 0.74 黄昏, 0.95 夜晚
+
+      dustLevels: [0.0, 0.55, 1.0, 1.7],
+      dustLabels: ['关闭', '轻度', '中度', '浓烈'],
+      dustIndex: 2,
+      get dustIntensity() { return this.dustLevels[this.dustIndex]; },
+
+      isRaining: false,
+      rainBlend: 0.0,
+
+      sceneIndex: 0, // 0: 摩天楼综合工地, 1: 跨江高架与地铁盾构枢纽 (新场景)
+      sceneNames: ['摩天楼工地', '跨江大桥与盾构新场景'],
+      sceneBadges: ['场景一：摩天楼综合工地', '场景二：跨江大桥与地铁盾构枢纽'],
+
+      nightFactor: 0.0,
+      lastInteractTime: performance.now()
+    };
+
+    // 沙盘边界：严格限制在 (-56 ~ 56, -38 ~ 38) 内
+    const BOARD = {
+      width: 116,
+      depth: 80,
+      halfW: 56,
+      halfD: 38,
+      baseY: 0
+    };
+
+    // 乐高经典配色表
+    const LEGO = {
+      RED: 0xe3000b,
+      DARK_RED: 0x901f1f,
+      YELLOW: 0xffd500,
+      ORANGE: 0xff7e14,
+      BLUE: 0x0055bf,
+      MEDIUM_BLUE: 0x4c9cd6,
+      NAVY: 0x19325a,
+      GREEN: 0x237841,
+      LIME: 0x9aca3c,
+      SAFETY_GREEN: 0x1e9e52,
+      WHITE: 0xf4f6f9,
+      LIGHT_GRAY: 0xa3abb6,
+      MID_GRAY: 0x6c737e,
+      DARK_GRAY: 0x3b4048,
+      ASPHALT: 0x2a2e35,
+      BLACK: 0x17191d,
+      TAN: 0xdec69c,
+      DARK_TAN: 0x9c8259,
+      EARTH_BROWN: 0x69462b,
+      MUD_BROWN: 0x4d311c,
+      SAND_BLUE: 0x688197,
+      CYAN_GLASS: 0x62c2e8,
+      WARM_GLOW: 0xffcf6b
+    };
+
+    // ============================================================================
+    // 2. 渲染器、场景与第三人平视人眼相机
+    // ============================================================================
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x88b9e6);
+    scene.fog = new THREE.FogExp2(0x88b9e6, 0.0022);
+
+    // 第三人平视人眼高度视角观察工作桌面上的整个沙盘
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.5, 450);
+    camera.position.set(0, 34, 96);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 4.5, 2);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.475; // 保持桌面之上平视到俯视
+    controls.minPolarAngle = 0.22;
+    controls.minDistance = 36;
+    controls.maxDistance = 155;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.42;
+
+    controls.addEventListener('start', () => {
+      STATE.lastInteractTime = performance.now();
+      controls.autoRotate = false;
+    });
+
+    // ============================================================================
+    // 3. 程序化纹理与乐高凸粒几何体生成器 (零外部资源)
+    // ============================================================================
+    function createWoodTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#331e12';
+      ctx.fillRect(0, 0, 512, 512);
+
+      for (let i = 0; i < 320; i++) {
+        const y = Math.random() * 512;
+        const h = 2 + Math.random() * 10;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(68, 39, 23, 0.35)' : 'rgba(22, 12, 7, 0.35)';
+        ctx.fillRect(0, y, 512, h);
+      }
+      // 木板拼接缝
+      ctx.strokeStyle = 'rgba(15, 8, 4, 0.65)';
+      ctx.lineWidth = 2;
+      for (let y = 64; y < 512; y += 64) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 2);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createBlueprintTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 360;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#0d47a1';
+      ctx.fillRect(0, 0, 512, 360);
+
+      // 网格线
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= 512; x += 24) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 360); ctx.stroke();
+      }
+      for (let y = 0; y <= 360; y += 24) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+      }
+
+      // 外框与建筑立面图
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(16, 16, 480, 328);
+
+      // 绘制乐高大厦立面草图
+      ctx.strokeRect(60, 60, 140, 230);
+      for (let y = 90; y < 280; y += 28) {
+        ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(200, y); ctx.stroke();
+      }
+      // 塔吊草图
+      ctx.beginPath();
+      ctx.moveTo(260, 290); ctx.lineTo(260, 55);
+      ctx.moveTo(210, 75); ctx.lineTo(395, 75);
+      ctx.moveTo(260, 55); ctx.lineTo(350, 75);
+      ctx.stroke();
+
+      // 图标栏
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText('LEGO VOXEL SITE PLAN - REV 4.2', 235, 295);
+      ctx.font = '12px monospace';
+      ctx.fillText('SCALE 1:100  |  60FPS INSTANCED', 235, 318);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createRulerTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#f7c600';
+      ctx.fillRect(0, 0, 512, 64);
+      ctx.fillStyle = '#1a1a1a';
+      for (let x = 8; x < 512; x += 8) {
+        const h = x % 40 === 0 ? 28 : (x % 20 === 0 ? 20 : 12);
+        ctx.fillRect(x, 0, 2, h);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createConsoleLabelTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 160;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#1c2028';
+      ctx.fillRect(0, 0, 1024, 160);
+      ctx.strokeStyle = '#ffd500';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, 1008, 144);
+
+      ctx.fillStyle = '#ffd500';
+      ctx.font = 'bold 24px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      const labels = ['① 设备速度 SPEED', '② 昼夜循环 DAY/NIGHT', '③ 扬尘浓度 DUST', '④ 沙盘场景 SCENE', '⑤ 暴雨模拟 STORM'];
+      const xs = [125, 315, 512, 710, 900];
+      labels.forEach((txt, i) => {
+        ctx.fillText(txt, xs[i], 130);
+      });
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // 创建带顶部乐高凸粒 (Stud) 的单颗粒基础几何体 (1x1x1)
+    function createLegoBrickUnitGeometry() {
+      const box = new THREE.BoxGeometry(0.985, 1.0, 0.985);
+      box.translate(0, 0.5, 0);
+      const stud = new THREE.CylinderGeometry(0.31, 0.31, 0.2, 12);
+      stud.translate(0, 1.1, 0);
+      return BufferGeometryUtils.mergeGeometries([box, stud], false);
+    }
+
+    // 创建用于动态机械拼装的 (w x h x d) 乐高积木块几何体（顶面自动铺满凸粒）
+    const legoPartGeoCache = new Map();
+    function getLegoPartGeometry(w, h, d, withStuds = true) {
+      const key = `${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}_${withStuds}`;
+      if (legoPartGeoCache.has(key)) return legoPartGeoCache.get(key);
+
+      const parts = [];
+      const baseBox = new THREE.BoxGeometry(w - 0.03, h, d - 0.03);
+      baseBox.translate(0, h / 2, 0);
+      parts.push(baseBox);
+
+      if (withStuds) {
+        const cols = Math.max(1, Math.round(w));
+        const rows = Math.max(1, Math.round(d));
+        const stepX = w / cols;
+        const stepZ = d / rows;
+        for (let ix = 0; ix < cols; ix++) {
+          for (let iz = 0; iz < rows; iz++) {
+            const stud = new THREE.CylinderGeometry(0.29 * Math.min(stepX, stepZ), 0.29 * Math.min(stepX, stepZ), 0.18, 10);
+            const sx = -w / 2 + stepX * (ix + 0.5);
+            const sz = -d / 2 + stepZ * (iz + 0.5);
+            stud.translate(sx, h + 0.09, sz);
+            parts.push(stud);
+          }
+        }
+      }
+      const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+      legoPartGeoCache.set(key, merged);
+      return merged;
+    }
+
+    const legoMatCache = new Map();
+    function getLegoMaterial(hexColor, options = {}) {
+      const key = `${hexColor}_${options.transparent || false}_${options.emissive || 0}`;
+      if (legoMatCache.has(key)) return legoMatCache.get(key);
+      const mat = new THREE.MeshStandardMaterial({
+        color: hexColor,
+        roughness: options.roughness ?? 0.24,
+        metalness: options.metalness ?? 0.06,
+        transparent: !!options.transparent,
+        opacity: options.opacity ?? 1.0,
+        emissive: options.emissive ? new THREE.Color(options.emissive) : new THREE.Color(0x000000),
+        emissiveIntensity: options.emissiveIntensity ?? 0.0
+      });
+      legoMatCache.set(key, mat);
+      return mat;
+    }
+
+    function createLegoPartMesh(w, h, d, hexColor, withStuds = true, matOptions = {}) {
+      const geo = getLegoPartGeometry(w, h, d, withStuds);
+      const mat = getLegoMaterial(hexColor, matOptions);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    // ============================================================================
+    // 4. 乐高体素批量实例化构建器 (LegoInstancedBuilder)
+    // ============================================================================
+    class LegoInstancedBuilder {
+      constructor(maxSolid = 30000, maxGlass = 4000, maxGlow = 2000) {
+        this.maxSolid = maxSolid;
+        this.maxGlass = maxGlass;
+        this.maxGlow = maxGlow;
+        this.solidList = [];
+        this.glassList = [];
+        this.glowList = [];
+        this.group = new THREE.Group();
+      }
+
+      clear() {
+        this.solidList.length = 0;
+        this.glassList.length = 0;
+        this.glowList.length = 0;
+        while (this.group.children.length > 0) {
+          const c = this.group.children.pop();
+          if (c.dispose) c.dispose();
+        }
+      }
+
+      // 添加单个 1x1x1 乐高颗粒 (x, y, z 为整数或浮点网格坐标)
+      addVoxel(x, y, z, colorHex, kind = 'solid', sx = 1, sy = 1, sz = 1, ry = 0) {
+        // 严格边界裁剪：确保全部工地元素限定在沙盘桌面范围之内
+        if (Math.abs(x) > BOARD.halfW + 1 || Math.abs(z) > BOARD.halfD + 1) return;
+        const item = { x, y, z, colorHex, sx, sy, sz, ry };
+        if (kind === 'glass') this.glassList.push(item);
+        else if (kind === 'glow') this.glowList.push(item);
+        else this.solidList.push(item);
+      }
+
+      // 批量填充积木长方体区域 [x0, y0, z0] 为起点，尺寸 (w, h, d)
+      addBox(x0, y0, z0, w, h, d, colorHex, kind = 'solid', hollow = false) {
+        for (let dy = 0; dy < h; dy++) {
+          for (let dx = 0; dx < w; dx++) {
+            for (let dz = 0; dz < d; dz++) {
+              if (hollow && dx > 0 && dx < w - 1 && dz > 0 && dz < d - 1 && dy < h - 1) continue;
+              this.addVoxel(x0 + dx, y0 + dy, z0 + dz, colorHex, kind);
+            }
+          }
+        }
+      }
+
+      // 快速添加长条形积木梁 (1个缩放后的凸粒块，节省实例数又保持凸粒感)
+      addBeam(cx, y0, cz, sx, sy, sz, colorHex, kind = 'solid', ry = 0) {
+        if (Math.abs(cx) > BOARD.halfW + 1 || Math.abs(cz) > BOARD.halfD + 1) return;
+        this.addVoxel(cx, y0, cz, colorHex, kind, sx, sy, sz, ry);
+      }
+
+      build() {
+        const unitGeo = createLegoBrickUnitGeometry();
+        const dummy = new THREE.Object3D();
+        const color = new THREE.Color();
+
+        // 1) 实心 ABS 塑料乐高积木材质
+        this.solidMat = new THREE.MeshStandardMaterial({
+          roughness: 0.24,
+          metalness: 0.05
+        });
+        const solidCount = Math.min(this.solidList.length, this.maxSolid);
+        const solidMesh = new THREE.InstancedMesh(unitGeo, this.solidMat, solidCount);
+        solidMesh.castShadow = true;
+        solidMesh.receiveShadow = true;
+
+        for (let i = 0; i < solidCount; i++) {
+          const it = this.solidList[i];
+          dummy.position.set(it.x, it.y, it.z);
+          dummy.rotation.set(0, it.ry, 0);
+          dummy.scale.set(it.sx, it.sy, it.sz);
+          dummy.updateMatrix();
+          solidMesh.setMatrixAt(i, dummy.matrix);
+          color.setHex(it.colorHex);
+          solidMesh.setColorAt(i, color);
+        }
+        solidMesh.instanceMatrix.needsUpdate = true;
+        if (solidMesh.instanceColor) solidMesh.instanceColor.needsUpdate = true;
+        this.group.add(solidMesh);
+
+        // 2) 半透明乐高玻璃幕墙积木
+        if (this.glassList.length > 0) {
+          this.glassMat = new THREE.MeshPhysicalMaterial({
+            roughness: 0.12,
+            metalness: 0.05,
+            transparent: true,
+            opacity: 0.62,
+            transmission: 0.35
+          });
+          const glassCount = Math.min(this.glassList.length, this.maxGlass);
+          const glassMesh = new THREE.InstancedMesh(unitGeo, this.glassMat, glassCount);
+          glassMesh.castShadow = true;
+          glassMesh.receiveShadow = true;
+          for (let i = 0; i < glassCount; i++) {
+            const it = this.glassList[i];
+            dummy.position.set(it.x, it.y, it.z);
+            dummy.rotation.set(0, it.ry, 0);
+            dummy.scale.set(it.sx, it.sy, it.sz);
+            dummy.updateMatrix();
+            glassMesh.setMatrixAt(i, dummy.matrix);
+            color.setHex(it.colorHex);
+            glassMesh.setColorAt(i, color);
+          }
+          glassMesh.instanceMatrix.needsUpdate = true;
+          if (glassMesh.instanceColor) glassMesh.instanceColor.needsUpdate = true;
+          this.group.add(glassMesh);
+        }
+
+        // 3) 自发光暖黄灯光/警示灯乐高积木
+        if (this.glowList.length > 0) {
+          this.glowMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: new THREE.Color(0xffb84d),
+            emissiveIntensity: 1.4,
+            roughness: 0.2
+          });
+          const glowCount = Math.min(this.glowList.length, this.maxGlow);
+          const glowMesh = new THREE.InstancedMesh(unitGeo, this.glowMat, glowCount);
+          for (let i = 0; i < glowCount; i++) {
+            const it = this.glowList[i];
+            dummy.position.set(it.x, it.y, it.z);
+            dummy.rotation.set(0, it.ry, 0);
+            dummy.scale.set(it.sx, it.sy, it.sz);
+            dummy.updateMatrix();
+            glowMesh.setMatrixAt(i, dummy.matrix);
+            color.setHex(it.colorHex);
+            glowMesh.setColorAt(i, color);
+          }
+          glowMesh.instanceMatrix.needsUpdate = true;
+          if (glowMesh.instanceColor) glowMesh.instanceColor.needsUpdate = true;
+          this.group.add(glowMesh);
+        }
+
+        const totalBricks = solidCount + this.glassList.length + this.glowList.length;
+        document.getElementById('brick-count-label').textContent = `${totalBricks.toLocaleString()} 乐高颗粒`;
+      }
+    }
+
+    const legoBuilder = new LegoInstancedBuilder();
+    scene.add(legoBuilder.group);
+
+    // ============================================================================
+    // 5. 室内深色实木工作桌面、桌面周边摆件 & 实体控制旋钮开关
+    // ============================================================================
+    const deskGroup = new THREE.Group();
+    scene.add(deskGroup);
+
+    const interactiveKnobs = []; // 存放供 Raycaster 点击的实体旋钮与拨杆
+    const knobVisuals = {};
+
+    function buildDeskAndProps() {
+      // 5.1 深色实木工作桌面
+      const woodTex = createWoodTexture();
+      const deskGeo = new THREE.BoxGeometry(230, 5, 160);
+      const deskMat = new THREE.MeshStandardMaterial({
+        map: woodTex,
+        roughness: 0.48,
+        metalness: 0.05
+      });
+      const deskMesh = new THREE.Mesh(deskGeo, deskMat);
+      deskMesh.position.set(0, -3.5, 4);
+      deskMesh.receiveShadow = true;
+      deskGroup.add(deskMesh);
+
+      // 5.2 沙盘深色橡木底座边框与绿色乐高底板
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e222a, roughness: 0.35, metalness: 0.2 });
+      const basePlate = new THREE.Mesh(new THREE.BoxGeometry(BOARD.width + 4, 1.4, BOARD.depth + 4), frameMat);
+      basePlate.position.set(0, -0.7, 0);
+      basePlate.castShadow = true;
+      basePlate.receiveShadow = true;
+      deskGroup.add(basePlate);
+
+      // 沙盘主地面（支持暴雨湿滑反光材质切换）
+      const groundMat = new THREE.MeshStandardMaterial({
+        color: 0x383d45,
+        roughness: 0.65,
+        metalness: 0.08
+      });
+      knobVisuals.groundMat = groundMat;
+      const groundPlate = new THREE.Mesh(new THREE.BoxGeometry(BOARD.width, 0.4, BOARD.depth), groundMat);
+      groundPlate.position.set(0, -0.15, 0);
+      groundPlate.receiveShadow = true;
+      deskGroup.add(groundPlate);
+
+      // 5.3 桌面左前角：散落蓝图图纸 + 压图块
+      const bpTex = createBlueprintTexture();
+      const bpMat = new THREE.MeshStandardMaterial({ map: bpTex, roughness: 0.55 });
+      const bpSheet1 = new THREE.Mesh(new THREE.BoxGeometry(28, 0.12, 20), bpMat);
+      bpSheet1.position.set(-76, -0.92, 32);
+      bpSheet1.rotation.y = 0.22;
+      bpSheet1.castShadow = true;
+      bpSheet1.receiveShadow = true;
+      deskGroup.add(bpSheet1);
+
+      const bpSheet2 = new THREE.Mesh(new THREE.BoxGeometry(26, 0.1, 18), bpMat);
+      bpSheet2.position.set(-79, -0.96, 28);
+      bpSheet2.rotation.y = 0.06;
+      bpSheet2.receiveShadow = true;
+      deskGroup.add(bpSheet2);
+
+      // 卷起的蓝图筒
+      const rollGeo = new THREE.CylinderGeometry(1.1, 1.1, 22, 20);
+      rollGeo.rotateZ(Math.PI / 2);
+      const rollMesh = new THREE.Mesh(rollGeo, new THREE.MeshStandardMaterial({ color: 0x1565c0, roughness: 0.4 }));
+      rollMesh.position.set(-75, 0.1, 18);
+      rollMesh.rotation.y = 0.18;
+      rollMesh.castShadow = true;
+      deskGroup.add(rollMesh);
+
+      // 5.4 桌面左侧：黄色钢卷尺 + 伸出的刻度尺条
+      const tapeGroup = new THREE.Group();
+      tapeGroup.position.set(-74, -1.0, -10);
+      tapeGroup.rotation.y = -0.35;
+      const tapeBody = new THREE.Mesh(
+        new THREE.BoxGeometry(7.5, 6.2, 3.4),
+        new THREE.MeshStandardMaterial({ color: 0xffb300, roughness: 0.3, metalness: 0.1 })
+      );
+      tapeBody.position.y = 3.1;
+      tapeBody.castShadow = true;
+      tapeGroup.add(tapeBody);
+
+      const tapeGrip = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.4, 2.4, 3.6, 20),
+        new THREE.MeshStandardMaterial({ color: 0x22252a, roughness: 0.5 })
+      );
+      tapeGrip.rotation.x = Math.PI / 2;
+      tapeGrip.position.set(0, 3.1, 0);
+      tapeGroup.add(tapeGrip);
+
+      const bladeTex = createRulerTexture();
+      const bladeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(24, 0.08, 1.8),
+        new THREE.MeshStandardMaterial({ map: bladeTex, roughness: 0.25, metalness: 0.6 })
+      );
+      bladeMesh.position.set(14, 0.15, 0);
+      bladeMesh.castShadow = true;
+      tapeGroup.add(bladeMesh);
+
+      const hookMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 0.7, 1.9),
+        new THREE.MeshStandardMaterial({ color: 0xd0d5dd, metalness: 0.85, roughness: 0.2 })
+      );
+      hookMesh.position.set(26, 0.2, 0);
+      tapeGroup.add(hookMesh);
+      deskGroup.add(tapeGroup);
+
+      // 5.5 桌面右前角：工程黄色安全帽摆件
+      const helmetGroup = new THREE.Group();
+      helmetGroup.position.set(78, -1.0, 26);
+      helmetGroup.rotation.y = -0.45;
+      const helmetMat = new THREE.MeshStandardMaterial({ color: 0xffc400, roughness: 0.18, metalness: 0.08 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(7.5, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), helmetMat);
+      dome.position.y = 0.6;
+      dome.castShadow = true;
+      helmetGroup.add(dome);
+
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 9.2, 0.6, 28), helmetMat);
+      brim.position.set(0.8, 0.6, 0);
+      brim.scale.set(1.12, 1, 0.96);
+      brim.castShadow = true;
+      helmetGroup.add(brim);
+
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.4, 1.6), helmetMat);
+      ridge.position.set(0, 7.6, 0);
+      helmetGroup.add(ridge);
+
+      // 安全帽正面红白乐高标志贴章
+      const badge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 2.2, 3.2),
+        new THREE.MeshStandardMaterial({ color: 0xe3000b, roughness: 0.3 })
+      );
+      badge.position.set(7.1, 3.5, 0);
+      helmetGroup.add(badge);
+      deskGroup.add(helmetGroup);
+
+      // 5.6 桌面右后侧：铝合金金属水平仪 (带荧光绿气泡管)
+      const levelGroup = new THREE.Group();
+      levelGroup.position.set(76, -1.0, -14);
+      levelGroup.rotation.y = 0.22;
+      const metalBody = new THREE.Mesh(
+        new THREE.BoxGeometry(28, 2.8, 1.8),
+        new THREE.MeshStandardMaterial({ color: 0xc2cad6, metalness: 0.82, roughness: 0.22 })
+      );
+      metalBody.position.y = 1.4;
+      metalBody.castShadow = true;
+      levelGroup.add(metalBody);
+
+      // 两端黑色防撞包胶
+      for (const side of [-14.2, 14.2]) {
+        const cap = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 3.0, 2.0),
+          new THREE.MeshStandardMaterial({ color: 0x1e2229, roughness: 0.6 })
+        );
+        cap.position.set(side, 1.4, 0);
+        levelGroup.add(cap);
+      }
+      // 中央荧光绿水平气泡管
+      const vial = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.45, 3.6, 14),
+        new THREE.MeshStandardMaterial({
+          color: 0xaaff00,
+          emissive: 0x66cc00,
+          emissiveIntensity: 0.6,
+          roughness: 0.1
+        })
+      );
+      vial.rotation.z = Math.PI / 2;
+      vial.position.set(0, 2.75, 0);
+      levelGroup.add(vial);
+      deskGroup.add(levelGroup);
+
+      // 5.7 桌面前方中央：实体模拟控制旋钮开关面板 (支持鼠标点击直接操作)
+      const consoleGroup = new THREE.Group();
+      consoleGroup.position.set(0, -1.0, 48.5);
+      deskGroup.add(consoleGroup);
+
+      const panelBase = new THREE.Mesh(
+        new THREE.BoxGeometry(48, 2.2, 9.5),
+        new THREE.MeshStandardMaterial({ color: 0x222731, roughness: 0.35, metalness: 0.45 })
+      );
+      panelBase.position.y = 1.1;
+      panelBase.castShadow = true;
+      panelBase.receiveShadow = true;
+      consoleGroup.add(panelBase);
+
+      const labelPlate = new THREE.Mesh(
+        new THREE.PlaneGeometry(45, 7.2),
+        new THREE.MeshStandardMaterial({ map: createConsoleLabelTexture(), roughness: 0.4 })
+      );
+      labelPlate.rotation.x = -Math.PI / 2;
+      labelPlate.position.set(0, 2.22, 0.3);
+      consoleGroup.add(labelPlate);
+
+      const knobPositions = [-16.8, -8.4, 0, 8.4, 16.8];
+      const knobActions = ['speed', 'daynight', 'dust', 'scene', 'rain'];
+      const knobTitles = [
+        '点击旋钮：调节工地设备运行速度',
+        '点击拨杆：开关昼夜循环 / 切换天色',
+        '点击旋钮：切换施工尘土强度',
+        '点击拨杆：切换双沙盘场景 (摩天楼 / 跨江大桥)',
+        '点击按钮：触发/关闭模拟暴雨天气 (Space)'
+      ];
+      const knobColors = [LEGO.YELLOW, LEGO.BLUE, LEGO.ORANGE, LEGO.GREEN, LEGO.RED];
+
+      knobPositions.forEach((kx, idx) => {
+        const kHolder = new THREE.Group();
+        kHolder.position.set(kx, 2.2, -0.8);
+        consoleGroup.add(kHolder);
+
+        // 底座金属环
+        const ring = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.1, 2.3, 0.4, 24),
+          new THREE.MeshStandardMaterial({ color: 0x8e96a3, metalness: 0.75, roughness: 0.25 })
+        );
+        ring.position.y = 0.2;
+        kHolder.add(ring);
+
+        // 可旋转/按下的乐高风旋钮主体
+        const rotor = new THREE.Group();
+        rotor.position.y = 0.4;
+        kHolder.add(rotor);
+
+        const cylinder = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.65, 1.75, 1.3, 20),
+          new THREE.MeshStandardMaterial({ color: knobColors[idx], roughness: 0.25, metalness: 0.1 })
+        );
+        cylinder.position.y = 0.65;
+        cylinder.castShadow = true;
+        rotor.add(cylinder);
+
+        // 顶部指针条
+        const pointer = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.3, 1.45),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.3 })
+        );
+        pointer.position.set(0, 1.35, -0.35);
+        rotor.add(pointer);
+
+        // 状态指示灯
+        const led = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 12, 12),
+          new THREE.MeshStandardMaterial({
+            color: 0x00ff88,
+            emissive: 0x00ff66,
+            emissiveIntensity: 1.5
+          })
+        );
+        led.position.set(0, 0.2, -2.5);
+        kHolder.add(led);
+
+        const hitBox = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.5, 2.5, 2.6, 16),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitBox.position.y = 1.2;
+        hitBox.userData = {
+          action: knobActions[idx],
+          title: knobTitles[idx],
+          rotor,
+          led
+        };
+        kHolder.add(hitBox);
+        interactiveKnobs.push(hitBox);
+        knobVisuals[knobActions[idx]] = { rotor, led };
+      });
+    }
+
+    buildDeskAndProps();
+
+    // ============================================================================
+    // 6. 两种乐高工地沙盘场景的静态积木搭建
+    // ============================================================================
+    const siteStaticAttachments = new THREE.Group(); // 存放路灯光源、探照灯光晕等非实例化辅助节点
+    scene.add(siteStaticAttachments);
+
+    // 供夜晚点亮的工地灯具列表
+    const siteSpotLights = [];
+
+    // 6.1 公共沙盘外围：乐高施工围挡、警示彩旗、出入口大门、临时水电杆、照明灯柱
+    function buildPerimeterAndUtilities(b) {
+      // 四周蓝白装配式乐高施工围挡 (留出南侧出入口 x: -8 ~ 8)
+      const minX = -54, maxX = 54, minZ = -36, maxZ = 36;
+
+      // 北侧与南侧围挡
+      for (let x = minX; x <= maxX; x++) {
+        // 北侧完整
+        const isPostN = (x - minX) % 6 === 0;
+        b.addVoxel(x, 0, minZ, LEGO.DARK_GRAY);
+        b.addVoxel(x, 1, minZ, isPostN ? LEGO.BLUE : LEGO.WHITE);
+        b.addVoxel(x, 2, minZ, isPostN ? LEGO.BLUE : LEGO.WHITE);
+        if (isPostN) b.addVoxel(x, 3, minZ, LEGO.YELLOW);
+
+        // 南侧留出施工大门 (-9 ~ 9)
+        if (x < -9 || x > 9) {
+          const isPostS = (x - minX) % 6 === 0;
+          b.addVoxel(x, 0, maxZ, LEGO.DARK_GRAY);
+          b.addVoxel(x, 1, maxZ, isPostS ? LEGO.BLUE : LEGO.WHITE);
+          b.addVoxel(x, 2, maxZ, isPostS ? LEGO.BLUE : LEGO.WHITE);
+          if (isPostS) b.addVoxel(x, 3, maxZ, LEGO.YELLOW);
+        }
+      }
+
+      // 西侧与东侧围挡
+      for (let z = minZ + 1; z < maxZ; z++) {
+        const isPost = (z - minZ) % 6 === 0;
+        for (const x of [minX, maxX]) {
+          b.addVoxel(x, 0, z, LEGO.DARK_GRAY);
+          b.addVoxel(x, 1, z, isPost ? LEGO.BLUE : LEGO.WHITE);
+          b.addVoxel(x, 2, z, isPost ? LEGO.BLUE : LEGO.WHITE);
+          if (isPost) b.addVoxel(x, 3, z, LEGO.YELLOW);
+        }
+      }
+
+      // 警示彩旗串 (红黄蓝绿交替悬挂在围挡上方)
+      const flagColors = [LEGO.RED, LEGO.YELLOW, LEGO.ORANGE, LEGO.LIME];
+      let fIdx = 0;
+      for (let x = minX + 2; x <= maxX - 2; x += 3) {
+        b.addVoxel(x, 3, minZ, flagColors[fIdx++ % 4]);
+        if (x < -11 || x > 11) b.addVoxel(x, 3, maxZ, flagColors[fIdx++ % 4]);
+      }
+
+      // 南侧施工围挡大门：龙门架 + 保安岗亭 + 电动道闸 + 安全警示标识牌
+      b.addBox(-10, 0, maxZ - 1, 2, 8, 2, LEGO.BLUE);
+      b.addBox(8, 0, maxZ - 1, 2, 8, 2, LEGO.BLUE);
+      // 门楣横梁 (红黄乐高条纹)
+      b.addBox(-10, 8, maxZ - 1, 20, 2, 2, LEGO.RED);
+      for (let x = -8; x <= 6; x += 3) {
+        b.addVoxel(x, 9, maxZ, LEGO.YELLOW);
+        b.addVoxel(x, 8, maxZ, LEGO.WHITE);
+      }
+      // 施工指示灯 (大门两侧闪烁暖光块)
+      b.addVoxel(-9, 10, maxZ, LEGO.WARM_GLOW, 'glow');
+      b.addVoxel(8, 10, maxZ, LEGO.WARM_GLOW, 'glow');
+
+      // 红白升降道闸杆
+      for (let x = -7; x <= -1; x++) {
+        b.addVoxel(x, 2, maxZ, x % 2 === 0 ? LEGO.RED : LEGO.WHITE);
+      }
+
+      // 门卫安保亭与黄黑安全警示标识牌
+      b.addBox(-15, 0, maxZ - 5, 4, 4, 4, LEGO.WHITE);
+      b.addBox(-15, 4, maxZ - 5, 4, 1, 4, LEGO.BLUE);
+      b.addVoxel(-13, 2, maxZ - 2, LEGO.CYAN_GLASS, 'glass');
+      b.addVoxel(-13, 3, maxZ - 3, LEGO.WARM_GLOW, 'glow');
+
+      // 安全警示牌立柱
+      b.addBox(11, 0, maxZ - 2, 3, 4, 1, LEGO.YELLOW);
+      b.addVoxel(12, 2, maxZ - 2, LEGO.BLACK);
+
+      // 临时水电杆与架空电缆 (沿北侧和西侧布置 6 根水泥电线杆)
+      const poleCoords = [[-48, -32], [-24, -32], [0, -32], [24, -32], [48, -32]];
+      poleCoords.forEach(([px, pz]) => {
+        b.addBox(px, 0, pz, 1, 11, 1, LEGO.MID_GRAY);
+        b.addBox(px - 1, 9, pz, 3, 1, 1, LEGO.DARK_GRAY);
+        b.addVoxel(px - 1, 10, pz, LEGO.CYAN_GLASS, 'glass'); // 瓷瓶绝缘子
+        b.addVoxel(px + 1, 10, pz, LEGO.CYAN_GLASS, 'glass');
+      });
+
+      // 工地四角高杆探照灯塔
+      const lightTowers = [[-50, -30], [50, -30], [-50, 30], [50, 30], [0, -28], [0, 30]];
+      lightTowers.forEach(([lx, lz]) => {
+        b.addBox(lx, 0, lz, 1, 12, 1, LEGO.DARK_GRAY);
+        b.addBox(lx - 1, 12, lz, 3, 1, 1, LEGO.YELLOW);
+        b.addVoxel(lx, 12, lz, LEGO.WARM_GLOW, 'glow');
+
+        // 附加体积光晕 Sprite 与点光源
+        const bulbLight = new THREE.PointLight(0xffb84d, 0, 38, 1.6);
+        bulbLight.position.set(lx, 13, lz);
+        siteStaticAttachments.add(bulbLight);
+        siteSpotLights.push(bulbLight);
+
+        const halo = createGlowHaloMesh(4.8, 0xffc266);
+        halo.position.set(lx, 12.6, lz);
+        siteStaticAttachments.add(halo);
+        bulbLight.userData.halo = halo;
+      });
+    }
+
+    // 6.2 场景一：摩天大楼基坑与综合施工工地 (默认主场景)
+    function buildSceneSkyscraper(b) {
+      buildPerimeterAndUtilities(b);
+
+      // A. 环形临时施工道路 (宽 7 格的灰黑色沥青积木 + 黄白标线，卡车与搅拌车在此环线上零碰撞行驶)
+      // 环线中心轴: X = -28 ~ 28, Z = -20 ~ 20
+      for (let x = -32; x <= 32; x++) {
+        for (let z = -24; z <= 24; z++) {
+          const onNorth = z >= -24 && z <= -17 && x >= -32 && x <= 32;
+          const onSouth = z >= 17 && z <= 24 && x >= -32 && x <= 32;
+          const onWest = x >= -32 && x <= -25 && z >= -24 && z <= 24;
+          const onEast = x >= 25 && x <= 32 && z >= -24 && z <= 24;
+          const onGateLink = x >= -5 && x <= 4 && z >= 24 && z <= 35;
+          if (onNorth || onSouth || onWest || onEast || onGateLink) {
+            const isCenterLine =
+              (z === -20 && x % 4 < 2 && Math.abs(x) < 26) ||
+              (z === 20 && x % 4 < 2 && Math.abs(x) < 26) ||
+              (x === -28 && z % 4 < 2 && Math.abs(z) < 18) ||
+              (x === 28 && z % 4 < 2 && Math.abs(z) < 18);
+            b.addVoxel(x, 0, z, isCenterLine ? LEGO.YELLOW : LEGO.ASPHALT);
+          }
+        }
+      }
+
+      // B. 基坑开挖区 (西侧内圈 X: -23 ~ -4, Z: -14 ~ 14)：阶梯状乐高土方层与基坑支护桩
+      for (let x = -23; x <= -4; x++) {
+        for (let z = -14; z <= 14; z++) {
+          const distEdge = Math.min(x - (-23), -4 - x, z - (-14), 14 - z);
+          if (distEdge === 0) {
+            // 基坑边坡灰白色混凝土支护冠梁 + 黄黑护栏
+            b.addVoxel(x, 0, z, LEGO.LIGHT_GRAY);
+            if ((x + z) % 2 === 0) b.addVoxel(x, 1, z, LEGO.YELLOW);
+          } else if (distEdge <= 2) {
+            b.addVoxel(x, 0, z, LEGO.DARK_TAN);
+          } else if (distEdge <= 4) {
+            b.addVoxel(x, -0.4, z, LEGO.EARTH_BROWN);
+          } else {
+            // 坑底垫层与降水集水井
+            b.addVoxel(x, -0.8, z, (x === -14 && z === 0) ? LEGO.MEDIUM_BLUE : LEGO.MUD_BROWN);
+          }
+        }
+      }
+      // 基坑内待开挖土堆岛
+      b.addBox(-17, 0, -5, 6, 2, 7, LEGO.EARTH_BROWN);
+      b.addBox(-16, 2, -4, 4, 1, 5, LEGO.DARK_TAN);
+
+      // C. 在建高层楼房基座与乐高模块化大厦主体 (东侧内圈 X: 0 ~ 22, Z: -14 ~ 14)
+      // 充分发挥乐高积木颗粒感：筏板基础 + 核心筒电梯井 + 蓝白框架柱网 + 半透明幕墙 + 爬升脚手架 + 绿色防护网 + 顶层钢筋外露
+      const bx0 = 1, bz0 = -12, bw = 20, bd = 24;
+      // 1) 2层高灰白钢筋混凝土裙房基座
+      b.addBox(bx0, 0, bz0, bw, 2, bd, LEGO.LIGHT_GRAY);
+      // 基座外圈乐高黄黑警示裙边
+      for (let x = bx0; x < bx0 + bw; x += 2) {
+        b.addVoxel(x, 2, bz0, LEGO.YELLOW);
+        b.addVoxel(x, 2, bz0 + bd - 1, LEGO.YELLOW);
+      }
+
+      // 2) 中央红色乐高核心筒 (电梯井 + 施工升降机导轨)
+      const cx0 = bx0 + 6, cz0 = bz0 + 8;
+      b.addBox(cx0, 2, cz0, 8, 22, 8, LEGO.RED, 'solid', true);
+      // 核心筒顶部伸出的竖向待绑扎钢筋簇
+      for (let x = cx0; x < cx0 + 8; x += 2) {
+        for (let z = cz0; z < cz0 + 8; z += 2) {
+          b.addBox(x, 24, z, 1, 2, 1, LEGO.DARK_GRAY);
+        }
+      }
+
+      // 3) 4 层模块化楼板与乐高立柱、透明蓝玻璃幕墙 (下半部已封幕墙，上半部正在支模施工)
+      const floorHeights = [5, 9, 13, 17, 21];
+      floorHeights.forEach((fy, fIdx) => {
+        const shrink = fIdx >= 3 ? 2 : 0;
+        const fx0 = bx0 + shrink, fz0 = bz0 + shrink;
+        const fw = bw - shrink * 2, fd = bd - shrink * 2;
+
+        // 楼层混凝土平板
+        b.addBox(fx0, fy, fz0, fw, 1, fd, fIdx === 4 ? LEGO.TAN : LEGO.WHITE);
+
+        // 四角与边梁框架柱 (4层以下)
+        const prevY = fIdx === 0 ? 2 : floorHeights[fIdx - 1] + 1;
+        const colH = fy - prevY;
+        const colXs = [fx0, fx0 + Math.floor(fw / 2), fx0 + fw - 1];
+        const colZs = [fz0, fz0 + Math.floor(fd / 2), fz0 + fd - 1];
+        for (const cx of colXs) {
+          for (const cz of colZs) {
+            b.addBox(cx, prevY, cz, 1, colH, 1, fIdx >= 3 ? LEGO.ORANGE : LEGO.WHITE);
+          }
+        }
+
+        // 低楼层安装乐高半透明天蓝玻璃幕墙颗粒 + 夜间室内暖光灯
+        if (fIdx <= 2) {
+          for (let x = fx0 + 1; x < fx0 + fw - 1; x++) {
+            if (x === fx0 + Math.floor(fw / 2)) continue;
+            for (let y = prevY; y < fy; y++) {
+              b.addVoxel(x, y, fz0, LEGO.CYAN_GLASS, 'glass');
+              b.addVoxel(x, y, fz0 + fd - 1, LEGO.CYAN_GLASS, 'glass');
+            }
+          }
+          for (let z = fz0 + 1; z < fz0 + fd - 1; z++) {
+            if (z === fz0 + Math.floor(fd / 2)) continue;
+            for (let y = prevY; y < fy; y++) {
+              b.addVoxel(fx0, y, z, LEGO.CYAN_GLASS, 'glass');
+              b.addVoxel(fx0 + fw - 1, y, z, LEGO.CYAN_GLASS, 'glass');
+            }
+          }
+          // 楼层内部发光灯带
+          b.addVoxel(fx0 + 3, prevY + 1, fz0 + 3, LEGO.WARM_GLOW, 'glow');
+          b.addVoxel(fx0 + fw - 4, prevY + 1, fz0 + fd - 4, LEGO.WARM_GLOW, 'glow');
+        }
+      });
+
+      // 4) 高楼外挂爬升脚手架与安全防护绿网 (第 3~5 层外围)
+      for (let y = 13; y <= 22; y += 3) {
+        for (let x = bx0; x < bx0 + bw; x += 2) {
+          b.addVoxel(x, y, bz0 - 1, LEGO.YELLOW);
+          b.addVoxel(x, y, bz0 + bd, LEGO.YELLOW);
+        }
+        for (let z = bz0; z < bz0 + bd; z += 2) {
+          b.addVoxel(bx0 - 1, y, z, LEGO.YELLOW);
+          b.addVoxel(bx0 + bw, y, z, LEGO.YELLOW);
+        }
+      }
+      // 脚手架立杆与半透明绿网
+      for (let x = bx0; x < bx0 + bw; x += 3) {
+        b.addBox(x, 12, bz0 - 1, 1, 11, 1, LEGO.SAFETY_GREEN);
+        b.addBox(x, 12, bz0 + bd, 1, 11, 1, LEGO.SAFETY_GREEN);
+      }
+      // 外侧黄色施工电梯轿厢 (附着在西立面)
+      b.addBox(bx0 - 2, 2, bz0 + 10, 1, 22, 2, LEGO.DARK_GRAY);
+      b.addBox(bx0 - 3, 9, bz0 + 9, 2, 3, 4, LEGO.RED);
+      b.addVoxel(bx0 - 3, 12, bz0 + 10, LEGO.WARM_GLOW, 'glow');
+
+      // D. 钢筋加工棚 (西北区 X: -50 ~ -36, Z: -30 ~ -14)
+      b.addBox(-50, 0, -30, 14, 1, 15, LEGO.MID_GRAY);
+      // 四角立柱
+      for (const px of [-50, -37]) {
+        for (const pz of [-30, -23, -16]) {
+          b.addBox(px, 1, pz, 1, 6, 1, LEGO.YELLOW);
+        }
+      }
+      // 蓝色乐高波纹顶棚
+      b.addBox(-51, 7, -31, 16, 1, 17, LEGO.BLUE);
+      b.addBox(-49, 8, -30, 12, 1, 15, LEGO.MEDIUM_BLUE);
+      // 棚内钢筋切断机、弯曲机工作台与成捆钢筋条
+      b.addBox(-47, 1, -27, 4, 2, 3, LEGO.ORANGE);
+      b.addBox(-42, 1, -27, 3, 2, 3, LEGO.RED);
+      b.addBox(-48, 1, -21, 9, 1, 3, LEGO.DARK_GRAY);
+      b.addBox(-48, 2, -20, 8, 1, 2, LEGO.LIGHT_GRAY);
+      b.addVoxel(-44, 6, -23, LEGO.WARM_GLOW, 'glow');
+
+      // E. 物料堆放区 (西南区 X: -50 ~ -36, Z: -8 ~ 14)：堆叠钢筋、红砖托盘、水泥袋、蓝色水箱
+      b.addBox(-50, 0, -8, 14, 1, 22, LEGO.LIGHT_GRAY);
+      // 红砖乐高垛
+      b.addBox(-49, 1, -6, 4, 3, 4, LEGO.RED);
+      b.addBox(-49, 1, 0, 4, 2, 4, LEGO.ORANGE);
+      // 水泥堆与防雨帆布
+      b.addBox(-43, 1, -6, 5, 3, 5, LEGO.MID_GRAY);
+      b.addBox(-42, 4, -5, 3, 1, 3, LEGO.BLUE);
+      // 砂石料堆 (黄沙堆与碎石堆)
+      for (let h = 0; h < 4; h++) {
+        b.addBox(-49 + h, 1 + h, 6 + h, 8 - h * 2, 1, 7 - h * 2, LEGO.TAN);
+      }
+
+      // F. 临时板房办公区 (东区 X: 36 ~ 50, Z: -28 ~ 2)：双层蓝顶白墙彩钢活动板房 + 外部楼梯 + 发光窗
+      const ox = 36, oz = -26, ow = 14, od = 24;
+      b.addBox(ox, 0, oz, ow, 1, od, LEGO.MID_GRAY);
+      // 一层与二层白墙
+      b.addBox(ox + 1, 1, oz + 1, ow - 2, 4, od - 2, LEGO.WHITE, 'solid', true);
+      b.addBox(ox, 5, oz, ow, 1, od, LEGO.BLUE); // 二层走廊挑台
+      b.addBox(ox + 1, 6, oz + 1, ow - 2, 4, od - 2, LEGO.WHITE, 'solid', true);
+      // 蓝色坡屋顶
+      b.addBox(ox, 10, oz, ow, 1, od, LEGO.BLUE);
+      b.addBox(ox + 2, 11, oz + 1, ow - 4, 1, od - 2, LEGO.MEDIUM_BLUE);
+
+      // 板房窗户（夜晚发出温暖辉光）
+      for (let z = oz + 3; z < oz + od - 3; z += 4) {
+        b.addVoxel(ox + 1, 2, z, LEGO.WARM_GLOW, 'glow');
+        b.addVoxel(ox + 1, 3, z, LEGO.CYAN_GLASS, 'glass');
+        b.addVoxel(ox + 1, 7, z, LEGO.WARM_GLOW, 'glow');
+        b.addVoxel(ox + 1, 8, z, LEGO.CYAN_GLASS, 'glass');
+      }
+      // 室外蓝色钢梯与空调外机
+      for (let s = 0; s < 5; s++) {
+        b.addVoxel(ox - 1, 1 + s, oz + 2 + s, LEGO.BLUE);
+      }
+
+      // G. 渣土堆放区 (东南角 X: 35 ~ 51, Z: 10 ~ 31)：阶梯状体素渣土山 + 绿色防尘网局部覆盖
+      for (let layer = 0; layer < 6; layer++) {
+        const lx = 36 + layer;
+        const lz = 11 + layer;
+        const lw = Math.max(2, 15 - layer * 2);
+        const ld = Math.max(2, 18 - layer * 2);
+        const col = layer >= 4 ? LEGO.SAFETY_GREEN : (layer % 2 === 0 ? LEGO.EARTH_BROWN : LEGO.DARK_TAN);
+        b.addBox(lx, layer, lz, lw, 1, ld, col);
+      }
+    }
+
+    // 6.3 场景二：跨江高架桥与地铁盾构枢纽沙盘 (响应提示词“添加新场景进去”)
+    function buildSceneBridgeAndMetro(b) {
+      buildPerimeterAndUtilities(b);
+
+      // 环形施工便道保持一致，保障工程车队无缝运行
+      for (let x = -32; x <= 32; x++) {
+        for (let z = -24; z <= 24; z++) {
+          const onNorth = z >= -24 && z <= -17 && x >= -32 && x <= 32;
+          const onSouth = z >= 17 && z <= 24 && x >= -32 && x <= 24;
+          const onWest = x >= -32 && x <= -25 && z >= -24 && z <= 24;
+          const onEast = x >= 25 && x <= 32 && z >= -24 && z <= 24;
+          if (onNorth || onSouth || onWest || onEast) {
+            b.addVoxel(x, 0, z, (x + z) % 7 === 0 ? LEGO.YELLOW : LEGO.ASPHALT);
+          }
+        }
+      }
+
+      // 1) 中央运河水道与地铁过江盾构始发竖井 (X: -22 ~ -4, Z: -14 ~ 14)
+      for (let x = -22; x <= -4; x++) {
+        for (let z = -14; z <= 14; z++) {
+          const edge = x === -22 || x === -4 || z === -14 || z === 14;
+          b.addVoxel(x, 0, z, edge ? LEGO.YELLOW : LEGO.MEDIUM_BLUE, edge ? 'solid' : 'glass');
+        }
+      }
+      // 盾构隧道管片环与红黄盾构机刀盘微缩模型
+      b.addBox(-19, 1, -4, 8, 5, 8, LEGO.LIGHT_GRAY);
+      b.addBox(-11, 1, -3, 3, 5, 6, LEGO.RED);
+      b.addVoxel(-8, 3, 0, LEGO.YELLOW);
+
+      // 2) 跨江高架斜拉桥H型双主塔与红黄架桥机 (X: -20 ~ 22, Z: -6 ~ 6)
+      for (const tx of [-14, 12]) {
+        // 桥塔承台
+        b.addBox(tx - 2, 0, -6, 6, 2, 12, LEGO.LIGHT_GRAY);
+        // 双肢桥塔立柱
+        b.addBox(tx, 2, -5, 2, 24, 2, LEGO.WHITE);
+        b.addBox(tx, 2, 3, 2, 24, 2, LEGO.WHITE);
+        // 桥塔横梁
+        b.addBox(tx, 10, -3, 2, 2, 6, LEGO.BLUE);
+        b.addBox(tx, 20, -3, 2, 2, 6, LEGO.RED);
+        b.addVoxel(tx, 26, -4, LEGO.WARM_GLOW, 'glow');
+        b.addVoxel(tx, 26, 4, LEGO.WARM_GLOW, 'glow');
+      }
+      // 拼装中的高架桥箱梁桥面与黄色架桥机大梁
+      b.addBox(-22, 9, -3, 38, 2, 6, LEGO.MID_GRAY);
+      b.addBox(-10, 12, -2, 28, 2, 4, LEGO.YELLOW);
+      // 白色斜拉索体素点阵
+      for (let s = 1; s <= 7; s++) {
+        b.addVoxel(-14 + s * 2, 24 - s * 2, -4, LEGO.WHITE);
+        b.addVoxel(-14 - s, 24 - s * 2, -4, LEGO.WHITE);
+        b.addVoxel(12 - s * 2, 24 - s * 2, 4, LEGO.WHITE);
+      }
+
+      // 3) 西北区：预制箱梁钢筋棚 (X: -50 ~ -36, Z: -30 ~ -14)
+      b.addBox(-50, 0, -30, 14, 1, 15, LEGO.MID_GRAY);
+      b.addBox(-50, 7, -30, 14, 1, 15, LEGO.GREEN);
+      for (const px of [-50, -37]) {
+        for (const pz of [-30, -16]) b.addBox(px, 1, pz, 1, 6, 1, LEGO.ORANGE);
+      }
+      b.addBox(-48, 1, -26, 10, 3, 6, LEGO.LIGHT_GRAY);
+
+      // 4) 西南区：地铁盾构管片堆场
+      b.addBox(-50, 0, -8, 14, 1, 22, LEGO.LIGHT_GRAY);
+      for (let z = -6; z <= 8; z += 5) {
+        b.addBox(-48, 1, z, 10, 3, 3, LEGO.WHITE);
+        b.addBox(-47, 4, z, 8, 1, 3, LEGO.BLUE);
+      }
+
+      // 5) 东区：双层智慧工地指挥中心板房 & 东南角盾构渣土山
+      b.addBox(36, 0, -26, 14, 1, 22, LEGO.MID_GRAY);
+      b.addBox(37, 1, -25, 12, 8, 20, LEGO.WHITE, 'solid', true);
+      b.addBox(36, 9, -26, 14, 2, 22, LEGO.RED);
+      for (let z = -22; z <= -8; z += 4) {
+        b.addVoxel(37, 3, z, LEGO.WARM_GLOW, 'glow');
+        b.addVoxel(37, 6, z, LEGO.WARM_GLOW, 'glow');
+      }
+      for (let layer = 0; layer < 6; layer++) {
+        b.addBox(36 + layer, layer, 11 + layer, Math.max(2, 15 - layer * 2), 1, Math.max(2, 18 - layer * 2),
+          layer >= 4 ? LEGO.LIME : LEGO.EARTH_BROWN);
+      }
+    }
+
+    // 发光光晕 Sprite 生成器 (自定义 ShaderMaterial 实现体积柔光)
+    function createGlowHaloMesh(size, hexColor) {
+      const col = new THREE.Color(hexColor);
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uColor: { value: col },
+          uIntensity: { value: 0.0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uIntensity;
+          varying vec2 vUv;
+          void main() {
+            float d = length(vUv - vec2(0.5)) * 2.0;
+            float alpha = pow(max(0.0, 1.0 - d), 2.4) * uIntensity;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `
+      });
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+      plane.userData.isBillboard = true;
+      return plane;
+    }
+
+    function rebuildStaticSite() {
+      legoBuilder.clear();
+      siteSpotLights.length = 0;
+      while (siteStaticAttachments.children.length > 0) {
+        siteStaticAttachments.remove(siteStaticAttachments.children[0]);
+      }
+      if (STATE.sceneIndex === 0) {
+        buildSceneSkyscraper(legoBuilder);
+      } else {
+        buildSceneBridgeAndMetro(legoBuilder);
+      }
+      legoBuilder.build();
+    }
+
+    rebuildStaticSite();
+
+    // ============================================================================
+    // 7. 动态机械设备与大量乐高体素工人 (铰接层级动画 + 碰撞约束零穿模)
+    // ============================================================================
+    const dynamicRoot = new THREE.Group();
+    scene.add(dynamicRoot);
+
+    const excavators = [];
+    const dumpTrucks = [];
+    const towerCranes = [];
+    const mixerTrucks = [];
+    const miniLoaders = [];
+    const workers = [];
+
+    // 7.1 组装多台体素乐高挖掘机 (3 台，分布在基坑边缘与渣土堆旁，独立相位)
+    function createLegoExcavator(x, y, z, baseYaw, phaseOffset) {
+      const root = new THREE.Group();
+      root.position.set(x, y, z);
+      root.rotation.y = baseYaw;
+      dynamicRoot.add(root);
+
+      // 履带底盘
+      const leftTrack = createLegoPartMesh(1.1, 1.0, 4.2, LEGO.BLACK, false);
+      leftTrack.position.set(-1.3, 0, 0);
+      root.add(leftTrack);
+
+      const rightTrack = createLegoPartMesh(1.1, 1.0, 4.2, LEGO.BLACK, false);
+      rightTrack.position.set(1.3, 0, 0);
+      root.add(rightTrack);
+
+      const chassis = createLegoPartMesh(2.2, 0.6, 3.2, LEGO.DARK_GRAY, false);
+      chassis.position.set(0, 0.5, 0);
+      root.add(chassis);
+
+      // 360度回转平台与驾驶室
+      const turret = new THREE.Group();
+      turret.position.set(0, 1.1, 0);
+      root.add(turret);
+
+      const body = createLegoPartMesh(2.8, 1.6, 3.4, LEGO.YELLOW, true);
+      body.position.set(0, 0, -0.3);
+      turret.add(body);
+
+      const counterweight = createLegoPartMesh(2.8, 1.4, 0.9, LEGO.BLACK, true);
+      counterweight.position.set(0, 0.1, -2.1);
+      turret.add(counterweight);
+
+      const cabGlass = createLegoPartMesh(1.3, 1.5, 1.6, LEGO.CYAN_GLASS, true, { transparent: true, opacity: 0.65 });
+      cabGlass.position.set(-0.7, 1.5, 0.4);
+      turret.add(cabGlass);
+
+      // 动臂 (Boom)
+      const boomPivot = new THREE.Group();
+      boomPivot.position.set(0.5, 1.4, 1.1);
+      turret.add(boomPivot);
+
+      const boomArm = createLegoPartMesh(0.7, 4.2, 0.8, LEGO.YELLOW, true);
+      boomArm.position.set(0, 1.8, 1.2);
+      boomArm.rotation.x = 0.55;
+      boomPivot.add(boomArm);
+
+      // 斗杆 (Stick)
+      const stickPivot = new THREE.Group();
+      stickPivot.position.set(0, 3.3, 2.2);
+      boomPivot.add(stickPivot);
+
+      const stickArm = createLegoPartMesh(0.6, 3.2, 0.7, LEGO.ORANGE, true);
+      stickArm.position.set(0, -1.4, 0.8);
+      stickArm.rotation.x = -0.35;
+      stickPivot.add(stickArm);
+
+      // 铲斗 (Bucket) + 斗内土方
+      const bucketPivot = new THREE.Group();
+      bucketPivot.position.set(0, -2.8, 1.4);
+      stickPivot.add(bucketPivot);
+
+      const bucket = createLegoPartMesh(1.3, 1.1, 1.4, LEGO.DARK_GRAY, true);
+      bucket.position.set(0, -0.5, 0.4);
+      bucketPivot.add(bucket);
+
+      const dirtInBucket = createLegoPartMesh(1.1, 0.6, 1.1, LEGO.EARTH_BROWN, true);
+      dirtInBucket.position.set(0, 0.1, 0.4);
+      bucketPivot.add(dirtInBucket);
+
+      excavators.push({
+        root,
+        turret,
+        boomPivot,
+        stickPivot,
+        bucketPivot,
+        dirtInBucket,
+        baseYaw,
+        phase: phaseOffset
+      });
+    }
+
+    createLegoExcavator(-22.5, 1.0, -7.0, 0.4, 0.0);
+    createLegoExcavator(-22.5, 1.0, 7.0, 0.8, 2.1);
+    createLegoExcavator(35.0, 0.0, 18.0, 2.4, 4.2);
+
+    // 7.2 轮式渣土自卸卡车与混凝土搅拌罐车 (沿闭合道路环线单向行驶 + 安全车距约束)
+    // 环线路径点 (逆时针闭合，严格位于宽阔沥青路面上，绝不触碰建筑或塔吊)
+    const ROAD_WAYPOINTS = [
+      new THREE.Vector3(-28, 0.9, -12), // 0: 西侧基坑挖掘机接土工位
+      new THREE.Vector3(-28, 0.9, 10),  // 1: 西侧南段
+      new THREE.Vector3(-28, 0.9, 20),  // 2: 西南转角
+      new THREE.Vector3(28, 0.9, 20),   // 3: 东南转角 (渣土堆卸料工位附近)
+      new THREE.Vector3(28, 0.9, -20),  // 4: 东北转角
+      new THREE.Vector3(-28, 0.9, -20)  // 5: 西北转角
+    ];
+
+    function sampleClosedTrack(waypoints, tNorm) {
+      const n = waypoints.length;
+      const totalLengths = [];
+      let sumLen = 0;
+      for (let i = 0; i < n; i++) {
+        const p0 = waypoints[i];
+        const p1 = waypoints[(i + 1) % n];
+        const seg = p0.distanceTo(p1);
+        totalLengths.push(seg);
+        sumLen += seg;
+      }
+      let targetDist = ((tNorm % 1) + 1) % 1 * sumLen;
+      for (let i = 0; i < n; i++) {
+        if (targetDist <= totalLengths[i] || i === n - 1) {
+          const p0 = waypoints[i];
+          const p1 = waypoints[(i + 1) % n];
+          const alpha = totalLengths[i] > 0 ? targetDist / totalLengths[i] : 0;
+          const pos = new THREE.Vector3().lerpVectors(p0, p1, alpha);
+          const dir = new THREE.Vector3().subVectors(p1, p0).normalize();
+          const yaw = Math.atan2(dir.x, dir.z);
+          return { pos, yaw, segIndex: i, segAlpha: alpha };
+        }
+        targetDist -= totalLengths[i];
+      }
+    }
+
+    function createLegoDumpTruck(colorHex, initialProgress) {
+      const root = new THREE.Group();
+      dynamicRoot.add(root);
+
+      // 底盘与 6 个乐高车轮
+      const frame = createLegoPartMesh(2.6, 0.6, 5.4, LEGO.DARK_GRAY, false);
+      frame.position.y = 0.5;
+      root.add(frame);
+
+      for (const wz of [-1.8, 0.4, 1.8]) {
+        const axle = createLegoPartMesh(3.0, 0.9, 0.9, LEGO.BLACK, false);
+        axle.position.set(0, 0.45, wz);
+        root.add(axle);
+      }
+
+      // 车头驾驶室
+      const cab = createLegoPartMesh(2.5, 1.8, 1.7, colorHex, true);
+      cab.position.set(0, 1.1, 1.7);
+      root.add(cab);
+
+      const windshield = createLegoPartMesh(2.3, 0.9, 0.5, LEGO.CYAN_GLASS, false, { transparent: true, opacity: 0.7 });
+      windshield.position.set(0, 1.8, 2.35);
+      root.add(windshield);
+
+      // 车头大灯
+      const headLight = createLegoPartMesh(2.2, 0.4, 0.2, LEGO.WARM_GLOW, false, { emissive: 0xffd27d, emissiveIntensity: 1.5 });
+      headLight.position.set(0, 0.9, 2.6);
+      root.add(headLight);
+
+      // 可翻斗后车厢 (铰接点在尾部)
+      const bedPivot = new THREE.Group();
+      bedPivot.position.set(0, 1.1, -2.3);
+      root.add(bedPivot);
+
+      const bed = createLegoPartMesh(2.6, 1.4, 3.3, LEGO.YELLOW, true);
+      bed.position.set(0, 0, 1.65);
+      bedPivot.add(bed);
+
+      // 车厢内渣土块 (接土时升起，卸料后隐藏)
+      const cargoDirt = createLegoPartMesh(2.2, 0.8, 2.9, LEGO.EARTH_BROWN, true);
+      cargoDirt.position.set(0, 1.1, 1.65);
+      bedPivot.add(cargoDirt);
+
+      dumpTrucks.push({
+        root,
+        bedPivot,
+        cargoDirt,
+        progress: initialProgress,
+        state: 'driving',
+        pauseTimer: 0,
+        loaded: initialProgress > 0.05 && initialProgress < 0.45
+      });
+    }
+
+    // 2 台渣土卡车 + 2 台混凝土搅拌罐车共用环线并保持固定相位间距，杜绝追尾穿模
+    createLegoDumpTruck(LEGO.RED, 0.02);
+    createLegoDumpTruck(LEGO.GREEN, 0.52);
+
+    function createLegoMixerTruck(initialProgress) {
+      const root = new THREE.Group();
+      dynamicRoot.add(root);
+
+      const frame = createLegoPartMesh(2.6, 0.6, 5.6, LEGO.DARK_GRAY, false);
+      frame.position.y = 0.5;
+      root.add(frame);
+
+      for (const wz of [-1.9, 0.3, 1.9]) {
+        const axle = createLegoPartMesh(3.0, 0.9, 0.9, LEGO.BLACK, false);
+        axle.position.set(0, 0.45, wz);
+        root.add(axle);
+      }
+
+      const cab = createLegoPartMesh(2.5, 1.8, 1.6, LEGO.BLUE, true);
+      cab.position.set(0, 1.1, 1.8);
+      root.add(cab);
+
+      // 倾斜旋转的乐高搅拌滚筒
+      const drumHolder = new THREE.Group();
+      drumHolder.position.set(0, 2.1, -0.7);
+      drumHolder.rotation.x = 0.22;
+      root.add(drumHolder);
+
+      const drumPivot = new THREE.Group();
+      drumHolder.add(drumPivot);
+
+      const drumMain = createLegoPartMesh(2.3, 2.3, 3.2, LEGO.WHITE, true);
+      drumMain.position.set(0, -1.15, 0);
+      drumPivot.add(drumMain);
+
+      const stripe = createLegoPartMesh(2.4, 0.7, 1.8, LEGO.ORANGE, true);
+      stripe.position.set(0, -0.35, 0);
+      drumPivot.add(stripe);
+
+      mixerTrucks.push({
+        root,
+        drumPivot,
+        progress: initialProgress
+      });
+    }
+
+    createLegoMixerTruck(0.27);
+    createLegoMixerTruck(0.77);
+
+    // 7.3 多台塔式塔吊 (2 台巨型乐高塔吊，回转大臂 + 变幅小车 + 吊钩吊运重钢筋/混凝土料斗)
+    function createLegoTowerCrane(x, z, mastHeight, jibLength, baseYaw, payloadType, phase) {
+      const root = new THREE.Group();
+      root.position.set(x, 0, z);
+      dynamicRoot.add(root);
+
+      // 十字混凝土配重基座
+      const baseBlock = createLegoPartMesh(5, 2, 5, LEGO.MID_GRAY, true);
+      root.add(baseBlock);
+
+      // 黄色格构式标准节塔身
+      const mast = createLegoPartMesh(2.2, mastHeight, 2.2, LEGO.YELLOW, true);
+      mast.position.y = 2;
+      root.add(mast);
+
+      // 顶部回转总成
+      const slewingUnit = new THREE.Group();
+      slewingUnit.position.y = mastHeight + 2;
+      slewingUnit.rotation.y = baseYaw;
+      root.add(slewingUnit);
+
+      // 司机室 + 塔帽
+      const cab = createLegoPartMesh(2.4, 2.2, 2.4, LEGO.ORANGE, true);
+      cab.position.set(1.1, 0, 0.8);
+      slewingUnit.add(cab);
+
+      const apex = createLegoPartMesh(1.6, 4.5, 1.6, LEGO.YELLOW, true);
+      apex.position.set(0, 2.0, 0);
+      slewingUnit.add(apex);
+
+      // 塔顶红色防撞航空障碍灯与夜间探照灯
+      const beacon = createLegoPartMesh(1.0, 0.8, 1.0, LEGO.RED, true, { emissive: 0xff2200, emissiveIntensity: 1.8 });
+      beacon.position.set(0, 6.5, 0);
+      slewingUnit.add(beacon);
+
+      const craneLight = new THREE.PointLight(0xffcf77, 0, 45, 1.5);
+      craneLight.position.set(0, -0.5, 6);
+      slewingUnit.add(craneLight);
+      siteSpotLights.push(craneLight);
+
+      // 起重臂 (Jib) 与平衡臂 (Counter-Jib)
+      const jib = createLegoPartMesh(1.6, 1.3, jibLength, LEGO.YELLOW, true);
+      jib.position.set(0, 0.8, jibLength / 2 - 2);
+      slewingUnit.add(jib);
+
+      const counterWeight = createLegoPartMesh(2.4, 2.2, 3.5, LEGO.DARK_GRAY, true);
+      counterWeight.position.set(0, 0.4, -4.5);
+      slewingUnit.add(counterWeight);
+
+      // 变幅小车 (Trolley)
+      const trolley = new THREE.Group();
+      trolley.position.set(0, 0.4, 10);
+      slewingUnit.add(trolley);
+
+      const trolleyBox = createLegoPartMesh(1.8, 0.7, 2.0, LEGO.RED, false);
+      trolley.add(trolleyBox);
+
+      // 钢丝绳与吊钩负载
+      const cableMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 1, 6),
+        new THREE.MeshBasicMaterial({ color: 0x1a1d24 })
+      );
+      cableMesh.position.y = -0.5;
+      trolley.add(cableMesh);
+
+      const hookGroup = new THREE.Group();
+      trolley.add(hookGroup);
+
+      const hookBlock = createLegoPartMesh(1.2, 0.9, 1.2, LEGO.YELLOW, true);
+      hookGroup.add(hookBlock);
+
+      if (payloadType === 'rebar') {
+        // 吊运成捆重型钢筋
+        const rebarBundle = createLegoPartMesh(1.4, 0.8, 6.5, LEGO.DARK_GRAY, true);
+        rebarBundle.position.y = -1.2;
+        hookGroup.add(rebarBundle);
+      } else {
+        // 吊运蓝色混凝土料斗
+        const hopper = createLegoPartMesh(2.2, 2.4, 2.2, LEGO.BLUE, true);
+        hopper.position.y = -2.4;
+        hookGroup.add(hopper);
+      }
+
+      towerCranes.push({
+        root,
+        slewingUnit,
+        trolley,
+        cableMesh,
+        hookGroup,
+        mastHeight,
+        jibLength,
+        baseYaw,
+        phase
+      });
+    }
+
+    // 1号高塔吊 (主楼北侧，高 32 格) 与 2号副塔吊 (基坑西南侧，高 25 格)，大臂高度错开 7 格绝不碰撞
+    createLegoTowerCrane(0, -14, 30, 26, 0.5, 'rebar', 0.0);
+    createLegoTowerCrane(-19, 15, 23, 22, -1.2, 'hopper', 2.4);
+
+    // 7.4 小型滑移装载机 (2 台，在物料区与渣土区之间往返平整场地)
+    function createMiniLoader(x0, z0, x1, z1, phase) {
+      const root = new THREE.Group();
+      dynamicRoot.add(root);
+
+      const body = createLegoPartMesh(2.0, 1.5, 2.6, LEGO.ORANGE, true);
+      body.position.y = 0.4;
+      root.add(body);
+
+      const wheels = createLegoPartMesh(2.4, 0.8, 2.2, LEGO.BLACK, false);
+      wheels.position.y = 0.4;
+      root.add(wheels);
+
+      const cab = createLegoPartMesh(1.7, 1.3, 1.5, LEGO.DARK_GRAY, true);
+      cab.position.set(0, 1.8, -0.2);
+      root.add(cab);
+
+      const bladePivot = new THREE.Group();
+      bladePivot.position.set(0, 0.8, 1.3);
+      root.add(bladePivot);
+
+      const blade = createLegoPartMesh(2.6, 1.0, 0.9, LEGO.DARK_GRAY, true);
+      blade.position.set(0, -0.3, 0.6);
+      bladePivot.add(blade);
+
+      miniLoaders.push({
+        root,
+        bladePivot,
+        p0: new THREE.Vector3(x0, 0.1, z0),
+        p1: new THREE.Vector3(x1, 0.1, z1),
+        phase
+      });
+    }
+
+    createMiniLoader(-36, -6, -36, 12, 0.0);
+    createMiniLoader(34, 4, 34, 15, 1.7);
+
+    // 7.5 大量乐高体素小人仔工人 (36 名，分角色：绑扎钢筋、搬运建材、指挥塔吊、操作小型工具、安保出入口巡逻)
+    function createLegoMinifigWorker(config) {
+      const root = new THREE.Group();
+      root.position.set(config.x, config.y, config.z);
+      root.rotation.y = config.yaw || 0;
+      dynamicRoot.add(root);
+
+      // 双腿
+      const leftLeg = createLegoPartMesh(0.42, 0.75, 0.45, LEGO.NAVY, false);
+      leftLeg.position.set(-0.24, 0, 0);
+      root.add(leftLeg);
+
+      const rightLeg = createLegoPartMesh(0.42, 0.75, 0.45, LEGO.NAVY, false);
+      rightLeg.position.set(0.24, 0, 0);
+      root.add(rightLeg);
+
+      // 荧光反光背心躯干
+      const torsoColor = config.role === 'guard' ? LEGO.BLUE : (config.vestColor || LEGO.ORANGE);
+      const torso = createLegoPartMesh(0.95, 0.9, 0.52, torsoColor, false);
+      torso.position.set(0, 0.75, 0);
+      root.add(torso);
+
+      // 经典乐高小黄人头部 + 安全帽
+      const head = createLegoPartMesh(0.62, 0.6, 0.62, LEGO.YELLOW, true);
+      head.position.set(0, 1.65, 0);
+      root.add(head);
+
+      const helmetColor = config.role === 'commander' ? LEGO.RED : (config.role === 'guard' ? LEGO.WHITE : LEGO.YELLOW);
+      const helmet = createLegoPartMesh(0.76, 0.32, 0.82, helmetColor, true);
+      helmet.position.set(0, 2.15, 0.04);
+      root.add(helmet);
+
+      // 左右手臂与手持工具
+      const leftArm = new THREE.Group();
+      leftArm.position.set(-0.62, 1.5, 0);
+      root.add(leftArm);
+      const lArmMesh = createLegoPartMesh(0.28, 0.75, 0.32, torsoColor, false);
+      lArmMesh.position.y = -0.65;
+      leftArm.add(lArmMesh);
+
+      const rightArm = new THREE.Group();
+      rightArm.position.set(0.62, 1.5, 0);
+      root.add(rightArm);
+      const rArmMesh = createLegoPartMesh(0.28, 0.75, 0.32, torsoColor, false);
+      rArmMesh.position.y = -0.65;
+      rightArm.add(rArmMesh);
+
+      if (config.role === 'commander') {
+        // 指挥红绿信号旗
+        const flag = createLegoPartMesh(0.15, 0.9, 0.6, LEGO.RED, false);
+        flag.position.set(0, -0.9, 0.35);
+        rightArm.add(flag);
+      } else if (config.role === 'carrier') {
+        // 双手搬运乐高红砖/建材箱
+        const crate = createLegoPartMesh(0.9, 0.6, 0.7, LEGO.RED, true);
+        crate.position.set(0, -0.5, 0.55);
+        rightArm.add(crate);
+      } else if (config.role === 'tool' || config.role === 'rebar') {
+        // 手持风镐/钢筋钩
+        const tool = createLegoPartMesh(0.22, 1.1, 0.25, LEGO.DARK_GRAY, false);
+        tool.position.set(0, -1.0, 0.25);
+        rightArm.add(tool);
+      }
+
+      workers.push({
+        root,
+        leftLeg,
+        rightLeg,
+        leftArm,
+        rightArm,
+        torso,
+        config,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function populateWorkers() {
+      const specs = [
+        // 1) 在建高楼顶层与裙楼：绑扎钢筋工人 (8名)
+        { x: 5, y: 22, z: -8, role: 'rebar', yaw: 0.4 },
+        { x: 9, y: 22, z: -6, role: 'rebar', yaw: -1.1 },
+        { x: 14, y: 22, z: -2, role: 'rebar', yaw: 2.1 },
+        { x: 6, y: 22, z: 4, role: 'rebar', yaw: 0.9 },
+        { x: 15, y: 22, z: 6, role: 'rebar', yaw: -0.6 },
+        { x: 4, y: 18, z: -10, role: 'rebar', yaw: 1.5 },
+        { x: 17, y: 18, z: 8, role: 'rebar', yaw: -2.0 },
+        { x: 11, y: 14, z: -10, role: 'rebar', yaw: 0.0 },
+
+        // 2) 钢筋加工棚与基坑：操作小型工具工人 (8名)
+        { x: -46, y: 1, z: -24, role: 'tool', yaw: 0.2, vestColor: LEGO.LIME },
+        { x: -42, y: 1, z: -24, role: 'tool', yaw: -0.3, vestColor: LEGO.LIME },
+        { x: -45, y: 1, z: -18, role: 'tool', yaw: 1.4 },
+        { x: -12, y: 0.2, z: -8, role: 'tool', yaw: -0.8 },
+        { x: -9, y: 0.2, z: 5, role: 'tool', yaw: 0.7 },
+        { x: -18, y: 0.2, z: 4, role: 'tool', yaw: 2.0 },
+        { x: 2, y: 2, z: 11, role: 'tool', yaw: -1.5 },
+        { x: 20, y: 2, z: -11, role: 'tool', yaw: 0.5 },
+
+        // 3) 塔吊下方与基坑边：指挥塔吊信号工 (6名)
+        { x: -3, y: 0, z: -11, role: 'commander', yaw: 0.5 },
+        { x: 11, y: 22, z: 0, role: 'commander', yaw: -0.8 },
+        { x: -16, y: 1, z: 14, role: 'commander', yaw: 2.5 },
+        { x: -23, y: 1, z: -1, role: 'commander', yaw: 1.2 },
+        { x: 34, y: 0, z: 22, role: 'commander', yaw: -1.8 },
+        { x: -38, y: 1, z: -10, role: 'commander', yaw: 0.3 },
+
+        // 4) 物料堆放区与板房之间：往返搬运建材工人 (8名)
+        { x: -38, y: 0, z: -4, x1: -34, z1: 10, role: 'carrier' },
+        { x: -42, y: 1, z: 3, x1: -37, z1: -5, role: 'carrier' },
+        { x: 35, y: 0, z: -18, x1: 35, z1: -4, role: 'carrier' },
+        { x: 34, y: 0, z: -6, x1: 24, z1: -6, role: 'carrier' },
+        { x: -20, y: 0, z: 16, x1: -6, z1: 16, role: 'carrier' },
+        { x: 4, y: 0, z: 15, x1: 18, z1: 15, role: 'carrier' },
+        { x: -18, y: 0, z: -16, x1: -5, z1: -16, role: 'carrier' },
+        { x: 6, y: 0, z: -16, x1: 19, z1: -16, role: 'carrier' },
+
+        // 5) 施工围挡大门与周边：巡逻安保人员 (6名)
+        { x: -12, y: 0, z: 34, x1: -6, z1: 34, role: 'guard' },
+        { x: 6, y: 0, z: 34, x1: 14, z1: 34, role: 'guard' },
+        { x: -10, y: 0, z: 29, x1: 10, z1: 29, role: 'guard' },
+        { x: 49, y: 0, z: -22, x1: 49, z1: 4, role: 'guard' },
+        { x: -52, y: 0, z: -12, x1: -52, z1: 12, role: 'guard' },
+        { x: -15, y: 0, z: -33, x1: 15, z1: -33, role: 'guard' }
+      ];
+      specs.forEach(createLegoMinifigWorker);
+    }
+
+    populateWorkers();
+
+    // ============================================================================
+    // 8. 自定义 Shader 粒子系统：施工尘土飘散 + 暴雨雨滴粒子
+    // ============================================================================
+    // 8.1 自定义 GLSL 施工尘土粒子系统
+    const DUST_COUNT = 650;
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPositions = new Float32Array(DUST_COUNT * 3);
+    const dustSeeds = new Float32Array(DUST_COUNT * 3);
+
+    for (let i = 0; i < DUST_COUNT; i++) {
+      // 集中在基坑、渣土山、道路周边，严格在沙盘范围内 (-50 ~ 50, -32 ~ 32)
+      dustPositions[i * 3 + 0] = (Math.random() - 0.5) * 96;
+      dustPositions[i * 3 + 1] = 0.5 + Math.random() * 14;
+      dustPositions[i * 3 + 2] = (Math.random() - 0.5) * 64;
+
+      dustSeeds[i * 3 + 0] = Math.random() * 6.28;
+      dustSeeds[i * 3 + 1] = 0.6 + Math.random() * 1.4; // 飘散速度
+      dustSeeds[i * 3 + 2] = 18.0 + Math.random() * 26.0; // 粒径
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    dustGeo.setAttribute('aSeed', new THREE.BufferAttribute(dustSeeds, 3));
+
+    const dustShaderMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uIntensity: { value: STATE.dustIntensity },
+        uColor: { value: new THREE.Color(0xdcc5a1) }
+      },
+      vertexShader: `
+        attribute vec3 aSeed;
+        uniform float uTime;
+        uniform float uIntensity;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position;
+          float t = uTime * aSeed.y + aSeed.x * 10.0;
+          float life = fract(t * 0.08);
+          p.y = mod(p.y + t * 0.9, 15.0) + 0.4;
+          p.x += sin(t * 0.7 + aSeed.x) * 2.2;
+          p.z += cos(t * 0.6 + aSeed.y) * 2.2;
+          // 沙盘边界约束
+          p.x = clamp(p.x, -52.0, 52.0);
+          p.z = clamp(p.z, -34.0, 34.0);
+
+          vAlpha = sin(life * 3.1415926) * 0.34 * uIntensity;
+          vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = aSeed.z * (110.0 / max(10.0, -mvPosition.z)) * clamp(uIntensity, 0.0, 1.5);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying float vAlpha;
+        void main() {
+          if (vAlpha <= 0.005) discard;
+          vec2 c = gl_PointCoord - vec2(0.5);
+          // 乐高微尘柔边方形+圆形混合颗粒感
+          float dist = length(c) * 2.0;
+          if (dist > 1.0) discard;
+          float soft = pow(1.0 - dist, 1.7);
+          gl_FragColor = vec4(uColor, soft * vAlpha);
+        }
+      `
+    });
+    const dustPoints = new THREE.Points(dustGeo, dustShaderMat);
+    scene.add(dustPoints);
+
+    // 8.2 模拟暴雨雨滴系统 (按下 Space 键或点击第5个旋钮触发)
+    const RAIN_COUNT = 1600;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(RAIN_COUNT * 6); // 每滴雨是一条线段 (2个顶点)
+    const rainMeta = [];
+
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      const rx = (Math.random() - 0.5) * 108;
+      const ry = Math.random() * 44;
+      const rz = (Math.random() - 0.5) * 72;
+      const speed = 42 + Math.random() * 20;
+      rainMeta.push({ x: rx, y: ry, z: rz, speed });
+      const idx = i * 6;
+      rainPos[idx] = rx;
+      rainPos[idx + 1] = ry;
+      rainPos[idx + 2] = rz;
+      rainPos[idx + 3] = rx - 0.35;
+      rainPos[idx + 4] = ry - 2.1;
+      rainPos[idx + 5] = rz;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainMat = new THREE.LineBasicMaterial({
+      color: 0xaed4ff,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const rainLines = new THREE.LineSegments(rainGeo, rainMat);
+    rainLines.visible = false;
+    scene.add(rainLines);
+
+    // ============================================================================
+    // 9. 光照与完整昼夜天色系统 (黎明、正午、黄昏、夜晚 + 暴雨天色)
+    // ============================================================================
+    const hemiLight = new THREE.HemisphereLight(0xdff0ff, 0x4b3b2c, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff6e5, 2.2);
+    sunLight.position.set(55, 78, 42);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.left = -72;
+    sunLight.shadow.camera.right = 72;
+    sunLight.shadow.camera.top = 62;
+    sunLight.shadow.camera.bottom = -62;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 210;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // 室内台灯柔和补光，保证夜晚桌面边角摆件依旧层次分明
+    const deskAmbientLamp = new THREE.DirectionalLight(0x7c97c4, 0.35);
+    deskAmbientLamp.position.set(-45, 50, -40);
+    scene.add(deskAmbientLamp);
+
+    // 四套关键天色预设：黎明(0.22)、正午(0.48)、黄昏(0.74)、夜晚(0.0/1.0)
+    const SKY_PRESETS = [
+      { t: 0.00, name: '夜晚', icon: '🌙', bg: new THREE.Color(0x0c1322), sun: new THREE.Color(0x416096), hemi: new THREE.Color(0x1f2d4a), sunInt: 0.28, hemiInt: 0.38, night: 1.0 },
+      { t: 0.23, name: '黎明', icon: '🌅', bg: new THREE.Color(0xe59874), sun: new THREE.Color(0xffad66), hemi: new THREE.Color(0xffcfb3), sunInt: 1.35, hemiInt: 0.72, night: 0.35 },
+      { t: 0.48, name: '正午', icon: '☀️', bg: new THREE.Color(0x7eb8ec), sun: new THREE.Color(0xfff8eb), hemi: new THREE.Color(0xdcf0ff), sunInt: 2.30, hemiInt: 0.95, night: 0.0 },
+      { t: 0.74, name: '黄昏', icon: '🌇', bg: new THREE.Color(0xc96245), sun: new THREE.Color(0xff773d), hemi: new THREE.Color(0xe69775), sunInt: 1.40, hemiInt: 0.68, night: 0.45 },
+      { t: 1.00, name: '夜晚', icon: '🌙', bg: new THREE.Color(0x0c1322), sun: new THREE.Color(0x416096), hemi: new THREE.Color(0x1f2d4a), sunInt: 0.28, hemiInt: 0.38, night: 1.0 }
+    ];
+
+    const STORM_BG = new THREE.Color(0x1e2836);
+
+    function updateEnvironmentAndLighting(dt) {
+      if (STATE.dayNightAuto) {
+        STATE.timeOfDay = (STATE.timeOfDay + dt * 0.018) % 1.0;
+      }
+
+      // 插值四套天色
+      let p0 = SKY_PRESETS[0], p1 = SKY_PRESETS[1];
+      for (let i = 0; i < SKY_PRESETS.length - 1; i++) {
+        if (STATE.timeOfDay >= SKY_PRESETS[i].t && STATE.timeOfDay <= SKY_PRESETS[i + 1].t) {
+          p0 = SKY_PRESETS[i];
+          p1 = SKY_PRESETS[i + 1];
+          break;
+        }
+      }
+      const span = Math.max(0.0001, p1.t - p0.t);
+      const alpha = THREE.MathUtils.smoothstep((STATE.timeOfDay - p0.t) / span, 0, 1);
+
+      // 暴雨平滑过渡
+      const targetRain = STATE.isRaining ? 1.0 : 0.0;
+      STATE.rainBlend = THREE.MathUtils.lerp(STATE.rainBlend, targetRain, Math.min(1, dt * 4.0));
+
+      const skyColor = new THREE.Color().lerpColors(p0.bg, p1.bg, alpha);
+      skyColor.lerp(STORM_BG, STATE.rainBlend * 0.72);
+      scene.background.copy(skyColor);
+      scene.fog.color.copy(skyColor);
+      scene.fog.density = THREE.MathUtils.lerp(0.0020, 0.0042, STATE.rainBlend);
+
+      sunLight.color.lerpColors(p0.sun, p1.sun, alpha);
+      hemiLight.color.lerpColors(p0.hemi, p1.hemi, alpha);
+
+      const baseSunInt = THREE.MathUtils.lerp(p0.sunInt, p1.sunInt, alpha);
+      sunLight.intensity = baseSunInt * (1.0 - STATE.rainBlend * 0.55);
+      hemiLight.intensity = THREE.MathUtils.lerp(p0.hemiInt, p1.hemiInt, alpha);
+
+      // 太阳轨迹
+      const sunAngle = (STATE.timeOfDay - 0.22) * Math.PI * 2;
+      sunLight.position.set(
+        Math.cos(sunAngle) * 75,
+        Math.max(16, Math.sin(sunAngle) * 82 + 24),
+        38 + Math.sin(sunAngle * 0.5) * 20
+      );
+
+      // 夜晚与暴雨灯光亮度提升
+      const rawNight = THREE.MathUtils.lerp(p0.night, p1.night, alpha);
+      // 提示词要求：“按下空格键触发模拟暴雨天气，雨滴粒子、地面湿滑反光，工地灯光亮度提升”
+      const lampPower = Math.max(rawNight, STATE.rainBlend * 0.92);
+      STATE.nightFactor = lampPower;
+
+      // 地面与积木湿滑反光调节
+      if (knobVisuals.groundMat) {
+        knobVisuals.groundMat.roughness = THREE.MathUtils.lerp(0.65, 0.11, STATE.rainBlend);
+        knobVisuals.groundMat.metalness = THREE.MathUtils.lerp(0.08, 0.42, STATE.rainBlend);
+      }
+      if (legoBuilder.solidMat) {
+        legoBuilder.solidMat.roughness = THREE.MathUtils.lerp(0.24, 0.09, STATE.rainBlend);
+      }
+      if (legoBuilder.glowMat) {
+        legoBuilder.glowMat.emissiveIntensity = THREE.MathUtils.lerp(0.8, 3.2, lampPower) * (1.0 + STATE.rainBlend * 0.45);
+      }
+
+      // 更新探照灯与光晕朝向相机
+      for (const light of siteSpotLights) {
+        light.intensity = lampPower * (2.6 + STATE.rainBlend * 1.4);
+        if (light.userData.halo) {
+          light.userData.halo.material.uniforms.uIntensity.value = lampPower * (0.85 + STATE.rainBlend * 0.35);
+          light.userData.halo.lookAt(camera.position);
+        }
+      }
+
+      // 更新顶部时段显示
+      const totalMinutes = Math.floor(((STATE.timeOfDay + 0.02) % 1.0) * 24 * 60);
+      const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+      const mm = String(totalMinutes % 60).padStart(2, '0');
+      const activePreset = alpha < 0.5 ? p0 : p1;
+      document.getElementById('time-icon').textContent = activePreset.icon;
+      document.getElementById('time-label').textContent = `${activePreset.name} ${hh}:${mm}`;
+    }
+
+    // ============================================================================
+    // 10. 动态机械、车辆、工人与暴雨粒子逐帧更新
+    // ============================================================================
+    let simClock = 0;
+
+    function updateDynamicMachinery(dt) {
+      const effDt = dt * STATE.simSpeed;
+      simClock += effDt;
+
+      // 10.1 挖掘机往复挖掘基坑土方动画
+      for (const ex of excavators) {
+        const cyc = (simClock * 1.15 + ex.phase) % (Math.PI * 2);
+        // 0 ~ PI: 转向基坑 -> 下探 -> 挖土收斗 -> 抬臂; PI ~ 2PI: 转向卡车位 -> 卸土 -> 回转
+        const swing = Math.sin(cyc) * 0.72;
+        const digWave = Math.sin(cyc * 2);
+        ex.turret.rotation.y = swing;
+        ex.boomPivot.rotation.x = 0.25 + Math.max(0, Math.cos(cyc)) * 0.42;
+        ex.stickPivot.rotation.x = -0.35 + digWave * 0.45;
+        ex.bucketPivot.rotation.x = 0.2 + Math.sin(cyc * 2 - 0.7) * 0.65;
+        ex.dirtInBucket.visible = Math.sin(cyc) > -0.15;
+      }
+
+      // 10.2 渣土自卸卡车循环状态机 (行驶 -> 挖掘机旁接土 -> 满载驶往渣土堆 -> 翻斗卸料)
+      for (const tk of dumpTrucks) {
+        if (tk.pauseTimer > 0) {
+          tk.pauseTimer -= effDt;
+          if (tk.state === 'loading') {
+            // 接土中：土方逐渐隆起
+            const ratio = 1.0 - Math.max(0, tk.pauseTimer / 1.6);
+            tk.cargoDirt.visible = true;
+            tk.cargoDirt.scale.y = Math.max(0.1, ratio);
+            if (tk.pauseTimer <= 0) {
+              tk.loaded = true;
+              tk.state = 'driving';
+            }
+          } else if (tk.state === 'dumping') {
+            // 翻斗卸料动画
+            const phase = 1.0 - Math.max(0, tk.pauseTimer / 1.8);
+            const tilt = Math.sin(phase * Math.PI) * 0.72;
+            tk.bedPivot.rotation.x = -tilt;
+            if (phase > 0.55) tk.cargoDirt.visible = false;
+            if (tk.pauseTimer <= 0) {
+              tk.bedPivot.rotation.x = 0;
+              tk.loaded = false;
+              tk.state = 'driving';
+            }
+          }
+        } else {
+          const prevP = tk.progress;
+          tk.progress = (tk.progress + effDt * 0.042) % 1.0;
+
+          // 经过西侧挖掘机旁 (progress ~ 0.03) 停车接土
+          if (prevP < 0.03 && tk.progress >= 0.03 && !tk.loaded) {
+            tk.state = 'loading';
+            tk.pauseTimer = 1.6;
+          }
+          // 经过东南渣土堆旁 (progress ~ 0.42) 停车翻斗卸料
+          if (prevP < 0.42 && tk.progress >= 0.42 && tk.loaded) {
+            tk.state = 'dumping';
+            tk.pauseTimer = 1.8;
+          }
+          tk.cargoDirt.visible = tk.loaded;
+          if (tk.loaded) tk.cargoDirt.scale.y = 1.0;
+        }
+
+        const pose = sampleClosedTrack(ROAD_WAYPOINTS, tk.progress);
+        tk.root.position.copy(pose.pos);
+        tk.root.rotation.y = pose.yaw;
+      }
+
+      // 10.3 混凝土搅拌罐车缓慢行驶 + 搅拌筒自转 (与渣土车保持安全距离，遇到前车驻留时自动减速跟车)
+      for (const mx of mixerTrucks) {
+        // 检测前方最近的渣土卡车距离，避免重叠穿模
+        let speedScale = 1.0;
+        for (const tk of dumpTrucks) {
+          let gap = (tk.progress - mx.progress + 1.0) % 1.0;
+          if (gap > 0 && gap < 0.11) {
+            speedScale = Math.max(0, (gap - 0.065) / 0.045);
+          }
+        }
+        mx.progress = (mx.progress + effDt * 0.042 * speedScale) % 1.0;
+        mx.drumPivot.rotation.z += effDt * 2.4;
+
+        const pose = sampleClosedTrack(ROAD_WAYPOINTS, mx.progress);
+        mx.root.position.copy(pose.pos);
+        mx.root.rotation.y = pose.yaw;
+      }
+
+      // 10.4 塔吊回转、小车变幅与吊钩升降
+      for (const tc of towerCranes) {
+        const t = simClock * 0.45 + tc.phase;
+        tc.slewingUnit.rotation.y = tc.baseYaw + Math.sin(t) * 1.15;
+        const trolleyZ = 7 + (Math.sin(t * 1.3) * 0.5 + 0.5) * (tc.jibLength - 11);
+        tc.trolley.position.z = trolleyZ;
+
+        const cableLen = 5.5 + (Math.cos(t * 1.7) * 0.5 + 0.5) * 8.5;
+        tc.cableMesh.scale.y = cableLen;
+        tc.cableMesh.position.y = -cableLen / 2;
+        tc.hookGroup.position.y = -cableLen;
+      }
+
+      // 10.5 小型装载机往返平整地面
+      for (const ld of miniLoaders) {
+        const u = (Math.sin(simClock * 0.75 + ld.phase) + 1) * 0.5;
+        ld.root.position.lerpVectors(ld.p0, ld.p1, u);
+        const dirSign = Math.cos(simClock * 0.75 + ld.phase) >= 0 ? 0 : Math.PI;
+        ld.root.rotation.y = dirSign;
+        ld.bladePivot.rotation.x = Math.sin(simClock * 3.5 + ld.phase) * 0.14;
+      }
+
+      // 10.6 36 名乐高体素工人各司其职动作
+      for (const wk of workers) {
+        const t = simClock * 4.2 + wk.phase;
+        const role = wk.config.role;
+        if (role === 'carrier' || role === 'guard') {
+          // 巡逻与搬运：沿设定点往返行走 + 摆臂迈腿
+          const u = (Math.sin(simClock * 0.85 + wk.phase) + 1) * 0.5;
+          const x = THREE.MathUtils.lerp(wk.config.x, wk.config.x1, u);
+          const z = THREE.MathUtils.lerp(wk.config.z, wk.config.z1, u);
+          const dx = wk.config.x1 - wk.config.x;
+          const dz = wk.config.z1 - wk.config.z;
+          const forward = Math.cos(simClock * 0.85 + wk.phase) >= 0 ? 0 : Math.PI;
+          wk.root.position.set(x, wk.config.y, z);
+          wk.root.rotation.y = Math.atan2(dx, dz) + forward;
+
+          wk.leftLeg.rotation.x = Math.sin(t) * 0.55;
+          wk.rightLeg.rotation.x = -Math.sin(t) * 0.55;
+          wk.leftArm.rotation.x = role === 'carrier' ? -0.85 : -Math.sin(t) * 0.45;
+          wk.rightArm.rotation.x = role === 'carrier' ? -0.85 : Math.sin(t) * 0.45;
+        } else if (role === 'commander') {
+          // 指挥塔吊：高举红旗大幅挥动
+          wk.rightArm.rotation.x = -2.2 + Math.sin(t * 1.4) * 0.55;
+          wk.leftArm.rotation.x = -0.6 + Math.cos(t) * 0.3;
+          wk.root.rotation.y = (wk.config.yaw || 0) + Math.sin(t * 0.3) * 0.35;
+        } else if (role === 'rebar' || role === 'tool') {
+          // 绑扎钢筋与操作小型工具：俯身敲击/震动作业
+          wk.torso.rotation.x = 0.18 + Math.sin(t * 1.6) * 0.12;
+          wk.rightArm.rotation.x = -1.1 + Math.sin(t * 2.2) * 0.55;
+          wk.leftArm.rotation.x = -0.8 - Math.sin(t * 2.2) * 0.35;
+        }
+      }
+
+      // 10.7 尘土粒子与暴雨粒子更新
+      dustShaderMat.uniforms.uTime.value = simClock;
+      // 暴雨时扬尘自然减弱
+      dustShaderMat.uniforms.uIntensity.value = STATE.dustIntensity * (1.0 - STATE.rainBlend * 0.65);
+
+      if (STATE.rainBlend > 0.02) {
+        rainLines.visible = true;
+        rainMat.opacity = STATE.rainBlend * 0.58;
+        const posArr = rainGeo.attributes.position.array;
+        for (let i = 0; i < RAIN_COUNT; i++) {
+          const m = rainMeta[i];
+          m.y -= m.speed * dt;
+          m.x -= 6.5 * dt;
+          if (m.y < 0.2) {
+            m.y = 38 + Math.random() * 8;
+            m.x = (Math.random() - 0.5) * 108;
+            m.z = (Math.random() - 0.5) * 72;
+          }
+          const idx = i * 6;
+          posArr[idx] = m.x;
+          posArr[idx + 1] = m.y;
+          posArr[idx + 2] = m.z;
+          posArr[idx + 3] = m.x - 0.35;
+          posArr[idx + 4] = m.y - 2.1;
+          posArr[idx + 5] = m.z;
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      } else {
+        rainLines.visible = false;
+      }
+    }
+
+    // ============================================================================
+    // 11. 实体控制旋钮开关与 UI 交互绑定
+    // ============================================================================
+    function syncConsoleAndUI() {
+      // 1. 设备速度
+      document.getElementById('val-speed').textContent = STATE.speedLabels[STATE.speedIndex];
+      if (knobVisuals.speed) {
+        knobVisuals.speed.rotor.rotation.y = -0.9 + STATE.speedIndex * 0.65;
+        knobVisuals.speed.led.material.color.setHex(STATE.simSpeed === 0 ? 0xff3b30 : 0x00ff88);
+        knobVisuals.speed.led.material.emissive.setHex(STATE.simSpeed === 0 ? 0xff2200 : 0x00ff66);
+      }
+
+      // 2. 昼夜循环
+      document.getElementById('val-daynight').textContent = STATE.dayNightAuto ? '自动循环' : '手动锁定';
+      if (knobVisuals.daynight) {
+        knobVisuals.daynight.rotor.rotation.y = STATE.dayNightAuto ? 0.5 : -0.5;
+        knobVisuals.daynight.led.material.color.setHex(STATE.dayNightAuto ? 0x00ff88 : 0xffcc00);
+      }
+
+      // 3. 扬尘浓度
+      document.getElementById('val-dust').textContent = STATE.dustLabels[STATE.dustIndex];
+      if (knobVisuals.dust) {
+        knobVisuals.dust.rotor.rotation.y = -0.9 + STATE.dustIndex * 0.65;
+        knobVisuals.dust.led.material.color.setHex(STATE.dustIndex === 0 ? 0x667085 : 0xff9500);
+      }
+
+      // 4. 双沙盘场景切换
+      document.getElementById('val-scene').textContent = STATE.sceneNames[STATE.sceneIndex];
+      document.getElementById('scene-badge').textContent = STATE.sceneBadges[STATE.sceneIndex];
+      document.getElementById('scene-badge').style.background = STATE.sceneIndex === 0 ? '#0055bf' : '#237841';
+      if (knobVisuals.scene) {
+        knobVisuals.scene.rotor.rotation.y = STATE.sceneIndex === 0 ? -0.55 : 0.55;
+      }
+
+      // 5. 暴雨天气
+      document.getElementById('val-rain').textContent = STATE.isRaining ? '暴雨倾盆' : '关闭';
+      document.getElementById('weather-icon').textContent = STATE.isRaining ? '⛈️' : '🌤️';
+      document.getElementById('weather-label').textContent = STATE.isRaining ? '暴雨·地面反光' : '晴朗';
+      document.getElementById('weather-pill').classList.toggle('active', STATE.isRaining);
+      if (knobVisuals.rain) {
+        knobVisuals.rain.rotor.position.y = STATE.isRaining ? 0.18 : 0.4;
+        knobVisuals.rain.led.material.color.setHex(STATE.isRaining ? 0x38bdf8 : 0x475467);
+        knobVisuals.rain.led.material.emissive.setHex(STATE.isRaining ? 0x0284c7 : 0x111111);
+      }
+    }
+
+    function triggerAction(action) {
+      STATE.lastInteractTime = performance.now();
+      if (action === 'speed') {
+        STATE.speedIndex = (STATE.speedIndex + 1) % STATE.speedLevels.length;
+      } else if (action === 'daynight') {
+        if (STATE.dayNightAuto) {
+          STATE.dayNightAuto = false;
+        } else {
+          // 手动模式下点击依次切换：黎明 -> 正午 -> 黄昏 -> 夜晚 -> 重新开启自动循环
+          const stops = [0.23, 0.48, 0.74, 0.96];
+          const curIdx = stops.findIndex(s => Math.abs(STATE.timeOfDay - s) < 0.08);
+          if (curIdx === -1 || curIdx < 3) {
+            STATE.timeOfDay = stops[(curIdx + 1) % 4];
+          } else {
+            STATE.dayNightAuto = true;
+          }
+        }
+      } else if (action === 'dust') {
+        STATE.dustIndex = (STATE.dustIndex + 1) % STATE.dustLevels.length;
+      } else if (action === 'scene') {
+        STATE.sceneIndex = (STATE.sceneIndex + 1) % 2;
+        rebuildStaticSite();
+      } else if (action === 'rain') {
+        STATE.isRaining = !STATE.isRaining;
+      }
+      syncConsoleAndUI();
+    }
+
+    // 绑定底部与顶部 UI 按钮
+    document.getElementById('btn-speed').addEventListener('click', () => triggerAction('speed'));
+    document.getElementById('btn-daynight').addEventListener('click', () => triggerAction('daynight'));
+    document.getElementById('btn-dust').addEventListener('click', () => triggerAction('dust'));
+    document.getElementById('btn-scene').addEventListener('click', () => triggerAction('scene'));
+    document.getElementById('btn-rain').addEventListener('click', () => triggerAction('rain'));
+    document.getElementById('weather-pill').addEventListener('click', () => triggerAction('rain'));
+    document.getElementById('time-pill').addEventListener('click', () => {
+      STATE.dayNightAuto = false;
+      const stops = [0.23, 0.48, 0.74, 0.96];
+      const next = stops.find(s => s > STATE.timeOfDay + 0.05) ?? stops[0];
+      STATE.timeOfDay = next;
+      syncConsoleAndUI();
+    });
+
+    // 空格键触发模拟暴雨天气
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && e.target === document.body) {
+        e.preventDefault();
+        triggerAction('rain');
+      }
+    });
+
+    // Raycaster 桌面实体旋钮开关点击与悬停提示
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const tooltip = document.getElementById('knob-tooltip');
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos.x = e.clientX;
+      pointerDownPos.y = e.clientY;
+    });
+
+    renderer.domElement.addEventListener('pointerMove', () => {});
+    window.addEventListener('pointermove', (e) => {
+      pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(interactiveKnobs, false);
+      if (hits.length > 0) {
+        const data = hits[0].object.userData;
+        tooltip.textContent = data.title;
+        tooltip.style.left = `${e.clientX}px`;
+        tooltip.style.top = `${e.clientY}px`;
+        tooltip.style.opacity = '1';
+        container.style.cursor = 'pointer';
+      } else {
+        tooltip.style.opacity = '0';
+        container.style.cursor = 'grab';
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (moveDist > 6) return; // 区分拖拽相机与点击旋钮
+      pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(interactiveKnobs, false);
+      if (hits.length > 0) {
+        triggerAction(hits[0].object.userData.action);
+      }
+    });
+
+    syncConsoleAndUI();
+
+    // ============================================================================
+    // 12. 窗口自适应与 60FPS 主渲染循环
+    // ============================================================================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    let fpsFrames = 0;
+    let fpsTimer = 0;
+    const fpsLabel = document.getElementById('fps-label');
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      // 闲置 4 秒后自动恢复平滑缓慢环绕场景
+      if (!controls.autoRotate && now - STATE.lastInteractTime > 4000) {
+        controls.autoRotate = true;
+      }
+      controls.update();
+
+      updateEnvironmentAndLighting(dt);
+      updateDynamicMachinery(dt);
+
+      renderer.render(scene, camera);
+
+      // FPS 实时统计
+      fpsFrames++;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        const fps = Math.min(60, Math.round(fpsFrames / fpsTimer));
+        fpsLabel.textContent = `${fps} FPS`;
+        fpsFrames = 0;
+        fpsTimer = 0;
+      }
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
