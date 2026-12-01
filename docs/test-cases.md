@@ -1,16 +1,44 @@
-# 本地新增测试案例清单
+# 测试案例清单（model-test-base 基线）
 
-本次清单由用户确认：排除网格音乐编曲器和 CSS 形状设计工具，加入以下四个案例。仅登记主题与 v1 任务正文，尚未运行模型测试，没有实现、实验记录或预览。参考网站用于说明选题来源，不代表要求复刻整站。
+本分支仅登记主题、任务正文与自动化测试套件，**不包含历史实验实现或预览**。每轮批量模型测试前，始终以 `npm run topics:active` 输出为准，跳过所有 `testingStatus: "archived"` 的主题。
 
-| 主题 | 任务正文 | 参考 | 运行要求 |
-|---|---|---|---|
-| 奇幻地图生成器 | [v1](../demos/fantasy-map-generator/prompts/v1/prompt.md) | [在线参考](https://www.redblobgames.com/maps/mapgen4/) | 单文件静态 HTML，无后端、无 CDN |
-| 寻路算法实验室 | [v1](../demos/pathfinding-lab/prompts/v1/prompt.md) | [在线参考](https://www.redblobgames.com/pathfinding/a-star/) | 单文件静态 HTML，无后端、无 CDN |
-| 彩色流体实验台 | [v1](../demos/fluid-simulation/prompts/v1/prompt.md) | [在线参考](https://paveldogreat.github.io/WebGL-Fluid-Simulation/) | 单文件静态 HTML，无后端、无 CDN |
-| 简化电路实验台 | [v1](../demos/circuit-lab/prompts/v1/prompt.md) | [在线参考](https://www.falstad.com/circuit/) | 单文件静态 HTML，无后端、无 CDN |
+## 2026-12 归档与扩充变更
 
-四个主题均参与后续测试；使用 `npm run topics:active` 获取完整参与列表。流体实验台要求浏览器支持 WebGL 和所需纹理格式，提示词要求检测支持情况并提供错误提示。简化电路实验台限定直流电阻模型。
+### 已归档主题（共 6 个，停止后续模型重跑）
 
-测试时先确认实际模型与档位，保存完整输入并创建新 run；不得把本清单视为已完成实验。新增单文件实现使用 index.html，验证 file://、HTTP 与 390px 移动端。历史实验及归档状态保持原记录。
+| 主题 ID | 标题 | 归档日期 | 归档原因 |
+| --- | --- | --- | --- |
+| `stock-watching` | 自选股实战 | 2026-10-05 | 历史全栈样例，不再参与后续模型测试 |
+| `life-diary` | 生活情绪日记 | 2026-12-01 | 与 `youtube-ui`、`meditation` 同属单文件 Tailwind 移动端 UI 原型（r=0.84–0.87），前沿已饱和 |
+| `meditation` | 冥想 iOS App | 2026-12-01 | 与 `life-diary`、`youtube-ui` 高度重复（r=0.81–0.87），前沿已饱和 |
+| `pathfinding-lab` | 寻路算法实验室 | 2026-12-01 | 前沿均分 93.7、极差仅 8 分，区分度已饱和 |
+| `pixel-flow` | Pixel Flow | 2026-12-01 | 依赖真实摄像头视频流与 MediaPipe 手势，无头浏览器验收结构性不可测 |
+| `neo-gothic-tower-city` | 新哥特式塔楼城市 | 2026-12-01 | 与 `voxel-construction-site` 相关性 r=0.85，且原提示词约束松散导致高比例证据不足 |
 
-两个本地仓库同步这些新增主题、提示词与清单；各自执行 generate，不整体合并历史或覆盖测试基线的专用说明。
+### 新增非纯前端工程测试案例（4 个，`evaluationTrack: "engineering"`）
+
+以下主题均配备 **Node.js 22+ 零外部服务依赖** 的本地黑盒测试套件（`demos/{topic}/harness/`），测试完成后使用 `npm run eval:demo -- <run-id> --write-run` 生成 `verification-report.json` 与 `report.html`：
+
+| 主题 ID | 标题 | 分类 / 复杂度 | 任务正文 | 套件与入口要求 |
+| --- | --- | --- | --- | --- |
+| `ticket-ledger-api` | 高并发票务预订与幂等账本服务 | `backend` / 5 | [v1](../demos/ticket-ledger-api/prompts/v1/prompt.md) | [suite.json](../demos/ticket-ledger-api/harness/suite.json) · `server.mjs`（支持 `--port` 与 `--data-dir`） |
+| `scheduler-debug-refactor` | 多模块任务调度器缺陷排查与重构 | `debug-refactor` / 5 | [v1](../demos/scheduler-debug-refactor/prompts/v1/prompt.md) | [suite.json](../demos/scheduler-debug-refactor/harness/suite.json) · `harness/starter/`（`new:demo` 自动复制到 `workspace/`） |
+| `mini-sql-engine` | 迷你关系型 SQL 查询引擎 | `systems` / 5 | [v1](../demos/mini-sql-engine/prompts/v1/prompt.md) | [suite.json](../demos/mini-sql-engine/harness/suite.json) · `index.mjs`（导出 `executeSQL`）与 `cli.mjs` |
+| `dir-sync-cli` | 增量目录同步与三路冲突合并 CLI | `cli` / 4 | [v1](../demos/dir-sync-cli/prompts/v1/prompt.md) | [suite.json](../demos/dir-sync-cli/harness/suite.json) · `cli.mjs`（`sync --left --right --state`） |
+
+### 继续参与测试的前端与交互主题（6 个）
+
+| 主题 ID | 标题 | 分类 | 任务正文 | 运行要求 |
+| --- | --- | --- | --- | --- |
+| `fluid-simulation` | 彩色流体实验台 | `frontend` | [v1](../demos/fluid-simulation/prompts/v1/prompt.md) | 单文件静态 HTML，无后端、无 CDN（WebGL 流体求解） |
+| `voxel-construction-site` | 体素微缩建筑工地 | `frontend` | [v1](../demos/voxel-construction-site/prompts/v1/prompt.md) | 单文件 HTML（Three.js r160 复杂 3D 沙盘） |
+| `circuit-lab` | 简化电路实验台 | `frontend` | [v1](../demos/circuit-lab/prompts/v1/prompt.md) | 单文件静态 HTML，无后端、无 CDN（直流求解） |
+| `fantasy-map-generator` | 奇幻地图生成器 | `frontend` | [v1](../demos/fantasy-map-generator/prompts/v1/prompt.md) | 单文件静态 HTML，无后端、无 CDN（程序地形与水系） |
+| `bluebook` | 小蓝书 · 瀑布流社区 | `frontend` | [v1](../demos/bluebook/prompts/v1/prompt.md) · [v2](../demos/bluebook/prompts/v2/prompt.md) | React 18 + TS + Tailwind + Zustand 构建型前端 |
+| `youtube-ui` | YouTube UI 模块 | `prototype` | [v1](../demos/youtube-ui/prompts/v1/prompt.md) | 移动端模块化 UI/UX 原型（唯一保留原型代表） |
+
+---
+
+## 同步约束
+
+两个本地仓库（`ai-coding-demo` 主仓库与 `ai-coding-demo-test` 基线仓库）同步主题状态、任务正文与工程测试套件；各自执行 `npm run generate` 与 `npm run validate`，不整体合并历史或覆盖测试基线的专用说明。

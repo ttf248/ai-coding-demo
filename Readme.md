@@ -9,7 +9,7 @@
 <!-- catalog:start -->
 ## 项目统计
 
-- 实验主题：12
+- 实验主题：16
 - 实验记录：0
 - 可预览记录：0
 - 技术主题：14
@@ -27,6 +27,14 @@
 ### 简化电路实验台
 
 [主题与版本对比](topic.html?id=circuit-lab) · [主题说明](demos/circuit-lab/Readme.md)
+
+| 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
+|---|---|---|---|---|
+
+
+### 增量目录同步与三路冲突合并 CLI
+
+[主题与版本对比](topic.html?id=dir-sync-cli) · [主题说明](demos/dir-sync-cli/Readme.md)
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -50,7 +58,7 @@
 
 ### 生活情绪日记
 
-[主题与版本对比](topic.html?id=life-diary) · [主题说明](demos/life-diary/Readme.md)
+[主题与版本对比](topic.html?id=life-diary) · [主题说明](demos/life-diary/Readme.md) · 已归档，不再参与后续测试
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -58,7 +66,15 @@
 
 ### 冥想 iOS App
 
-[主题与版本对比](topic.html?id=meditation) · [主题说明](demos/meditation/Readme.md)
+[主题与版本对比](topic.html?id=meditation) · [主题说明](demos/meditation/Readme.md) · 已归档，不再参与后续测试
+
+| 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
+|---|---|---|---|---|
+
+
+### 迷你关系型 SQL 查询引擎
+
+[主题与版本对比](topic.html?id=mini-sql-engine) · [主题说明](demos/mini-sql-engine/Readme.md)
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -66,7 +82,7 @@
 
 ### 新哥特式塔楼城市
 
-[主题与版本对比](topic.html?id=neo-gothic-tower-city) · [主题说明](demos/neo-gothic-tower-city/Readme.md)
+[主题与版本对比](topic.html?id=neo-gothic-tower-city) · [主题说明](demos/neo-gothic-tower-city/Readme.md) · 已归档，不再参与后续测试
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -74,7 +90,7 @@
 
 ### 寻路算法实验室
 
-[主题与版本对比](topic.html?id=pathfinding-lab) · [主题说明](demos/pathfinding-lab/Readme.md)
+[主题与版本对比](topic.html?id=pathfinding-lab) · [主题说明](demos/pathfinding-lab/Readme.md) · 已归档，不再参与后续测试
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -82,7 +98,15 @@
 
 ### Pixel Flow
 
-[主题与版本对比](topic.html?id=pixel-flow) · [主题说明](demos/pixel-flow/Readme.md)
+[主题与版本对比](topic.html?id=pixel-flow) · [主题说明](demos/pixel-flow/Readme.md) · 已归档，不再参与后续测试
+
+| 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
+|---|---|---|---|---|
+
+
+### 多模块任务调度器缺陷排查与重构
+
+[主题与版本对比](topic.html?id=scheduler-debug-refactor) · [主题说明](demos/scheduler-debug-refactor/Readme.md)
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -91,6 +115,14 @@
 ### 自选股实战
 
 [主题与版本对比](topic.html?id=stock-watching) · [主题说明](demos/stock-watching/Readme.md) · 已归档，不再参与后续测试
+
+| 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
+|---|---|---|---|---|
+
+
+### 高并发票务预订与幂等账本服务
+
+[主题与版本对比](topic.html?id=ticket-ledger-api) · [主题说明](demos/ticket-ledger-api/Readme.md)
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|

@@ -25,7 +25,12 @@ npm ci
 
 新模型先登记 catalog/models.json。沿用 `npm run new:demo -- --topic <topic> --title <title> --model <model> --effort <effort> --type <type> --prompt <version>` 创建记录，补全实际输入、元数据和产物。不要修改已有任务正文。
 
-构建型前端执行 `npm run build:demo -- <id>`。之后运行：
+- 构建型前端执行 `npm run build:demo -- <id>`。
+- 非纯前端工程主题（`evaluationTrack: "engineering"`，如 `ticket-ledger-api`、`scheduler-debug-refactor`、`mini-sql-engine`、`dir-sync-cli`）：
+  - `--type` 按实际产物选用 `backend`、`cli`、`library` 或 `refactor`；配置了 `harness.starter` 的主题（如 `scheduler-debug-refactor`）在执行 `new:demo` 时会自动将种子仓库复制到 `runs/<run>/workspace/`。
+  - 实现完成后执行 `npm run eval:demo -- <id> --write-run`，运行本地黑盒测试套件、生成 `verification-report.json` 与 `report.html`，并自动填写 `engineeringReport`、`verification` 与 `preview`（`kind: "report"`）。
+
+之后运行：
 
 ```powershell
 npm run generate
