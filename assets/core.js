@@ -428,6 +428,18 @@
       : run?.score?.status === "rated" && Number.isInteger(run.score.total)
         ? run.score.total
         : null;
+  function evaluationTrackBadge(topic) {
+    if (topic?.evaluationTrack === "engineering")
+      return '<span class="pill" title="非纯前端工程自动化评测轨道，使用本地黑盒测试套件与验证报告">工程测试</span>';
+    if (topic?.evaluationTrack === "hybrid")
+      return '<span class="pill" title="同时使用黑盒自动化测试与浏览器视觉复核">双轨评测</span>';
+    return "";
+  }
+  function engineeringSummary(run) {
+    const er = run?.engineeringReport;
+    if (!er) return "";
+    return `测试 ${er.passed}/${er.total} (${er.passRate}%)`;
+  }
   function scoreBadge(run) {
     const total = scoreValue(run);
     if (total !== null)
@@ -447,6 +459,18 @@
         total +
         "</span>"
       );
+    if (run?.engineeringReport) {
+      const er = run.engineeringReport;
+      return (
+        '<span class="score-chip" title="' +
+        escape(
+          `工程黑盒测试：${er.passed}/${er.total} 通过（${er.passRate}%）· ${er.runtime} · ${er.durationMs}ms`,
+        ) +
+        '">' +
+        escape(engineeringSummary(run)) +
+        "</span>"
+      );
+    }
     if (run?.score?.status === "insufficient")
       return (
         '<span class="score-chip score-unavailable" title="' +
@@ -467,8 +491,13 @@
     return '<span class="score-chip score-pending">待评分</span>';
   }
   function compareRunScores(a, b) {
+    const rank = (run) =>
+      scoreValue(run) ??
+      (typeof run?.engineeringReport?.passRate === "number"
+        ? run.engineeringReport.passRate
+        : -1);
     return (
-      (scoreValue(b) ?? -1) - (scoreValue(a) ?? -1) ||
+      rank(b) - rank(a) ||
       (b.date || "").localeCompare(a.date || "") ||
       a.id.localeCompare(b.id, "en")
     );
@@ -1161,6 +1190,8 @@
     promptFor,
     relation,
     compareComplexity,
+    evaluationTrackBadge,
+    engineeringSummary,
     scoreValue,
     scoreBadge,
     compareRunScores,

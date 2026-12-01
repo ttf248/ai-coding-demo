@@ -78,9 +78,10 @@ test("summary omits large bodies and deduplicated inputs preserve normalized tex
   assert.ok(
     // Keep the summary budget proportional to the growing archive. 每条实验除了
     // 元数据还要登记三档截图变体路径（240/480/960）。新长图另有两档
-    // 竖图封面；其实际字节单列预算，完整评分仍必须延迟加载。
+    // 竖图封面；主题元数据（含归档记录与工程套件配置）与封面实际字节单列预算，完整评分仍必须延迟加载。
     Buffer.byteLength(outputs.get("assets/generated/catalog.js")) <
       catalog.runs.length * 2500 +
+        catalog.topics.length * 1200 +
         summary.runs.reduce(
           (sum, run) =>
             sum +

@@ -899,6 +899,13 @@
               }[r.score?.status] || "待评分"
             : U.scoreValue(r) + "/100 · 规则 v" + r.score.rubricVersion,
       ],
+      [
+        "工程自动化验证",
+        (r) =>
+          r.engineeringReport
+            ? `${r.engineeringReport.passed}/${r.engineeringReport.total} 通过（${r.engineeringReport.passRate}%）· ${r.engineeringReport.runtime}`
+            : "不适用 / 未登记",
+      ],
       ["评分依据", (r) => r.score?.evidence || "未记录"],
       ["费用", costSummary],
       ["耗时", durationSummary],
@@ -933,6 +940,7 @@
           ({
             static: "静态页面",
             build: "构建预览",
+            report: "工程验证报告",
             external: "外部部署",
             none: "无预览",
           })[r.preview.kind],
@@ -1157,7 +1165,9 @@
         const count = data.runs.filter(
           (r) => U.promptFor(data, r)?.hash === p.hash,
         ).length;
-        return `<option value="${e(p.topicId + "/" + p.id)}">${e(topic.title)} / ${e(p.id)} · ${count} 个实验</option>`;
+        return count
+          ? `<option value="${e(p.topicId + "/" + p.id)}">${e(topic.title)} / ${e(p.id)} · ${count} 个实验</option>`
+          : "";
       })
       .join("");
   $("model-search").addEventListener("input", renderPicker);

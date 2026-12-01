@@ -110,7 +110,11 @@ export function captureErrors(capture, run) {
   )
     errors.push("Capture requires timestamp, operations and runtime limits");
   if (capture.status === "unavailable") {
-    if (capture.frames.length || run.preview.kind !== "none" || !capture.reason)
+    if (
+      capture.frames.length ||
+      !["none", "report"].includes(run.preview.kind) ||
+      !capture.reason
+    )
       errors.push("Unavailable captures must not invent screenshots");
     return errors;
   }

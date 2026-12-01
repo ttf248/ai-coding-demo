@@ -395,7 +395,7 @@ export function documentOutputs(catalog, generated) {
                     (page) => page.id === run.preview.defaultPage,
                   )?.href;
             return href
-              ? `<a class="button primary" href="${escape(run.preview.kind === "external" ? href : relative(href))}" target="_blank" rel="noopener">运行作品 ↗</a>`
+              ? `<a class="button primary" href="${escape(run.preview.kind === "external" ? href : relative(href))}" target="_blank" rel="noopener">${run.preview.kind === "report" ? "查看验证报告 ↗" : "运行作品 ↗"}</a>`
               : "";
           })() +
           `<a class="button" href="${escape(relative("compare.html"))}?left=${encodeURIComponent(run.id)}">对比此实验</a>` +
@@ -442,6 +442,14 @@ export function documentOutputs(catalog, generated) {
             }[run.input.executionMode || "unknown"],
           ],
           ["工具", run.environment.tool || "未记录"],
+          ...(run.engineeringReport
+            ? [
+                [
+                  "工程自动化验证",
+                  `${run.engineeringReport.passed}/${run.engineeringReport.total} 通过（${run.engineeringReport.passRate}%）· ${run.engineeringReport.runtime}`,
+                ],
+              ]
+            : []),
           [
             "截图评分",
             run.score.status === "rated"

@@ -174,6 +174,35 @@ for (const t of catalog.topics) {
     catalog.categories.some((c) => c.id === t.category),
     `Unknown category ${t.id}`,
   );
+  if (t.harness) {
+    check(exists(t.harness.suite), `Missing harness suite ${t.id}: ${t.harness.suite}`);
+    check(exists(t.harness.runner), `Missing harness runner ${t.id}: ${t.harness.runner}`);
+    if (t.harness.starter) {
+      let starterOk = false;
+      try {
+        starterOk = fs.statSync(resolveLocal(t.harness.starter)).isDirectory();
+      } catch {
+        starterOk = false;
+      }
+      check(starterOk, `Missing harness starter directory ${t.id}: ${t.harness.starter}`);
+    }
+    if (exists(t.harness.suite)) {
+      try {
+        const suite = readJSON(t.harness.suite);
+        check(
+          suite &&
+            suite.topicId === t.id &&
+            Array.isArray(suite.cases) &&
+            suite.cases.length > 0 &&
+            new Set(suite.cases.map((c) => c.id)).size === suite.cases.length &&
+            suite.cases.every((c) => c.id && c.label && c.group),
+          `Invalid harness suite definition ${t.id}: ${t.harness.suite}`,
+        );
+      } catch (e) {
+        check(false, `Unreadable harness suite ${t.id}: ${e.message}`);
+      }
+    }
+  }
 }
 for (const p of catalog.prompts) {
   check(
@@ -316,7 +345,7 @@ for (const r of catalog.runs) {
     r.preview.pages.map((p) => p.id),
     `page IDs ${r.id}`,
   );
-  const local = ["static", "build"].includes(r.preview.kind);
+  const local = ["static", "build", "report"].includes(r.preview.kind);
   check(
     local
       ? r.preview.pages.length > 0 &&
@@ -324,6 +353,38 @@ for (const r of catalog.runs) {
       : !r.preview.pages.length && r.preview.defaultPage === null,
     `Invalid default page ${r.id}`,
   );
+  const runTopic = catalog.topics.find((t) => t.id === r.topicId);
+  if (r.preview.kind === "report") {
+    check(
+      ["engineering", "hybrid"].includes(runTopic?.evaluationTrack),
+      `Report preview requires an engineering or hybrid topic: ${r.id}`,
+    );
+    check(!!r.engineeringReport, `Report preview requires engineeringReport: ${r.id}`);
+    check(!!r.verification?.checks?.length, `Report preview requires verification checks: ${r.id}`);
+    for (const p of r.preview.pages) {
+      if (exists(p.href)) {
+        const html = read(p.href);
+        check(
+          /assets\/analytics\.js/.test(html) &&
+            !/googletagmanager\.com|gtag\('config'|G-8E54P1HX3G/.test(html),
+          `Report preview must include shared assets/analytics.js without inline Google tag: ${p.href}`,
+        );
+      }
+    }
+  }
+  if (r.engineeringReport) {
+    const er = r.engineeringReport;
+    check(
+      exists(er.file),
+      `Missing engineering report file ${r.id}: ${er.file}`,
+    );
+    check(
+      er.passed <= er.total &&
+        Math.abs(er.passRate - Math.round((er.passed / er.total) * 1000) / 10) <=
+          0.11,
+      `Inconsistent engineeringReport counts/passRate ${r.id}`,
+    );
+  }
   for (const p of r.preview.pages)
     check(exists(p.href), `Missing preview ${p.href}`);
   check(
@@ -423,7 +484,7 @@ for (const file of [
   ...catalog.guides.map((guide) => guide.example),
   ...[...generated.keys()].filter((file) => file.endsWith(".html")),
   ...catalog.runs
-    .filter((r) => r.preview.kind === "build")
+    .filter((r) => ["build", "report"].includes(r.preview.kind))
     .flatMap((r) => r.preview.pages.map((p) => p.href)),
 ]) {
   if (!exists(file)) continue;

@@ -30,7 +30,12 @@
       "平台与工具",
       "人工修改与部署适配",
     ]);
-    const resultFields = new Set(["截图评分", "费用", "耗时"]);
+    const resultFields = new Set([
+      "截图评分",
+      "工程自动化验证",
+      "费用",
+      "耗时",
+    ]);
     const groups = [
       ["比较摘要", filtered.filter((row) => summaryFields.has(row.label))],
       ["结果与消耗", filtered.filter((row) => resultFields.has(row.label))],

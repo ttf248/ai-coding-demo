@@ -6,6 +6,7 @@ import {
   writeJSON,
   normalize,
   hash,
+  harnessHash,
   loadCatalog,
   resolveLocal,
 } from "./lib.mjs";
@@ -54,6 +55,8 @@ const stored = readJSON(runFile);
 const storedPrompt = readJSON(promptFile);
 const rubric = readJSON("catalog/scoring-rubric.json");
 const definition = rubric.tasks?.[`${run.topicId}/${run.promptId}`];
+const topic = catalog.topics.find((item) => item.id === run.topicId);
+const isEngineering = topic?.evaluationTrack === "engineering";
 
 const changes = [];
 let runChanged = false;
@@ -80,7 +83,10 @@ if (storedPrompt.hash !== taskHash) {
 // 必须重新看图复核，不能只刷新指纹。
 const score = stored.score || {};
 const scoreChanges = [];
-if (["rated", "insufficient"].includes(score.status)) {
+if (
+  ["rated", "insufficient"].includes(score.status) ||
+  (isEngineering && score.status === "unavailable")
+) {
   const screenshotHash = run.screenshotInfo?.hash || null;
   const fingerprints = [
     ["screenshotHash", screenshotHash],
@@ -121,15 +127,32 @@ if (placeholder(taskText, "待填写任务正文"))
   checklist.push("提示词正文仍是脚手架占位文字");
 if (stored.description === "待补充") checklist.push("description 仍是占位文字");
 if (stored.input.notes === "待补充") checklist.push("input.notes 仍是占位文字");
-if (!run.screenshot) checklist.push("未登记截图");
-else if (!fs.existsSync(resolveLocal(`${run.directory}/${run.screenshot}`)))
-  checklist.push(`截图文件不存在：${run.screenshot}`);
+if (!isEngineering) {
+  if (!run.screenshot) checklist.push("未登记截图");
+  else if (!fs.existsSync(resolveLocal(`${run.directory}/${run.screenshot}`)))
+    checklist.push(`截图文件不存在：${run.screenshot}`);
+} else {
+  if (!stored.engineeringReport)
+    checklist.push("未登记工程验证报告，请先运行 npm run eval:demo -- " + runId + " --write-run");
+  else {
+    if (!fs.existsSync(resolveLocal(stored.engineeringReport.file)))
+      checklist.push(`工程验证报告文件不存在：${stored.engineeringReport.file}`);
+    const currentHarnessHash = harnessHash(topic);
+    if (
+      currentHarnessHash &&
+      stored.engineeringReport.suiteHash !== currentHarnessHash
+    )
+      checklist.push("主题测试套件已变更，请重新运行 npm run eval:demo");
+  }
+  if (!stored.verification?.checks?.length)
+    checklist.push("工程轨道实验必须登记 verification.checks 验证结果");
+}
 if (stored.preview.kind === "none")
   checklist.push("preview.kind 仍为 none，入库前必须登记可嵌入的预览入口");
 if (!stored.preview.embed)
   checklist.push("preview.embed 仍为 false，入库前必须确认可嵌入对比页");
 if (
-  ["static", "build"].includes(stored.preview.kind) &&
+  ["static", "build", "report"].includes(stored.preview.kind) &&
   !stored.preview.pages.some((page) => page.id === stored.preview.defaultPage)
 )
   checklist.push("preview.defaultPage 未指向已登记的页面");

@@ -264,7 +264,11 @@
         ? '<a class="model-preview" href="' +
           e(href) +
           '" target="_blank" rel="noopener">' +
-          (run.preview.kind === "external" ? "外部预览 ↗" : "预览 ↗") +
+          (run.preview.kind === "external"
+            ? "外部预览 ↗"
+            : run.preview.kind === "report"
+              ? "验证报告 ↗"
+              : "预览 ↗") +
           "</a>"
         : '<span class="missing-record">无预览</span>') +
       (U.screenshotURL(run)
@@ -736,7 +740,7 @@
                     }
                     <td class="topic-run-actions"><div class="topic-row-actions">
                       <button data-compare="${e(r.id)}" aria-pressed="false">加入对比</button>
-                      ${href ? `<a href="${e(href)}" target="_blank" rel="noopener">${r.preview.kind === "external" ? "外部预览 ↗" : "预览 ↗"}</a>` : '<span class="missing-record">无预览</span>'}
+                      ${href ? `<a href="${e(href)}" target="_blank" rel="noopener">${r.preview.kind === "external" ? "外部预览 ↗" : r.preview.kind === "report" ? "验证报告 ↗" : "预览 ↗"}</a>` : '<span class="missing-record">无预览</span>'}
                       <a href="${e(U.documentURL(r))}">记录</a>
                     </div></td></tr>`;
                   })
@@ -745,7 +749,9 @@
               );
             })
             .join("") ||
-          '<div class="topic-empty"><h2>没有符合条件的实验</h2><p>试试其他模型、档位或搜索词，也可以清除筛选。</p><button data-reset-filters>清除筛选</button></div>'
+          (runs.length
+            ? '<div class="topic-empty"><h2>没有符合条件的实验</h2><p>试试其他模型、档位或搜索词，也可以清除筛选。</p><button data-reset-filters>清除筛选</button></div>'
+            : `<div class="topic-empty"><h2>尚无模型实验记录</h2><p>${topic.harness ? `本主题为工程自动化测试轨道（${e(topic.harness.runtime)}），可使用 <code>npm run new:demo -- --topic ${e(topic.id)} ...</code> 创建实验并运行 <code>npm run eval:demo -- &lt;run-id&gt; --write-run</code> 生成验证报告。` : "该主题尚未登记模型实验，可先阅读上方任务正文。"}</p></div>`)
         : "";
     if (!matched.length && view === "matrix")
       document.getElementById("topic-matrix").innerHTML =

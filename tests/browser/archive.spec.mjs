@@ -76,10 +76,21 @@ test("homepage model dropdown has canonical names and vendor/version ordering", 
   await expect(page.locator("#result-count")).toContainText(
     copilotCount + " 条匹配记录",
   );
+  const activeModelCount = (modelId) =>
+    data.runs.filter(
+      (run) =>
+        run.modelId === modelId &&
+        data.topics.find((topic) => topic.id === run.topicId)?.testingStatus !==
+          "archived",
+    ).length;
   await page.locator("#model").selectOption("gemini-3-8-flash");
-  await expect(page.locator("#result-count")).toContainText("11 条匹配记录");
+  await expect(page.locator("#result-count")).toContainText(
+    activeModelCount("gemini-3-8-flash") + " 条匹配记录",
+  );
   await page.locator("#model").selectOption("kimi-k3");
-  await expect(page.locator("#result-count")).toContainText("11 条匹配记录");
+  await expect(page.locator("#result-count")).toContainText(
+    activeModelCount("kimi-k3") + " 条匹配记录",
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(
@@ -96,11 +107,7 @@ test("directory counts, filters, sort, views, pagination and selection", async (
   await expect(page.locator("#project-grid .card")).toHaveCount(
     Math.min(
       9,
-      data.topics.filter(
-        (t) =>
-          t.testingStatus !== "archived" &&
-          data.runs.some((r) => r.topicId === t.id),
-      ).length,
+      data.topics.filter((t) => t.testingStatus !== "archived").length,
     ),
   );
   await expect(page.locator("#stats")).toContainText(String(data.runs.length));

@@ -234,11 +234,17 @@
       "</strong></figcaption></figure>"
     );
   }
-  function placeholder(title) {
+  function placeholder(title, topic = null) {
+    const subtitle =
+      topic?.evaluationTrack === "engineering"
+        ? "工程黑盒测试套件 · 见验证报告"
+        : "暂无截图";
     return (
       '<div class="topic-placeholder"><span>' +
       e(title) +
-      "</span><small>暂无截图</small></div>"
+      "</span><small>" +
+      subtitle +
+      "</small></div>"
     );
   }
   function setupGalleryImages() {
@@ -397,16 +403,21 @@
           '" data-item="' +
           e(t.id) +
           '">' +
-          (cover || placeholder(t.title)) +
+          (cover || placeholder(t.title, t)) +
           '<div class="topic-body"><div class="card-top"><span class="eyebrow">' +
           "实验主题" +
           '</span><div class="card-badges">' +
           (U.isTopicArchived(t) ? '<span class="pill">已归档</span>' : "") +
+          U.evaluationTrackBadge(t) +
           U.executionModeBadge(previewRun) +
           U.complexityBadge(t) +
           (displayedRun
             ? U.scoreBadge(displayedRun).replace(">评分 ", ">本次实验截图评分 ")
-            : "") +
+            : topRated?.engineeringReport
+              ? U.scoreBadge(topRated)
+              : latest?.engineeringReport
+                ? U.scoreBadge(latest)
+                : "") +
           '</div></div><h3><a href="topic.html?id=' +
           t.id +
           '">' +
@@ -456,8 +467,14 @@
               e(U.previewURL(previewRun)) +
               '" target="_blank" rel="noopener" aria-label="打开预览：' +
               e(t.title + " · " + U.runSummary(data, previewRun)) +
-              '">运行体验 ↗</a>'
-            : '<span class="no-preview">仅档案</span>') +
+              '">' +
+              (previewRun.preview.kind === "report"
+                ? "验证报告 ↗"
+                : "运行体验 ↗") +
+              "</a>"
+            : '<span class="no-preview">' +
+              (t.evaluationTrack === "engineering" ? "待运行套件" : "仅档案") +
+              "</span>") +
           '<a href="topic.html?id=' +
           t.id +
           '">查看实验 →</a>' +

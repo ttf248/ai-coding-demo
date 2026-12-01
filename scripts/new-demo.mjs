@@ -38,9 +38,18 @@ if (
     'Usage: npm run new:demo -- --topic topic-slug --title "Title" [--model model-slug --effort high --type single-html --prompt v1]',
   );
 if (
-  !["single-html", "prototype", "app", "fullstack", "prompt", "other"].includes(
-    type,
-  )
+  ![
+    "single-html",
+    "prototype",
+    "app",
+    "fullstack",
+    "backend",
+    "cli",
+    "library",
+    "refactor",
+    "prompt",
+    "other",
+  ].includes(type)
 )
   throw Error("Unknown type");
 const catalog = loadCatalog();
@@ -117,9 +126,17 @@ if (!fs.existsSync(resolveLocal(`${base}/topic.json`)))
     category:
       type === "fullstack"
         ? "fullstack"
-        : type === "prompt"
-          ? "prompt"
-          : "frontend",
+        : type === "backend"
+          ? "backend"
+          : type === "cli"
+            ? "cli"
+            : type === "library"
+              ? "systems"
+              : type === "refactor"
+                ? "debug-refactor"
+                : type === "prompt"
+                  ? "prompt"
+                  : "frontend",
     tags: [],
   });
 let n = 1;
@@ -220,7 +237,18 @@ writeJSON(`${dir}/run.json`, {
   build: null,
   links: [],
 });
+const existingTopic = catalog.topics.find((t) => t.id === topic);
+if (existingTopic?.harness?.starter) {
+  const starterSource = resolveLocal(existingTopic.harness.starter);
+  const starterDest = resolveLocal(`${dir}/workspace`);
+  if (fs.existsSync(starterSource) && !fs.existsSync(starterDest)) {
+    fs.cpSync(starterSource, starterDest, { recursive: true });
+    console.log(`Copied starter repository to ${dir}/workspace.`);
+  }
+}
 console.log(
-  `Created ${dir}. Fill prompt and metadata, then run npm run demo:sync -- ${id} to write the input fingerprint and list what is still missing. Drafts have no preview by default.`,
+  existingTopic?.evaluationTrack === "engineering"
+    ? `Created ${dir} (engineering track). Fill prompt and implementation, then run npm run eval:demo -- ${id} --write-run and npm run demo:sync -- ${id}.`
+    : `Created ${dir}. Fill prompt and metadata, then run npm run demo:sync -- ${id} to write the input fingerprint and list what is still missing. Drafts have no preview by default.`,
 );
 for (const note of notes) console.log(`注意：${note}`);

@@ -314,15 +314,16 @@ test("recent update cards keep text within their bounds on desktop and mobile", 
 test("active topic grouping shows a screenshot for every active topic", async ({
   page,
 }) => {
-  const topics = data.topics.filter(
-    (topic) =>
-      topic.testingStatus !== "archived" &&
-      data.runs.some((run) => run.topicId === topic.id),
+  const activeTopics = data.topics.filter(
+    (topic) => topic.testingStatus !== "archived",
+  );
+  const topics = activeTopics.filter((topic) =>
+    data.runs.some((run) => run.topicId === topic.id),
   );
   await page.goto("./?testing=active&sort=complexity&group=topics&view=grid");
   while (await page.locator("#load-more").isVisible())
     await page.locator("#load-more").click();
-  await expect(page.locator(".topic-card")).toHaveCount(topics.length);
+  await expect(page.locator(".topic-card")).toHaveCount(activeTopics.length);
   for (const topic of topics) {
     const card = page.locator(".topic-card").filter({
       has: page.locator(`h3 a[href="topic.html?id=${topic.id}"]`),
