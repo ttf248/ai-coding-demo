@@ -221,6 +221,8 @@ test("homepage sorts by task complexity and shows the highest-rated screenshot f
       .reduce((date, run) => ((run.date || "") > date ? run.date : date), "");
   const sortedTopics = [...activeTopics].sort(
     (a, b) =>
+      Number(a.evaluationTrack === "engineering") -
+        Number(b.evaluationTrack === "engineering") ||
       (b.complexity?.level || 0) - (a.complexity?.level || 0) ||
       latestDate(b.id).localeCompare(latestDate(a.id)) ||
       a.id.localeCompare(b.id),
@@ -847,4 +849,44 @@ test("home distinguishes cumulative counts and selects the displayed screenshot 
     "aria-pressed",
     "true",
   );
+});
+
+test("dual-track homepage separates visual gallery and engineering benchmark cards with blueprint telemetry", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await expect(page.locator('[data-track-section="engineering"]')).toBeVisible();
+  await expect(
+    page.locator(".topic-card").first().locator(".topic-cover img"),
+  ).toBeVisible();
+  const engCards = page.locator(".engineering-track-grid .engineering-card");
+  expect(await engCards.count()).toBeGreaterThan(0);
+  await expect(engCards.first().locator(".topic-placeholder")).toHaveCount(0);
+  await expect(
+    engCards.first().locator(".eng-case-strip .eng-cell").first(),
+  ).toBeVisible();
+  await engCards.first().locator(".eng-panel-foot").click();
+  await expect(page.locator("#preview-dialog")).toBeVisible();
+  await expect(page.locator("#preview-stage iframe")).toHaveCount(1);
+  await page.locator("#preview-close").click();
+  await page.locator('[data-track="engineering"]').click();
+  await expect(page.locator('[data-track="engineering"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator(".topic-cover")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('[data-track="engineering"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.goto("topic.html?id=scheduler-debug-refactor&view=list");
+  await expect(page.locator(".topic-engineering-tile").first()).toBeVisible();
+  await expect(page.locator(".topic-run-art .missing-record")).toHaveCount(0);
 });

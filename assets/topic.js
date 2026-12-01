@@ -118,7 +118,11 @@
           '<option value="' + e(v) + '">' + e(U.effortLabel(v)) + "</option>",
       )
       .join("") +
-    '</select></label><label id="topic-sort-field">排序<select id="topic-sort"><option value="score">截图评分（同任务内）</option><option value="model">模型代际 / 能力 / 发布日期</option><option value="recent">实验日期从新到旧</option></select></label></div></details><button id="topic-reset">清除筛选</button></div>' +
+    '</select></label><label id="topic-sort-field">排序<select id="topic-sort"><option value="score">' +
+    (topic.evaluationTrack === "engineering"
+      ? "工程通过率（同任务内）"
+      : "截图评分（同任务内）") +
+    '</option><option value="model">模型代际 / 能力 / 发布日期</option><option value="recent">实验日期从新到旧</option></select></label></div></details><button id="topic-reset">清除筛选</button></div>' +
     '<div class="topic-results-heading"><p id="topic-count" role="status"></p><p id="topic-results-help"></p></div><section id="topic-matrix" aria-label="模型与档位实验矩阵" hidden></section><section id="topic-models" aria-label="按模型浏览实验"></section><section id="topic-list" hidden><div class="topic-run-groups"></div></section><section id="topic-prompts" class="prompt-library" hidden><h2>任务与版本</h2><div></div></section>';
   root.append(document.getElementById("pricing-context"));
   const refreshSelection = U.setupSelection(data);
@@ -709,7 +713,11 @@
                 encodeURIComponent(topic.id + "/" + p.id) +
                 '">比较此版本 →</a></header><div class="topic-table-scroll" tabindex="0" aria-label="实验记录表，包含作品、模型、实验日期、截图评分、费用与耗时"><table class="topic-runs-table"><caption class="sr-only">' +
                 e(p.title) +
-                '的实验记录</caption><thead><tr><th scope="col">作品</th><th scope="col">模型 / 档位</th><th scope="col">实验日期</th><th scope="col">截图评分</th><th scope="col">费用记录</th><th scope="col">执行耗时</th><th scope="col">操作</th></tr></thead><tbody>' +
+                '的实验记录</caption><thead><tr><th scope="col">' +
+                (topic.evaluationTrack === "engineering" ? "实测概览" : "作品") +
+                '</th><th scope="col">模型 / 档位</th><th scope="col">实验日期</th><th scope="col">' +
+                (topic.evaluationTrack === "engineering" ? "工程验证" : "截图评分") +
+                '</th><th scope="col">费用记录</th><th scope="col">执行耗时</th><th scope="col">操作</th></tr></thead><tbody>' +
                 items
                   .map((r) => {
                     const href = U.previewURL(r),
@@ -722,8 +730,13 @@
                       srcset = cover.length
                         ? U.screenshotCoverSrcset(r)
                         : U.screenshotSrcset(r);
+                    const artCell = image
+                      ? `<a class="topic-capture-link" href="${e(U.captureURL(r))}" aria-label="查看 ${e(U.runSummary(data, r))} 全部 ${U.captureCount(r)} 张截图"><img loading="lazy" decoding="async" src="${e(image)}"${srcset} sizes="(max-width: 700px) 88px, (min-width: 1288px) 118px, calc(11vw - 23.5px)" alt="${e(r.title)} 实际截图"><span class="topic-capture-count">${U.captureCount(r)} 张</span></a>`
+                      : r.engineeringReport
+                        ? `<a class="topic-engineering-tile ${r.engineeringReport.passed === r.engineeringReport.total ? "eng-tone-pass" : "eng-tone-warn"}" href="${e(href || U.documentURL(r))}" target="_blank" rel="noopener" aria-label="打开 ${e(U.runSummary(data, r))} 工程验证报告"><strong>${r.engineeringReport.passed}/${r.engineeringReport.total}</strong><span>${r.engineeringReport.passRate}%</span>${U.engineeringCaseStrip(r)}</a>`
+                        : '<span class="missing-record">无截图</span>';
                     return `<tr class="topic-run-row" id="run-${e(r.id)}">
-                    <td class="topic-run-art">${image ? `<a class="topic-capture-link" href="${e(U.captureURL(r))}" aria-label="查看 ${e(U.runSummary(data, r))} 全部 ${U.captureCount(r)} 张截图"><img loading="lazy" decoding="async" src="${e(image)}"${srcset} sizes="(max-width: 700px) 88px, (min-width: 1288px) 118px, calc(11vw - 23.5px)" alt="${e(r.title)} 实际截图"><span class="topic-capture-count">${U.captureCount(r)} 张</span></a>` : '<span class="missing-record">无截图</span>'}</td>
+                    <td class="topic-run-art">${artCell}</td>
                     <th scope="row" class="topic-run-model">${e(U.modelLabel(data, r))}
                       <small class="topic-run-condition"><span class="topic-run-effort">${e(U.effortLabel(r.effort))}</span> · <span class="topic-run-round">${e(U.roundLabel(r))}</span></small>
                       <span class="topic-run-input"><span>${e(U.completenessLabel(r.input?.completeness))}</span><small>${U.executionModeBadge(r)}</small></span>

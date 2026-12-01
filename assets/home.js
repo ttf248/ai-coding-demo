@@ -247,6 +247,77 @@
       "</small></div>"
     );
   }
+  function formatDurationShort(ms) {
+    if (typeof ms !== "number" || !Number.isFinite(ms)) return "";
+    return ms >= 1000 ? (ms / 1000).toFixed(2) + "s" : ms + "ms";
+  }
+  function engineeringPanel(topic, run, compact = false) {
+    const categoryLabel =
+      data.categories.find((c) => c.id === topic?.category)?.label || "工程实测";
+    const er = run?.engineeringReport;
+    if (!er) {
+      return (
+        '<div class="engineering-panel eng-tone-idle' +
+        (compact ? " engineering-panel-compact" : "") +
+        '"><div class="eng-panel-head"><span class="eng-domain">' +
+        e(categoryLabel) +
+        '</span><span class="eng-runtime">' +
+        e(topic?.harness?.runtime || "本地黑盒套件") +
+        '</span></div><div class="eng-panel-main"><strong class="eng-ratio">待实测</strong><p class="eng-subnote">已配备零外部依赖黑盒测试套件，等待首轮模型运行。</p></div></div>'
+      );
+    }
+    const allPass = er.passed === er.total;
+    const tone = allPass ? "eng-tone-pass" : "eng-tone-warn";
+    const failed = U.engineeringFailedLabels(run);
+    const groups = U.engineeringGroupSummary(run, 4);
+    const stack = (run.stack || []).slice(0, 3).join(" · ");
+    return (
+      '<div class="engineering-panel ' +
+      tone +
+      (compact ? " engineering-panel-compact" : "") +
+      '"><div class="eng-panel-head"><span class="eng-domain">' +
+      e(categoryLabel) +
+      "</span>" +
+      (stack ? '<span class="eng-stack">' + e(stack) + "</span>" : "") +
+      '<span class="eng-duration">' +
+      e(formatDurationShort(er.durationMs)) +
+      '</span></div><div class="eng-panel-main"><div class="eng-score-block"><strong class="eng-ratio">' +
+      er.passed +
+      "/" +
+      er.total +
+      '</strong><span class="eng-rate">' +
+      er.passRate +
+      '%</span><span class="eng-state">' +
+      (allPass ? "全部通过" : failed.length + " 项未通过") +
+      '</span></div><div class="eng-matrix-block">' +
+      U.engineeringCaseStrip(run) +
+      '<div class="eng-case-note">' +
+      (failed.length
+        ? '<span class="eng-fail-note">未通过：' +
+          e(failed.join("、")) +
+          "</span>"
+        : groups.length
+          ? '<span class="eng-groups">' + e(groups.join(" · ")) + "</span>"
+          : '<span class="eng-groups">黑盒验收套件已通过</span>') +
+      "</div></div></div>" +
+      (!compact
+        ? '<button class="eng-panel-foot" data-preview="' +
+          e(run.id) +
+          '" aria-label="预览工程验证报告：' +
+          e(topic.title + " · " + U.runSummary(data, run)) +
+          '"><span>实测来源 · ' +
+          e(
+            U.modelLabel(data, run) +
+              " · " +
+              U.effortLabel(run.effort) +
+              " · " +
+              run.promptId,
+          ) +
+          "</span><em>预览报告 ⤢</em></button>"
+        : "") +
+      "</div>"
+    );
+  }
   function setupGalleryImages() {
     $("project-grid")
       .querySelectorAll("figure[data-screenshot-run]")
@@ -295,22 +366,26 @@
     previewScopes.clear();
     let items;
     let totalItems = matched.length;
+    let topicSections = null;
     if (state.group === "runs")
       items = matched.slice(0, visible).map((r) => {
+        const topic = data.topics.find((t) => t.id === r.topicId);
         previewScopes.set(r.id, { runs: [r], source: U.screenshotURL(r) });
         return U.runCard(data, r, {
           figure: r.screenshot
             ? galleryFigure(r, "run-card-screenshot")
-            : placeholder(r.title),
+            : r.engineeringReport
+              ? engineeringPanel(topic, r, true)
+              : placeholder(r.title, topic),
           badges:
             U.executionModeBadge(r) +
             U.scoreBadge(r).replace(">评分 ", ">截图评分 ") +
-            U.complexityBadge(data.topics.find((t) => t.id === r.topicId)),
+            U.complexityBadge(topic),
           tagsBadge: "",
           articleAttributes:
             'data-item="' + e(r.id) + '" data-topic="' + e(r.topicId) + '"',
           previewLinkClass: "preview-link",
-          topicTitle: data.topics.find((t) => t.id === r.topicId)?.title || "",
+          topicTitle: topic?.title || "",
           footer:
             '<div class="run-list-score">' +
             U.scoreBadge(r).replaceAll("score-chip", "list-score") +
@@ -339,6 +414,9 @@
               !data.runs.some((r) => r.topicId === t.id) &&
               (state.testing === "all" ||
                 U.isTopicArchived(t) === (state.testing === "archived")) &&
+              (!state.track ||
+                (state.track === "engineering") ===
+                  (t.evaluationTrack === "engineering")) &&
               (!state.category || t.category === state.category) &&
               (!state.q ||
                 [t.title, t.description, t.id]
@@ -350,20 +428,28 @@
       }
       topics.sort((a, b) => U.compareTopics(a, b, matched, sort));
       totalItems = topics.length;
-      items = topics.slice(0, visible).map((t) => {
+      const renderTopicCard = (t) => {
         const runs = matched.filter((r) => r.topicId === t.id),
           all = data.runs.filter((r) => r.topicId === t.id),
           first = runs[0];
+        const isEngineering = t.evaluationTrack === "engineering";
         const latest = [...runs].sort(
           (a, b) =>
             (b.date || "").localeCompare(a.date || "") ||
             U.compareModelRuns(data, a, b),
         )[0];
         const topRated = U.bestScoredRun(runs);
+        const topEngineering = isEngineering
+          ? [...runs]
+              .filter((r) => r.engineeringReport)
+              .sort(U.compareRunScores)[0]
+          : null;
         let previewRun =
-          latest && U.previewURL(latest)
-            ? latest
-            : runs.find((r) => U.previewURL(r));
+          (topEngineering && U.previewURL(topEngineering)
+            ? topEngineering
+            : null) ||
+          (latest && U.previewURL(latest) ? latest : null) ||
+          runs.find((r) => U.previewURL(r));
         const screenshotRun =
           U.bestScoredRun(runs.filter((r) => U.screenshotURL(r))) ||
           [...runs]
@@ -388,24 +474,30 @@
         // The direct entry and the cover must refer to the same experiment.
         if (displayedRun)
           previewRun = U.previewURL(displayedRun) ? displayedRun : null;
-        const inspectRun = displayedRun || previewRun || first;
+        const inspectRun = displayedRun || topEngineering || previewRun || first;
         if (inspectRun) previewScopes.set(inspectRun.id, { runs, source });
-        const summaryRun = displayedRun || topRated || latest;
+        const summaryRun = displayedRun || topEngineering || topRated || latest;
         const summaryLabel = displayedRun
           ? U.scoreValue(displayedRun) !== null
             ? "封面优先选用当前筛选内截图评分最高的实验；分数仅对应本次实验，不代表主题总分或模型排名。"
             : "封面使用当前筛选内的可用截图；该实验没有可用的数值评分。"
-          : "当前筛选内暂无截图；可查看实验记录与输入。";
+          : isEngineering && summaryRun?.engineeringReport
+            ? "工程实测看板优先展示当前筛选内黑盒测试通过率最高的实验；结果对应本次套件实测。"
+            : "当前筛选内暂无截图；可查看实验记录与输入。";
 
         return (
           '<article class="card topic-card' +
           (cover ? " has-cover" : "") +
+          (isEngineering ? " engineering-card" : "") +
           '" data-item="' +
           e(t.id) +
           '">' +
-          (cover || placeholder(t.title, t)) +
+          (cover ||
+            (isEngineering
+              ? engineeringPanel(t, topEngineering || latest)
+              : placeholder(t.title, t))) +
           '<div class="topic-body"><div class="card-top"><span class="eyebrow">' +
-          "实验主题" +
+          (isEngineering ? "非前端工程" : "实验主题") +
           '</span><div class="card-badges">' +
           (U.isTopicArchived(t) ? '<span class="pill">已归档</span>' : "") +
           U.evaluationTrackBadge(t) +
@@ -413,8 +505,8 @@
           U.complexityBadge(t) +
           (displayedRun
             ? U.scoreBadge(displayedRun).replace(">评分 ", ">本次实验截图评分 ")
-            : topRated?.engineeringReport
-              ? U.scoreBadge(topRated)
+            : topEngineering?.engineeringReport
+              ? U.scoreBadge(topEngineering)
               : latest?.engineeringReport
                 ? U.scoreBadge(latest)
                 : "") +
@@ -473,7 +565,7 @@
                 : "运行体验 ↗") +
               "</a>"
             : '<span class="no-preview">' +
-              (t.evaluationTrack === "engineering" ? "待运行套件" : "仅档案") +
+              (isEngineering ? "待运行套件" : "仅档案") +
               "</span>") +
           '<a href="topic.html?id=' +
           t.id +
@@ -487,7 +579,41 @@
             : "") +
           "</div></div></article>"
         );
-      });
+      };
+      const visibleTopics = topics.slice(0, visible);
+      const visualVisible = visibleTopics.filter(
+        (t) => t.evaluationTrack !== "engineering",
+      );
+      const engVisible = visibleTopics.filter(
+        (t) => t.evaluationTrack === "engineering",
+      );
+      const totalVisual = topics.filter(
+        (t) => t.evaluationTrack !== "engineering",
+      ).length;
+      const totalEng = topics.filter(
+        (t) => t.evaluationTrack === "engineering",
+      ).length;
+      if (engVisible.length) {
+        topicSections = [];
+        if (visualVisible.length) {
+          topicSections.push(...visualVisible.map(renderTopicCard));
+        }
+        topicSections.push(
+          '<div class="track-section-head" data-track-section="engineering"><div class="track-section-title"><strong>非前端工程基准</strong><span>' +
+            totalEng +
+            ' 个主题 · 后端 / 调试重构 / SQL 引擎 / CLI 黑盒自动化实测</span></div>' +
+            (visualVisible.length
+              ? '<button class="track-section-link" data-track-jump="engineering">只看工程 →</button>'
+              : '<button class="track-section-link" data-track-jump="">查看全部轨道 →</button>') +
+            "</div>",
+          '<div class="engineering-track-grid">' +
+            engVisible.map(renderTopicCard).join("") +
+            "</div>",
+        );
+        items = topicSections;
+      } else {
+        items = visibleTopics.map(renderTopicCard);
+      }
     }
     $("project-grid").className =
       "cards " +
@@ -561,6 +687,14 @@
       String(state.preview === "yes"),
     );
     document
+      .querySelectorAll("[data-track]")
+      .forEach((button) =>
+        button.setAttribute(
+          "aria-pressed",
+          String(state.track === button.dataset.track),
+        ),
+      );
+    document
       .querySelectorAll("[data-quick]")
       .forEach((button) =>
         button.setAttribute(
@@ -597,6 +731,7 @@
       "prompt",
       "preview",
       "testing",
+      "track",
       "sort",
       "screenshot",
       "comparable",
@@ -610,13 +745,17 @@
       .map((key) => {
         const label = ["screenshot", "comparable"].includes(key)
           ? { screenshot: "有截图", comparable: "多模型可对比" }[key]
-          : key === "q"
-            ? "搜索：" + state[key]
-            : key === "testing"
-              ? { active: "参与测试", archived: "已归档", all: "全部案例" }[
-                  state[key]
-                ]
-              : $(key).selectedOptions?.[0]?.textContent.trim() || state[key];
+          : key === "track"
+            ? { visual: "轨道：视觉交互", engineering: "轨道：工程实测" }[
+                state[key]
+              ]
+            : key === "q"
+              ? "搜索：" + state[key]
+              : key === "testing"
+                ? { active: "参与测试", archived: "已归档", all: "全部案例" }[
+                    state[key]
+                  ]
+                : $(key).selectedOptions?.[0]?.textContent.trim() || state[key];
         return (
           '<button data-remove-filter="' +
           key +
@@ -787,6 +926,19 @@
     state.runGrouping = event.target.checked ? "topic" : "";
     render();
   });
+  document.querySelectorAll("[data-track]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const value = button.dataset.track;
+      state.track = state.track === value ? "" : value;
+      render(true);
+    }),
+  );
+  $("project-grid").addEventListener("click", (event) => {
+    const jump = event.target.closest("[data-track-jump]");
+    if (!jump) return;
+    state.track = jump.dataset.trackJump;
+    render(true);
+  });
   document.querySelectorAll("[data-quick]").forEach((button) =>
     button.addEventListener("click", () => {
       const key = button.dataset.quick;
@@ -812,6 +964,7 @@
         screenshot: "",
         comparable: "",
         testing: "active",
+        track: "",
         sort: "",
       });
       render(true);
@@ -937,7 +1090,15 @@
                 '" alt="' +
                 e(run.title) +
                 ' 实际截图" loading="lazy" decoding="async"></a>'
-              : "<span>无截图</span>") +
+              : run.engineeringReport
+                ? '<span class="quick-eng-badge">' +
+                  run.engineeringReport.passed +
+                  "/" +
+                  run.engineeringReport.total +
+                  " · " +
+                  run.engineeringReport.passRate +
+                  "%</span>"
+                : "<span>无截图</span>") +
             '</div><div class="quick-identity"><strong>' +
             e(U.modelLabel(data, run)) +
             "</strong><span>" +
@@ -1151,7 +1312,13 @@
     );
     fallbackRunId = trigger.dataset.preview;
     fallbackSource = scope.source;
-    previewMode = "image";
+    const clickedRun = previewRuns.find(
+      (item) => item.id === trigger.dataset.preview,
+    );
+    previewMode =
+      clickedRun?.preview?.kind === "report" && !U.screenshotURL(clickedRun)
+        ? "live"
+        : "image";
     $("preview-version").innerHTML = U.groupedOptions(
       previewRuns,
       (run) => U.modelProvider(data, run),

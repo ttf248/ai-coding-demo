@@ -15,6 +15,9 @@
       testing: ["active", "archived", "all"].includes(params.get("testing"))
         ? params.get("testing")
         : "active",
+      track: ["visual", "engineering"].includes(params.get("track"))
+        ? params.get("track")
+        : "",
       sort: ["score", "complexity", "recent", "title"].includes(
         params.get("sort"),
       )

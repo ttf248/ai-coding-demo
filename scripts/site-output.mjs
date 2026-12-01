@@ -144,14 +144,58 @@ export function browserOutputs(catalog) {
         : null,
     ]),
   );
+  const engineeringDetails = new Map(
+    catalog.runs.map((run) => [
+      run.id,
+      run.engineeringReport?.file
+        ? (() => {
+            try {
+              return JSON.parse(
+                fs.readFileSync(
+                  path.join(root, run.engineeringReport.file),
+                  "utf8",
+                ),
+              );
+            } catch {
+              return null;
+            }
+          })()
+        : null,
+    ]),
+  );
   const runs = catalog.runs.map((run) => {
-    const { raw, changes, billing, environment, input, score, ...summary } =
-      run;
+    const {
+      raw,
+      changes,
+      billing,
+      environment,
+      input,
+      score,
+      engineeringReport,
+      ...summary
+    } = run;
     const detailsHref = `assets/generated/topics/${run.topicId}.json`;
     const rawHref = `assets/generated/inputs/${run.rawHash}.json`;
+    const engDetail = engineeringDetails.get(run.id);
     json(rawHref, raw);
     return {
       ...summary,
+      ...(engineeringReport
+        ? {
+            engineeringReport: {
+              ...engineeringReport,
+              ...(engDetail?.cases?.length
+                ? {
+                    cases: engDetail.cases.map((c) => ({
+                      g: c.group,
+                      l: c.label,
+                      s: c.status === "passed" ? 1 : 0,
+                    })),
+                  }
+                : {}),
+            },
+          }
+        : {}),
       ...(captures.get(run.id)?.frames.length > 1
         ? { captureCount: captures.get(run.id).frames.length }
         : {}),
@@ -204,6 +248,20 @@ export function browserOutputs(catalog) {
         .filter((run) => run.topicId === topic.id)
         .map(({ raw, ...run }) => ({
           ...run,
+          ...(run.engineeringReport && engineeringDetails.get(run.id)?.cases
+            ? {
+                engineeringReport: {
+                  ...run.engineeringReport,
+                  cases: engineeringDetails.get(run.id).cases.map((c) => ({
+                    id: c.id,
+                    group: c.group,
+                    label: c.label,
+                    status: c.status,
+                    durationMs: c.durationMs,
+                  })),
+                },
+              }
+            : {}),
           scoreEvidence: run.score.captureManifest
             ? (() => {
                 const capture = captures.get(run.id);

@@ -527,6 +527,59 @@
       "/5</span>"
     );
   }
+  function engineeringCaseStrip(run) {
+    const er = run?.engineeringReport;
+    if (!er) return "";
+    const cases = Array.isArray(er.cases) && er.cases.length
+      ? er.cases.map((c) => ({
+          label: `${c.g || c.group || ""} · ${c.l || c.label || c.id || ""}`,
+          ok: c.s === 1 || c.status === "passed",
+        }))
+      : Array.from({ length: er.total }, (_, i) => ({
+          label: `用例 ${i + 1}`,
+          ok: i < er.passed,
+        }));
+    return (
+      '<div class="eng-case-strip" role="img" aria-label="黑盒测试通过 ' +
+      er.passed +
+      "/" +
+      er.total +
+      '">' +
+      cases
+        .map(
+          (c) =>
+            '<span class="eng-cell ' +
+            (c.ok ? "eng-pass" : "eng-fail") +
+            '" title="' +
+            escape(c.label + "：" + (c.ok ? "通过" : "未通过")) +
+            '"></span>',
+        )
+        .join("") +
+      "</div>"
+    );
+  }
+  function engineeringFailedLabels(run) {
+    const cases = run?.engineeringReport?.cases;
+    if (!Array.isArray(cases)) return [];
+    return cases
+      .filter((c) => !(c.s === 1 || c.status === "passed"))
+      .map((c) => c.g || c.group || c.l || c.label || c.id)
+      .filter(Boolean);
+  }
+  function engineeringGroupSummary(run, limit = 4) {
+    const cases = run?.engineeringReport?.cases;
+    if (!Array.isArray(cases)) return [];
+    const seen = new Set();
+    const groups = [];
+    for (const c of cases) {
+      const g = c.g || c.group;
+      if (!g || seen.has(g)) continue;
+      seen.add(g);
+      groups.push(g);
+      if (groups.length >= limit) break;
+    }
+    return groups;
+  }
   function compareTopics(a, b, runs, sort) {
     if (sort === "title")
       return (
@@ -539,8 +592,24 @@
     const topScore = (topic) =>
       runs
         .filter((r) => r.topicId === topic.id)
-        .reduce((score, r) => Math.max(score, scoreValue(r) ?? -1), -1);
+        .reduce(
+          (score, r) =>
+            Math.max(
+              score,
+              scoreValue(r) ??
+                (typeof r.engineeringReport?.passRate === "number"
+                  ? r.engineeringReport.passRate
+                  : -1),
+            ),
+          -1,
+        );
+    const trackOrder =
+      sort === "complexity"
+        ? Number(a?.evaluationTrack === "engineering") -
+          Number(b?.evaluationTrack === "engineering")
+        : 0;
     return (
+      trackOrder ||
       (sort === "score" ? topScore(b) - topScore(a) : 0) ||
       (sort === "complexity" ? compareComplexity(a, b) : 0) ||
       latest(b).localeCompare(latest(a)) ||
@@ -557,6 +626,9 @@
           (!state.testing ||
             state.testing === "all" ||
             (state.testing === "archived") === isTopicArchived(t)) &&
+          (!state.track ||
+            (state.track === "engineering") ===
+              (t.evaluationTrack === "engineering")) &&
           (!state.category || t.category === state.category) &&
           (!state.provider || modelProviderId(data, r) === state.provider) &&
           (!state.model || r.modelId === state.model) &&
@@ -978,6 +1050,74 @@
   function scoreDetails(run, criteria = run?.scoreCriteria) {
     const s = run?.score;
     const total = scoreValue(run);
+    if (total === null && run?.engineeringReport) {
+      const er = run.engineeringReport;
+      const failed = engineeringFailedLabels(run);
+      const href = previewURL(run);
+      const casesList =
+        Array.isArray(er.cases) && er.cases.length
+          ? '<ul class="score-check-list">' +
+            er.cases
+              .map((c) => {
+                const ok = c.s === 1 || c.status === "passed";
+                return (
+                  "<li><span>" +
+                  escape(
+                    (c.group || c.g || "") +
+                      " · " +
+                      (c.label || c.l || c.id || ""),
+                  ) +
+                  '</span><strong class="' +
+                  (ok ? "eng-status-pass" : "eng-status-fail") +
+                  '">' +
+                  (ok ? "通过" : "未通过") +
+                  (typeof c.durationMs === "number"
+                    ? " · " + c.durationMs + "ms"
+                    : "") +
+                  "</strong></li>"
+                );
+              })
+              .join("") +
+            "</ul>"
+          : "";
+      return (
+        '<details class="score-details"><summary>工程实测 · ' +
+        er.passed +
+        "/" +
+        er.total +
+        "（" +
+        er.passRate +
+        '%）<span class="score-split">' +
+        escape(
+          er.durationMs +
+            " ms · " +
+            (failed.length
+              ? "未通过：" + failed.join("、")
+              : "黑盒套件全部通过"),
+        ) +
+        '</span></summary><div class="score-evidence">' +
+        engineeringCaseStrip(run) +
+        '<p class="score-context">运行环境：' +
+        escape(er.runtime) +
+        " · 耗时 " +
+        er.durationMs +
+        " ms</p>" +
+        casesList +
+        (global.ArchiveEvidence ? global.ArchiveEvidence.verification(run) : "") +
+        '<p class="score-links">' +
+        (href
+          ? '<a class="score-capture-link" href="' +
+            escape(href) +
+            '" target="_blank" rel="noopener">打开完整验证报告 ↗</a>'
+          : "") +
+        (er.file
+          ? ' · <a class="score-capture-link" href="' +
+            escape(er.file) +
+            '" target="_blank" rel="noopener">查看原始 JSON</a>'
+          : "") +
+        "</p></div></details>"
+      );
+    }
     const status = {
       insufficient: "证据不足",
       unavailable: "无截图",
@@ -1192,6 +1332,9 @@
     compareComplexity,
     evaluationTrackBadge,
     engineeringSummary,
+    engineeringCaseStrip,
+    engineeringFailedLabels,
+    engineeringGroupSummary,
     scoreValue,
     scoreBadge,
     compareRunScores,

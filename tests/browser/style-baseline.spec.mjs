@@ -352,7 +352,6 @@ for (const width of [1440, 390]) {
 }
 BASELINE["home@390"][".topic-metrics"] = { "min-height": "44px" };
 BASELINE["home@390"][".experiment-info > summary"] = { "min-height": "44px" };
-BASELINE["home@390"][".engineering-placeholder"] = { "aspect-ratio": "8 / 3" };
 BASELINE["home@390"][".quick-filters button"] = {
   "min-height": "44px",
   "font-size": "12px",
