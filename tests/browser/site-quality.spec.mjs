@@ -221,13 +221,16 @@ test("homepage loads thumbnails and separates vendors from tools", async ({
 test("returning from a topic restores loaded cards and scroll", async ({
   page,
 }) => {
-  await page.goto("./");
+  await page.goto("./?testing=all");
+  const cards = page.locator(".topic-card");
+  const firstPageCount = await cards.count();
   await page.locator("#load-more").click();
-  await expect(page.locator(".topic-card")).toHaveCount(11);
-  await page.locator(".topic-card h3 a").nth(9).click();
+  await expect(cards.nth(firstPageCount)).toBeVisible();
+  const expandedCount = await cards.count();
+  await cards.nth(firstPageCount).locator("h3 a").click();
   await expect(page.locator("#topic-count")).toBeVisible();
   await page.goBack();
-  await expect(page.locator(".topic-card")).toHaveCount(11);
+  await expect(cards).toHaveCount(expandedCount);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300);
 });
 

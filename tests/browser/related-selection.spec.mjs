@@ -3,7 +3,9 @@ test("first selection finds the same task beyond the current model filter", asyn
   page,
 }) => {
   await page.goto("./?group=runs");
-  const selected = page.locator(".run-card [data-compare]").first();
+  const selected = page
+    .locator(".run-card:has([data-screenshot-run]) [data-compare]")
+    .first();
   const id = await selected.getAttribute("data-compare");
   await selected.click();
   const model = await page.evaluate(

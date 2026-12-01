@@ -31,8 +31,8 @@
 ## 项目统计
 
 - 实验主题：16
-- 实验记录：526
-- 可预览记录：514
+- 实验记录：530
+- 可预览记录：518
 - 技术主题：14
 
 ## 实验目录
@@ -154,7 +154,7 @@
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
-
+| [增量目录同步与三路冲突合并 CLI](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/report.html) |
 
 ### 奇幻地图生成器
 
@@ -373,7 +373,7 @@
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
-
+| [迷你关系型 SQL 查询引擎](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/report.html) |
 
 ### 新哥特式塔楼城市
 
@@ -541,7 +541,7 @@
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
-
+| [多模块任务调度器缺陷排查与重构](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/report.html) |
 
 ### 自选股实战
 
@@ -565,7 +565,7 @@
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
-
+| [高并发票务预订与幂等账本服务](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/report.html) |
 
 ### 体素微缩建筑工地
 

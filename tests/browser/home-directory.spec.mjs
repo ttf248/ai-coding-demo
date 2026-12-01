@@ -41,16 +41,17 @@ test("experiment list defaults to screenshot score and keeps actions on one line
   await page.goto("./?group=runs&view=list&testing=all");
   await expect(page.locator("#sort")).toHaveValue("score");
   // 默认按截图评分降序，与主题页口径一致。
-  const scores = await page
-    .locator("#project-grid .run-list-score")
-    .evaluateAll((nodes) =>
-      nodes.map((node) => Number(node.textContent.replace(/[^\d]/g, ""))),
-    );
+  const scores = (
+    await page.locator("#project-grid .run-list-score").allTextContents()
+  )
+    .map((text) => text.match(/^评分 (\d+)$/))
+    .filter(Boolean)
+    .map((match) => Number(match[1]));
   expect(scores.length).toBeGreaterThan(3);
   expect([...scores].sort((a, b) => b - a)).toEqual(scores);
   // 三个操作按钮在同一行（按垂直中心判断，避免按钮高度不同造成误判）。
   const centers = await page
-    .locator("#project-grid .run-card")
+    .locator("#project-grid .run-card:has(.run-card-screenshot)")
     .first()
     .locator(".card-actions :is(a, button)")
     .evaluateAll((nodes) =>
@@ -206,7 +207,7 @@ test("homepage covers use registered run screenshots and direct previews", async
   await expect(page.locator("#guide-search")).toBeVisible();
 });
 
-test("homepage sorts by task complexity and shows each topic's highest-rated record", async ({
+test("homepage sorts by task complexity and shows the highest-rated screenshot for visual topics", async ({
   page,
 }) => {
   const activeTopics = data.topics.filter(
@@ -218,15 +219,18 @@ test("homepage sorts by task complexity and shows each topic's highest-rated rec
     data.runs
       .filter((run) => run.topicId === topicId)
       .reduce((date, run) => ((run.date || "") > date ? run.date : date), "");
-  const firstTopic = [...activeTopics].sort(
+  const sortedTopics = [...activeTopics].sort(
     (a, b) =>
       (b.complexity?.level || 0) - (a.complexity?.level || 0) ||
       latestDate(b.id).localeCompare(latestDate(a.id)) ||
       a.id.localeCompare(b.id),
-  )[0];
+  );
+  const firstVisualTopic = sortedTopics.find((topic) =>
+    data.runs.some((run) => run.topicId === topic.id && run.score.status === "rated"),
+  );
   const top = data.runs
     .filter(
-      (run) => run.topicId === firstTopic.id && run.score.status === "rated",
+      (run) => run.topicId === firstVisualTopic.id && run.score.status === "rated",
     )
     .sort(
       (a, b) =>
@@ -238,16 +242,17 @@ test("homepage sorts by task complexity and shows each topic's highest-rated rec
   const first = page.locator(".topic-card").first();
   await expect(page.locator("#sort")).toHaveValue("complexity");
   await expect(
-    first.locator(`h3 a[href="topic.html?id=${firstTopic.id}"]`),
+    first.locator(`h3 a[href="topic.html?id=${sortedTopics[0].id}"]`),
   ).toHaveCount(1);
-  await expect(first.locator(".topic-cover")).toHaveAttribute(
+  const visualCard = page.locator(".topic-card:has([data-screenshot-run])").first();
+  await expect(visualCard.locator(".topic-cover")).toHaveAttribute(
     "data-screenshot-run",
     top.id,
   );
-  await expect(first.locator(".score-chip").first()).toHaveText(
+  await expect(visualCard.locator(".score-chip").first()).toHaveText(
     `本次实验截图评分 ${top.score.total}`,
   );
-  await expect(first.locator(".topic-cover img")).toHaveAttribute(
+  await expect(visualCard.locator(".topic-cover img")).toHaveAttribute(
     "data-original",
     `${top.directory}/${top.screenshot}`,
   );
@@ -257,9 +262,12 @@ test("homepage sorts by task complexity and shows each topic's highest-rated rec
       : top.preview.pages?.find((page) => page.id === top.preview.defaultPage)
           ?.href || null;
   if (href) {
-    await expect(first.locator(".preview-link")).toHaveAttribute("href", href);
+    await expect(visualCard.locator(".preview-link")).toHaveAttribute(
+      "href",
+      href,
+    );
   } else {
-    await expect(first.locator(".preview-link")).toHaveCount(0);
+    await expect(visualCard.locator(".preview-link")).toHaveCount(0);
   }
 });
 
@@ -311,7 +319,7 @@ test("recent update cards keep text within their bounds on desktop and mobile", 
   ).toBe(1);
 });
 
-test("active topic grouping shows a screenshot for every active topic", async ({
+test("active topic grouping shows screenshots and engineering reports", async ({
   page,
 }) => {
   const activeTopics = data.topics.filter(
@@ -328,6 +336,14 @@ test("active topic grouping shows a screenshot for every active topic", async ({
     const card = page.locator(".topic-card").filter({
       has: page.locator(`h3 a[href="topic.html?id=${topic.id}"]`),
     });
+    if (topic.evaluationTrack === "engineering") {
+      await expect(card.locator(".topic-cover")).toHaveCount(0);
+      await expect(card.locator(".preview-link")).toHaveAttribute(
+        "href",
+        new RegExp(`^demos/${topic.id}/runs/[^/]+/report\\.html$`),
+      );
+      continue;
+    }
     const expected = await page.evaluate((topicId) => {
       const run = window.ARCHIVE.runs
         .filter((item) => item.topicId === topicId && item.screenshot)
@@ -484,13 +500,14 @@ test("gallery prioritizes artwork and reveals metadata and navigation on demand"
 }) => {
   await page.goto("./?testing=active&sort=complexity&group=topics&view=grid");
   const first = page.locator(".topic-card").first();
+  const visualCard = page.locator(".topic-card:has([data-screenshot-run])").first();
   expect((await first.boundingBox()).y).toBeLessThan(480);
   await expect(page.locator("#provider")).toBeHidden();
-  await expect(first.locator(".latest-run")).toBeHidden();
-  await expect(first.locator(".topic-cover figcaption")).toBeVisible();
-  await expect(first.locator("figcaption")).toContainText("实际截图");
-  await first.locator(".experiment-info > summary").click();
-  await expect(first.locator(".preview-source")).toContainText("预览来源");
+  await expect(visualCard.locator(".latest-run")).toBeHidden();
+  await expect(visualCard.locator(".topic-cover figcaption")).toBeVisible();
+  await expect(visualCard.locator("figcaption")).toContainText("实际截图");
+  await visualCard.locator(".experiment-info > summary").click();
+  await expect(visualCard.locator(".preview-source")).toContainText("预览来源");
   await expect(page.locator('nav a[href="#guides"]')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await first.boundingBox()).y).toBeLessThan(520);
@@ -531,7 +548,7 @@ test("cover preview keeps screenshot, selected version and direct entry aligned"
   page,
 }) => {
   await page.goto("./");
-  const card = page.locator(".topic-card").first();
+  const card = page.locator(".topic-card:has([data-screenshot-run])").first();
   const id = await card.locator("figure").getAttribute("data-screenshot-run");
   const src = await card.locator("figure img").getAttribute("data-original");
   const href = await card.locator(".preview-link").getAttribute("href");
@@ -813,7 +830,7 @@ test("home distinguishes cumulative counts and selects the displayed screenshot 
   await expect(page.locator("#guide-count")).toContainText(
     `${data.guides.length} 个技术主题`,
   );
-  const card = page.locator(".topic-card").first();
+  const card = page.locator(".topic-card:has([data-screenshot-run])").first();
   await expect(card.locator("figcaption")).not.toContainText("评分");
   await expect(card.locator(".score-chip")).toHaveCount(1);
   await expect(card.locator(".topic-metrics")).toContainText("条实验");

@@ -121,6 +121,12 @@ test("focused theme arrows and navigation buttons switch immediately while prese
 }) => {
   const group = page.locator("#group");
   await group.focus();
+  await group.press("ArrowDown");
+  await expect(group).toHaveValue("dir-sync-cli/v1");
+  await expect(
+    page.getByRole("heading", { name: "此任务暂无所选模型的实验" }),
+  ).toHaveCount(2);
+  await expect(page.locator("iframe")).toHaveCount(0);
   for (const [key, topic] of [
     ["ArrowDown", "fantasy-map-generator"],
     ["ArrowDown", "fluid-simulation"],
@@ -148,6 +154,8 @@ test("focused theme arrows and navigation buttons switch immediately while prese
   await page.goBack();
   await expect(group).toHaveValue("fantasy-map-generator/v1");
   expect(page.url()).toBe(previous);
+  await page.locator("#previous-topic").click();
+  await expect(group).toHaveValue("dir-sync-cli/v1");
   await page.locator("#previous-topic").click();
   await expect(group).toHaveValue("circuit-lab/v1");
   await expect(page.locator("#run-left")).toHaveValue(initial.left);

@@ -33,7 +33,9 @@ test("mobile selection stays compact and leads to a second same-task experiment"
   page,
 }) => {
   await page.goto("index.html");
-  const first = page.locator(".topic-card").first();
+  const first = page.locator(
+    '.topic-card:has([data-pick-topic="voxel-construction-site"])',
+  );
   await expect(first.locator("[data-pick-topic]")).toContainText("挑选模型");
   await expect(first.locator("[data-compare]")).toHaveText("加入对比");
   await first.locator("[data-compare]").click();
@@ -157,7 +159,7 @@ test("mobile card scores identify their screenshot and preview keeps its origina
   page,
 }) => {
   await page.goto("index.html");
-  const card = page.locator(".topic-card").first();
+  const card = page.locator(".topic-card:has([data-screenshot-run])").first();
   await expect(card.locator(".score-chip")).toContainText("本次实验截图评分");
   await card.locator(".experiment-info > summary").click();
   await expect(card.locator(".latest-run")).toContainText(

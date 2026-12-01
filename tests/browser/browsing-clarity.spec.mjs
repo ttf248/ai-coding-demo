@@ -16,7 +16,7 @@ test("home states sorting, count units and the exact comparison target", async (
   await expect(page.locator("#category option").first()).toContainText(
     "条实验",
   );
-  const card = page.locator(".topic-card").first();
+  const card = page.locator(".topic-card:has([data-screenshot-run])").first();
   await expect(card.locator(".card-badges")).toContainText("复杂度");
   const target = await card
     .locator("[data-screenshot-run]")

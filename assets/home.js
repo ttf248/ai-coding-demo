@@ -235,12 +235,12 @@
     );
   }
   function placeholder(title, topic = null) {
-    const subtitle =
-      topic?.evaluationTrack === "engineering"
-        ? "工程黑盒测试套件 · 见验证报告"
-        : "暂无截图";
+    const engineering = topic?.evaluationTrack === "engineering";
+    const subtitle = engineering ? "工程黑盒测试套件 · 见验证报告" : "暂无截图";
     return (
-      '<div class="topic-placeholder"><span>' +
+      '<div class="topic-placeholder' +
+      (engineering ? " engineering-placeholder" : "") +
+      '"><span>' +
       e(title) +
       "</span><small>" +
       subtitle +
