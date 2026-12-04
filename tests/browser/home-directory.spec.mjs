@@ -38,7 +38,7 @@ test("insufficient screenshot evidence remains visible without a numeric score",
 test("experiment list defaults to screenshot score and keeps actions on one line", async ({
   page,
 }) => {
-  await page.goto("./?group=runs&view=list&testing=all");
+  await page.goto("./?group=runs&view=list&testing=all&track=visual");
   await expect(page.locator("#sort")).toHaveValue("score");
   // 默认按截图评分降序，与主题页口径一致。
   const scores = (

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f7f9"><script src="../../../../../../analytics.js" defer></script><title>增量目录同步与三路冲突合并 CLI · MiniMax-M4 high · AI Coding Demo</title><meta name="description" content="基于每侧 SHA-256 基线清单的双向增量同步 CLI：三路删除传播、四种冲突策略、dry-run、忽略规则与流式哈希。"><meta property="og:title" content="增量目录同步与三路冲突合并 CLI · MiniMax-M4 high"><meta property="og:description" content="基于每侧 SHA-256 基线清单的双向增量同步 CLI：三路删除传播、四种冲突策略、dry-run、忽略规则与流式哈希。"><meta property="og:type" content="article"><link rel="stylesheet" href="../../../../../../site.css"><link rel="stylesheet" href="../../../../../../document.css"><script src="../../../../../../document.js" defer></script></head><body class="document-page"><a class="skip-link" href="#document-content">跳到正文</a><header class="site-header"><div class="container header-inner"><a class="brand" href="../../../../../../../index.html"><span class="brand-mark">AI</span>CODING / DEMO</a><nav aria-label="主导航"><a href="../../../../../../../index.html#projects">实验目录</a><a href="../../../../../../../compare.html">模型对比</a><a href="../../../../../../../index.html#guides">技术索引</a></nav></div></header><main class="container document-layout"><aside class="document-sidebar" id="document-toc"><details open><summary>本页目录</summary><nav aria-label="文档目录"><a class="toc-level-1" href="#增量目录同步与三路冲突合并-cli-minimax-m4-high">增量目录同步与三路冲突合并 CLI · MiniMax-M4 high</a><a class="toc-level-2" href="#原始提示词">原始提示词</a><a class="toc-level-2" href="#批量指令">批量指令</a><a class="toc-level-2" href="#运行方式">运行方式</a><a class="toc-level-2" href="#实现要点">实现要点</a><a class="toc-level-2" href="#验证记录">验证记录</a><a class="toc-level-2" href="#当前归档信息自动生成">当前归档信息（自动生成）</a><a class="toc-level-3" href="#部署适配记录">部署适配记录</a></nav></details></aside><div><div class="document-actions"><a href="../../../../../../../demos/dir-sync-cli/runs/minimax-m4-high-r01/Readme.md" download>下载 Markdown 原文 ↗</a><a href="../../../../../../../topic.html?id=dir-sync-cli#run-dir-sync-cli--minimax-m4-high-r01">返回主题 →</a><a class="button primary" href="../../../../../../../demos/dir-sync-cli/runs/minimax-m4-high-r01/report.html" target="_blank" rel="noopener">查看验证报告 ↗</a><a class="button" href="../../../../../../../compare.html?left=dir-sync-cli--minimax-m4-high-r01">对比此实验</a></div><section class="document-summary" aria-labelledby="record-summary-title"><h2 id="record-summary-title">实验摘要</h2><p>依据当前归档元数据整理；正文中的历史验证记录保留原有时间与口径。</p><dl><dt>模型 / 档位</dt><dd>MiniMax-M4 · high</dd><dt>任务版本 / 轮次</dt><dd>v1 · 01</dd><dt>实验 / 归档日期</dt><dd>2026-12-04 / 2026-12-04</dd><dt>输入留存</dt><dd>输入留存不完整</dd><dt>执行模式</dt><dd>执行模式未记录</dd><dt>工具</dt><dd>Claude Code v2.1.329</dd><dt>工程自动化验证</dt><dd>9/9 通过（100%）· Node.js v22.16.0 (win32)</dd><dt>截图评分</dt><dd>无截图</dd><dt>费用</dt><dd>批次合计 · 金额未记录 · 10 个案例，不拆算单案例</dd><dt>耗时</dt><dd>耗时未记录</dd><dt>人工修改</dt><dd><details><summary>查看 2 条修改记录</summary>维护者为工程报告接入公共统计；原始黑盒实测 JSON 保留。；归档时清理 HTML 空行缩进。</details></dd></dl><p><a href="../../../../../../../demos/dir-sync-cli/runs/minimax-m4-high-r01/prompt.md">查看完整原始输入 →</a></p></section><article id="document-content" class="document-content"><h1 id="增量目录同步与三路冲突合并-cli-minimax-m4-high">增量目录同步与三路冲突合并 CLI · MiniMax-M4 high</h1>
+<h2 id="原始提示词">原始提示词</h2>
+<p>见 <a href="../../../../../../../demos/dir-sync-cli/runs/minimax-m4-high-r01/prompt.md">完整原始输入</a>（与主题任务正文 <code>prompts/v1</code> 原文一致）。</p>
+<h2 id="批量指令">批量指令</h2>
+<blockquote>
+<p>所有的案例 demo 全部都做一遍，模型名称 MiniMax-M4 档位 high， 用当前会话就好了，模型名称我已经告诉你。</p>
+</blockquote>
+<p>本轮按 <code>npm run topics:active</code> 列出的参与主题逐个执行；未委派子代理。</p>
+<h2 id="运行方式">运行方式</h2>
+<pre><code class="language-bash">node cli.mjs sync --left &lt;dir&gt; --right &lt;dir&gt; --state &lt;state-file&gt; \
+  [--dry-run] [--json] [--conflict keep-left|keep-right|both|fail] [--ignore &lt;pattern&gt;]...
+</code></pre>
+<p>退出码：<code>0</code> 成功；<code>2</code> 存在未解决冲突（<code>--conflict fail</code>）；<code>1</code> 参数非法、缺必填选项或目录不存在。</p>
+<h2 id="实现要点">实现要点</h2>
+<ul>
+<li><strong>基线清单</strong>：state 文件按相对路径记录 <code>{ left, right }</code> 两个 SHA-256 摘要（<code>null</code> 表示该侧当时不存在）。普通条目两侧相同；<code>--conflict both</code> 解决过的冲突保留两侧各自摘要，因此重复执行保持幂等，而双方再次变化时冲突会被重新发现。</li>
+<li><strong>三路判定</strong>：分别比较每侧与基线。首次同步只存在于一侧的文件复制到另一侧；之后单侧新增/修改传播到另一侧，单侧删除（另一侧与基线一致）传播删除；两侧改成相同内容只更新基线。</li>
+<li><strong>冲突策略</strong>：
+<ul>
+<li><code>fail</code>：不动冲突文件，报告冲突并以 2 退出，冲突条目的基线保持原样。</li>
+<li><code>keep-left</code> / <code>keep-right</code>：以胜出侧为准覆盖或删除另一侧，更新基线。</li>
+<li><code>both</code>：双方原始字节都保留——把一侧的冲突文件以 <code>name.conflict-&lt;side&gt;.ext</code> 写到另一侧（已存在且内容不同则加序号），基线如实记录副本只存在于接收侧。</li>
+</ul>
+</li>
+<li><strong>Dry-run</strong>：只计算并输出计划，不修改两侧目录，也不创建或修改 state 文件；state 仅在内容变化时以临时文件 + <code>rename</code> 原子写入。</li>
+<li><strong>哈希</strong>：逐文件流式读取计算 SHA-256，不把整个文件读入内存；二进制与 Unicode 文件名按字节无损复制。</li>
+<li><strong>忽略规则</strong>：<code>--ignore</code> 可重复；模式按 <code>*</code>（任意长度）与 <code>?</code>（单字符）匹配完整相对路径、文件名或任一上级目录名。</li>
+<li><strong>安全边界</strong>：符号链接等非常规文件跳过并给出警告；一侧为文件、另一侧为目录时只报告冲突，不做破坏性处理；删除文件后顺带清理变空的父目录（不越过根目录）。</li>
+</ul>
+<h2 id="验证记录">验证记录</h2>
+<p><code>npm run eval:demo -- dir-sync-cli--minimax-m4-high-r01 --write-run</code>：9/9 通过，明细见 <a href="../../../../../../../demos/dir-sync-cli/runs/minimax-m4-high-r01/verification-report.json">verification-report.json</a> 与 <a href="../../../../../../../demos/dir-sync-cli/runs/minimax-m4-high-r01/report.html">report.html</a>。</p>
+<h2 id="当前归档信息自动生成">当前归档信息（自动生成）</h2>
+<ul>
+<li>实验 ID：<code>dir-sync-cli--minimax-m4-high-r01</code></li>
+<li>模型：MiniMax-M4；推理档位：high</li>
+<li>类型：cli；预览：report；网络：offline</li>
+<li><a href="../../../../../../../demos/dir-sync-cli/runs/minimax-m4-high-r01/prompt.md">完整原始输入快照</a> · <a href="../../../../../../../topic.html?id=dir-sync-cli">主题与其他版本</a></li>
+<li>输入记录：prompt.md 为 demos/dir-sync-cli/prompts/v1/prompt.md 任务正文原文，未改写；本轮由批量指令触发，任务正文从主题 prompts 目录读取后原样执行。 批量指令原文保存在 Readme.md；同一会话中的其他上下文和工具往返未在本条输入文件留存。</li>
+<li>工具：Claude Code v2.1.329。模型 MiniMax-M4（用户指定名称），档位 high；在 model-test-base 基线的当前会话中直接执行，未委派子代理。批量指令原文记录在 Readme.md。 来源为 model-test-base 工作区中基于 cccaa39a 的未提交实验；工具版本与接入供应商据用户提供。</li>
+<li>运行方式：非纯前端工程产物，按主题测试套件在本地运行验证；静态预览入口展示自动化验证报告。</li>
+<li>费用记录：MiniMax 批次合计 金额未记录（10 个案例；原始消耗 33 M token，换算比例未记录；批次 minimax-m4-high-claude-code-2026-12-04；未记录单案例费用）</li>
+<li><a href="../../../../../../../demos/dir-sync-cli/runs/minimax-m4-high-r01/report.html">工程验证报告</a></li>
+</ul>
+<h3 id="部署适配记录">部署适配记录</h3>
+<ul>
+<li>维护者为工程报告接入公共统计；原始黑盒实测 JSON 保留。</li>
+<li>归档时清理 HTML 空行缩进。</li>
+</ul>
+</article><p class="document-copy-status" role="status"></p><a class="document-toc-return" href="#document-toc">本页目录 ↑</a></div></main><footer><div class="container">AI CODING DEMO / 实验记录与技术说明。</div></footer></body></html>

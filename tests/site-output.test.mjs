@@ -75,13 +75,25 @@ test("summary omits large bodies and deduplicated inputs preserve normalized tex
     [...outputs.keys()].filter((file) => file.includes("/inputs/")).length,
     new Set(catalog.runs.map((run) => run.rawHash)).size,
   );
+  const engineeringReports = summary.runs
+    .filter((run) => run.engineeringReport)
+    .map((run) => run.engineeringReport);
+  const engineeringReportBudget = 1400;
+  for (const report of engineeringReports) {
+    assert.ok(
+      Buffer.byteLength(JSON.stringify(report)) < engineeringReportBudget,
+      "Engineering card summaries must stay compact",
+    );
+  }
   assert.ok(
     // Keep the summary budget proportional to the growing archive. 每条实验除了
     // 元数据还要登记三档截图变体路径（240/480/960）。新长图另有两档
-    // 竖图封面；主题元数据（含归档记录与工程套件配置）与封面实际字节单列预算，完整评分仍必须延迟加载。
+    // 竖图封面。主题元数据、封面和工程卡片的用例条分别计入预算，
+    // 完整截图评分仍必须延迟加载。
     Buffer.byteLength(outputs.get("assets/generated/catalog.js")) <
       catalog.runs.length * 2500 +
         catalog.topics.length * 1200 +
+        engineeringReports.length * engineeringReportBudget +
         summary.runs.reduce(
           (sum, run) =>
             sum +

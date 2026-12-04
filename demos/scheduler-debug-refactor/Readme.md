@@ -15,3 +15,4 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [多模块任务调度器缺陷排查与重构](../../demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](../../demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](../../demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [多模块任务调度器缺陷排查与重构 · MiniMax-M4 high](../../demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](../../demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/prompt.md) | [打开](../../demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/report.html) |

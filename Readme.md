@@ -31,8 +31,8 @@
 ## 项目统计
 
 - 实验主题：16
-- 实验记录：530
-- 可预览记录：518
+- 实验记录：540
+- 可预览记录：528
 - 技术主题：14
 
 ## 实验目录
@@ -92,6 +92,7 @@
 | [小蓝书 · 瀑布流社区（v2）](demos/bluebook/runs/minimax-m3-1-flash-preview-max-r05/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-14 | [v2](demos/bluebook/runs/minimax-m3-1-flash-preview-max-r05/prompt.md) | [打开](previews/bluebook/minimax-m3-1-flash-preview-max-r05/index.html) |
 | [小蓝书瀑布流 · minimax-m3 / max](demos/bluebook/runs/minimax-m3-max-r01/Readme.md) | MiniMax M3 / max | 2026-09-29 | [v1](demos/bluebook/runs/minimax-m3-max-r01/prompt.md) | [打开](previews/bluebook/minimax-m3-max-r01/index.html) |
 | [小蓝书瀑布流 v2 · minimax-m3 / max](demos/bluebook/runs/minimax-m3-max-r02/Readme.md) | MiniMax M3 / max | 2026-09-29 | [v2](demos/bluebook/runs/minimax-m3-max-r02/prompt.md) | [打开](previews/bluebook/minimax-m3-max-r02/index.html) |
+| [小蓝书 · 瀑布流社区 · MiniMax-M4 high](demos/bluebook/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v2](demos/bluebook/runs/minimax-m4-high-r01/prompt.md) | [打开](previews/bluebook/minimax-m4-high-r01/index.html) |
 | [小蓝书瀑布流社区](demos/bluebook/runs/muse-spark-1-3-free-xhigh-r01/Readme.md) | Muse Spark 1.3 Free / xhigh | 2026-10-13 | [v2](demos/bluebook/runs/muse-spark-1-3-free-xhigh-r01/prompt.md) | [打开](previews/bluebook/muse-spark-1-3-free-xhigh-r01/index.html) |
 | [小蓝书瀑布流社区原型](demos/bluebook/runs/qwen3-8-flash-high-r01/Readme.md) | Qwen 3.8 Flash / high | 2026-10-14 | [v2](demos/bluebook/runs/qwen3-8-flash-high-r01/prompt.md) | [打开](previews/bluebook/qwen3-8-flash-high-r01/index.html) |
 | [小蓝书瀑布流图片社区（React 18 + TS）](demos/bluebook/runs/qwen3-8-max-xhigh-r01/Readme.md) | Qwen 3.8 Max / xhigh | 2026-10-14 | [v2](demos/bluebook/runs/qwen3-8-max-xhigh-r01/prompt.md) | [打开](previews/bluebook/qwen3-8-max-xhigh-r01/index.html) |
@@ -143,6 +144,7 @@
 | [简化电路实验台](demos/circuit-lab/runs/minimax-m3-1-flash-preview-max-r01/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-06 | [v1](demos/circuit-lab/runs/minimax-m3-1-flash-preview-max-r01/prompt.md) | [打开](demos/circuit-lab/runs/minimax-m3-1-flash-preview-max-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/minimax-m3-1-flash-preview-max-r02/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-13 | [v1](demos/circuit-lab/runs/minimax-m3-1-flash-preview-max-r02/prompt.md) | [打开](demos/circuit-lab/runs/minimax-m3-1-flash-preview-max-r02/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/minimax-m3-1-flash-preview-max-r03/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-14 | [v1](demos/circuit-lab/runs/minimax-m3-1-flash-preview-max-r03/prompt.md) | [打开](demos/circuit-lab/runs/minimax-m3-1-flash-preview-max-r03/index.html) |
+| [简化电路实验台 · MiniMax-M4 high](demos/circuit-lab/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/circuit-lab/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/circuit-lab/runs/minimax-m4-high-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/muse-spark-1-3-free-xhigh-r01/Readme.md) | Muse Spark 1.3 Free / xhigh | 2026-10-13 | [v1](demos/circuit-lab/runs/muse-spark-1-3-free-xhigh-r01/prompt.md) | [打开](demos/circuit-lab/runs/muse-spark-1-3-free-xhigh-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/qwen3-8-flash-high-r01/Readme.md) | Qwen 3.8 Flash / high | 2026-10-14 | [v1](demos/circuit-lab/runs/qwen3-8-flash-high-r01/prompt.md) | [打开](demos/circuit-lab/runs/qwen3-8-flash-high-r01/index.html) |
 | [简化直流电路实验台](demos/circuit-lab/runs/qwen3-8-max-xhigh-r01/Readme.md) | Qwen 3.8 Max / xhigh | 2026-10-14 | [v1](demos/circuit-lab/runs/qwen3-8-max-xhigh-r01/prompt.md) | [打开](demos/circuit-lab/runs/qwen3-8-max-xhigh-r01/index.html) |
@@ -155,6 +157,7 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [增量目录同步与三路冲突合并 CLI](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [增量目录同步与三路冲突合并 CLI · MiniMax-M4 high](demos/dir-sync-cli/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/dir-sync-cli/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/minimax-m4-high-r01/report.html) |
 
 ### 奇幻地图生成器
 
@@ -202,6 +205,7 @@
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/minimax-m3-1-flash-preview-max-r01/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-06 | [v1](demos/fantasy-map-generator/runs/minimax-m3-1-flash-preview-max-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/minimax-m3-1-flash-preview-max-r01/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/minimax-m3-1-flash-preview-max-r02/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-13 | [v1](demos/fantasy-map-generator/runs/minimax-m3-1-flash-preview-max-r02/prompt.md) | [打开](demos/fantasy-map-generator/runs/minimax-m3-1-flash-preview-max-r02/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/minimax-m3-1-flash-preview-max-r03/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-14 | [v1](demos/fantasy-map-generator/runs/minimax-m3-1-flash-preview-max-r03/prompt.md) | [打开](demos/fantasy-map-generator/runs/minimax-m3-1-flash-preview-max-r03/index.html) |
+| [奇幻地图生成器 · MiniMax-M4 high](demos/fantasy-map-generator/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/fantasy-map-generator/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/minimax-m4-high-r01/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/muse-spark-1-3-free-xhigh-r01/Readme.md) | Muse Spark 1.3 Free / xhigh | 2026-10-13 | [v1](demos/fantasy-map-generator/runs/muse-spark-1-3-free-xhigh-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/muse-spark-1-3-free-xhigh-r01/index.html) |
 | [奇幻岛屿地图生成器](demos/fantasy-map-generator/runs/qwen3-8-flash-high-r01/Readme.md) | Qwen 3.8 Flash / high | 2026-10-14 | [v1](demos/fantasy-map-generator/runs/qwen3-8-flash-high-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/qwen3-8-flash-high-r01/index.html) |
 | [手绘风奇幻岛屿地图生成器](demos/fantasy-map-generator/runs/qwen3-8-max-xhigh-r01/Readme.md) | Qwen 3.8 Max / xhigh | 2026-10-14 | [v1](demos/fantasy-map-generator/runs/qwen3-8-max-xhigh-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/qwen3-8-max-xhigh-r01/index.html) |
@@ -253,6 +257,7 @@
 | [彩色流体实验台](demos/fluid-simulation/runs/minimax-m3-1-flash-preview-max-r01/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-06 | [v1](demos/fluid-simulation/runs/minimax-m3-1-flash-preview-max-r01/prompt.md) | [打开](demos/fluid-simulation/runs/minimax-m3-1-flash-preview-max-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/minimax-m3-1-flash-preview-max-r02/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-13 | [v1](demos/fluid-simulation/runs/minimax-m3-1-flash-preview-max-r02/prompt.md) | [打开](demos/fluid-simulation/runs/minimax-m3-1-flash-preview-max-r02/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/minimax-m3-1-flash-preview-max-r03/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-14 | [v1](demos/fluid-simulation/runs/minimax-m3-1-flash-preview-max-r03/prompt.md) | [打开](demos/fluid-simulation/runs/minimax-m3-1-flash-preview-max-r03/index.html) |
+| [彩色流体实验台 · MiniMax-M4 high](demos/fluid-simulation/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/fluid-simulation/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/fluid-simulation/runs/minimax-m4-high-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/muse-spark-1-3-free-xhigh-r01/Readme.md) | Muse Spark 1.3 Free / xhigh | 2026-10-13 | [v1](demos/fluid-simulation/runs/muse-spark-1-3-free-xhigh-r01/prompt.md) | [打开](demos/fluid-simulation/runs/muse-spark-1-3-free-xhigh-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/qwen3-8-flash-high-r01/Readme.md) | Qwen 3.8 Flash / high | 2026-10-14 | [v1](demos/fluid-simulation/runs/qwen3-8-flash-high-r01/prompt.md) | [打开](demos/fluid-simulation/runs/qwen3-8-flash-high-r01/index.html) |
 | [WebGL 彩色流体实验台](demos/fluid-simulation/runs/qwen3-8-max-xhigh-r01/Readme.md) | Qwen 3.8 Max / xhigh | 2026-10-14 | [v1](demos/fluid-simulation/runs/qwen3-8-max-xhigh-r01/prompt.md) | [打开](demos/fluid-simulation/runs/qwen3-8-max-xhigh-r01/index.html) |
@@ -374,6 +379,7 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [迷你关系型 SQL 查询引擎](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [迷你关系型 SQL 查询引擎 · MiniMax-M4 high](demos/mini-sql-engine/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/mini-sql-engine/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/minimax-m4-high-r01/report.html) |
 
 ### 新哥特式塔楼城市
 
@@ -542,6 +548,7 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [多模块任务调度器缺陷排查与重构](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [多模块任务调度器缺陷排查与重构 · MiniMax-M4 high](demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/report.html) |
 
 ### 自选股实战
 
@@ -566,6 +573,7 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [高并发票务预订与幂等账本服务](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [高并发票务预订与幂等账本服务 · MiniMax-M4 high](demos/ticket-ledger-api/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/ticket-ledger-api/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/minimax-m4-high-r01/report.html) |
 
 ### 体素微缩建筑工地
 
@@ -619,6 +627,7 @@
 | [体素微缩建筑工地沙盘](demos/voxel-construction-site/runs/minimax-m3-1-flash-preview-max-r02/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-13 | [v1](demos/voxel-construction-site/runs/minimax-m3-1-flash-preview-max-r02/prompt.md) | [打开](demos/voxel-construction-site/runs/minimax-m3-1-flash-preview-max-r02/index.html) |
 | [体素微缩建筑工地沙盘](demos/voxel-construction-site/runs/minimax-m3-1-flash-preview-max-r03/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-14 | [v1](demos/voxel-construction-site/runs/minimax-m3-1-flash-preview-max-r03/prompt.md) | [打开](demos/voxel-construction-site/runs/minimax-m3-1-flash-preview-max-r03/index.html) |
 | [体素微缩建筑工地 · 沙盘](demos/voxel-construction-site/runs/minimax-m3-max-r01/Readme.md) | MiniMax M3 / max | 2026-09-29 | [v1](demos/voxel-construction-site/runs/minimax-m3-max-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/minimax-m3-max-r01/index.html) |
+| [体素微缩建筑工地 · MiniMax-M4 high](demos/voxel-construction-site/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/voxel-construction-site/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/minimax-m4-high-r01/index.html) |
 | [体素微缩建筑工地](demos/voxel-construction-site/runs/muse-spark-1-3-free-xhigh-r01/Readme.md) | Muse Spark 1.3 Free / xhigh | 2026-10-13 | [v1](demos/voxel-construction-site/runs/muse-spark-1-3-free-xhigh-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/muse-spark-1-3-free-xhigh-r01/index.html) |
 | [体素微缩建筑工地沙盘](demos/voxel-construction-site/runs/qwen3-8-flash-high-r01/Readme.md) | Qwen 3.8 Flash / high | 2026-10-14 | [v1](demos/voxel-construction-site/runs/qwen3-8-flash-high-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/qwen3-8-flash-high-r01/index.html) |
 | [体素微缩建筑工地沙盘](demos/voxel-construction-site/runs/qwen3-8-max-xhigh-r01/Readme.md) | Qwen 3.8 Max / xhigh | 2026-10-14 | [v1](demos/voxel-construction-site/runs/qwen3-8-max-xhigh-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/qwen3-8-max-xhigh-r01/index.html) |
@@ -672,6 +681,7 @@
 | [视频社区 App UI/UX 参考图](demos/youtube-ui/runs/minimax-m3-1-flash-preview-max-r02/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-13 | [v1](demos/youtube-ui/runs/minimax-m3-1-flash-preview-max-r02/prompt.md) | [打开](demos/youtube-ui/runs/minimax-m3-1-flash-preview-max-r02/index.html) |
 | [Streamly 视频社区五模块原型](demos/youtube-ui/runs/minimax-m3-1-flash-preview-max-r03/Readme.md) | MiniMax M3.1 Flash Preview / max | 2026-10-14 | [v1](demos/youtube-ui/runs/minimax-m3-1-flash-preview-max-r03/prompt.md) | [打开](demos/youtube-ui/runs/minimax-m3-1-flash-preview-max-r03/index.html) |
 | [YouTube · UI 模块设计参考](demos/youtube-ui/runs/minimax-m3-max-r01/Readme.md) | MiniMax M3 / max | 2026-09-29 | [v1](demos/youtube-ui/runs/minimax-m3-max-r01/prompt.md) | [打开](demos/youtube-ui/runs/minimax-m3-max-r01/index.html) |
+| [YouTube UI 模块 · MiniMax-M4 high](demos/youtube-ui/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/youtube-ui/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/youtube-ui/runs/minimax-m4-high-r01/index.html) |
 | [YouTube UI 模块原型](demos/youtube-ui/runs/muse-spark-1-3-free-xhigh-r01/Readme.md) | Muse Spark 1.3 Free / xhigh | 2026-10-13 | [v1](demos/youtube-ui/runs/muse-spark-1-3-free-xhigh-r01/prompt.md) | [打开](demos/youtube-ui/runs/muse-spark-1-3-free-xhigh-r01/index.html) |
 | [YouTube 首页模块原型图](demos/youtube-ui/runs/qwen3-8-flash-high-r01/Readme.md) | Qwen 3.8 Flash / high | 2026-10-14 | [v1](demos/youtube-ui/runs/qwen3-8-flash-high-r01/prompt.md) | [打开](demos/youtube-ui/runs/qwen3-8-flash-high-r01/index.html) |
 | [YouTube UI 五大模块原型](demos/youtube-ui/runs/qwen3-8-max-xhigh-r01/Readme.md) | Qwen 3.8 Max / xhigh | 2026-10-14 | [v1](demos/youtube-ui/runs/qwen3-8-max-xhigh-r01/prompt.md) | [打开](demos/youtube-ui/runs/qwen3-8-max-xhigh-r01/home.html) |

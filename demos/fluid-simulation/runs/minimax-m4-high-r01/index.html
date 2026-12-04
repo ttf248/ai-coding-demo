@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <script src="../../../../assets/analytics.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>彩色流体实验台</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #070b14; --panel: #111827; --line: #1f2937; --ink: #e5e7eb; --muted: #9ca3af;
+    --accent: #38bdf8; --err: #fca5a5; --ok: #86efac;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+  h1 { font-size: 18px; margin: 0; }
+  header p { margin: 0; color: var(--muted); font-size: 12px; }
+  main { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  .stage { position: relative; min-width: 0; min-height: 0; background: #000; }
+  canvas#fluid { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; text-align: center; background: rgba(7, 11, 20, 0.92); color: var(--err); font-size: 15px; }
+  #overlay.show { display: flex; }
+  #fps { position: absolute; left: 10px; top: 10px; font-size: 12px; color: var(--muted); background: rgba(17, 24, 39, 0.7); padding: 2px 8px; border-radius: 6px; pointer-events: none; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); padding: 12px 14px; display: grid; gap: 12px; align-content: start; min-width: 0; overflow-y: auto; }
+  aside h2 { font-size: 14px; margin: 0 0 6px; }
+  .row { display: grid; grid-template-columns: 92px minmax(0, 1fr) 52px; gap: 8px; align-items: center; margin: 4px 0; }
+  .row > span:first-child { font-size: 13px; color: var(--muted); }
+  .row output { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; }
+  input[type="color"] { width: 44px; height: 30px; padding: 0; border: 1px solid #374151; border-radius: 6px; background: none; }
+  select { font: inherit; color: var(--ink); background: #0b1220; border: 1px solid #374151; border-radius: 6px; padding: 5px 6px; width: 100%; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; color: var(--ink); background: #1f2937; border: 1px solid #374151; border-radius: 6px; padding: 6px 10px; cursor: pointer; min-height: 34px; }
+  button:hover { background: #273449; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: #0369a1; border-color: #0284c7; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .swatches button { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid #374151; }
+  .swatches button[aria-pressed="true"] { border-color: #fff; }
+  label.check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+  .hint { font-size: 12px; color: var(--muted); margin: 0; }
+  #status { font-size: 12px; min-height: 18px; color: var(--muted); }
+  #status.err { color: var(--err); }
+  #status.ok { color: var(--ok); }
+  @media (max-width: 860px) {
+    html, body { height: auto; min-height: 100%; }
+    main { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: 58vh auto; }
+    .stage { min-height: 220px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>彩色流体实验台</h1>
+  <p>WebGL 实时求解二维速度场与染料场：平流 → 涡度约束 → 散度 → 压力迭代 → 速度投影</p>
+</header>
+<main>
+  <div class="stage">
+    <canvas id="fluid" aria-label="流体模拟画布"></canvas>
+    <div id="fps">—</div>
+    <div id="overlay" role="alert"></div>
+  </div>
+  <aside>
+    <section>
+      <h2>运行</h2>
+      <div class="btns">
+        <button type="button" class="primary" id="pause">暂停</button>
+        <button type="button" id="clear">清空</button>
+        <button type="button" id="reset">重置参数</button>
+        <button type="button" id="shot">PNG 截图</button>
+      </div>
+      <p id="status" role="status" aria-live="polite" style="margin-top:6px"></p>
+    </section>
+    <section>
+      <h2>染料</h2>
+      <div class="row"><span>染料颜色</span><input type="color" id="color" value="#ff3b6b" aria-label="染料颜色"><output id="colorText">#ff3b6b</output></div>
+      <div class="swatches" role="group" aria-label="预设颜色">
+        <button type="button" data-color="#ff3b6b" style="background:#ff3b6b" aria-label="玫红"></button>
+        <button type="button" data-color="#ffb020" style="background:#ffb020" aria-label="琥珀"></button>
+        <button type="button" data-color="#22c55e" style="background:#22c55e" aria-label="翠绿"></button>
+        <button type="button" data-color="#38bdf8" style="background:#38bdf8" aria-label="天蓝"></button>
+        <button type="button" data-color="#a855f7" style="background:#a855f7" aria-label="紫"></button>
+        <button type="button" data-color="#ffffff" style="background:#ffffff" aria-label="白"></button>
+      </div>
+      <label class="check" style="margin-top:6px"><input type="checkbox" id="rainbow"> 拖动时自动换色</label>
+      <div class="row"><span>注入力度</span><input type="range" id="force" min="500" max="12000" step="100" value="6000"><output id="forceOut"></output></div>
+      <div class="row"><span>染料消散</span><input type="range" id="dissipation" min="0" max="4" step="0.05" value="0.6"><output id="dissipationOut"></output></div>
+    </section>
+    <section>
+      <h2>求解器</h2>
+      <div class="row"><span>压力迭代次数</span><input type="range" id="iters" min="1" max="60" step="1" value="25"><output id="itersOut"></output></div>
+      <div class="row"><span>涡度约束</span><input type="range" id="curl" min="0" max="60" step="1" value="28"><output id="curlOut"></output></div>
+      <div class="row"><span>模拟分辨率</span><select id="res"><option value="64">64</option><option value="128">128</option><option value="256" selected>256</option><option value="512">512</option></select><output id="resOut"></output></div>
+    </section>
+    <section>
+      <h2>操作说明</h2>
+      <p class="hint">在画布上用鼠标或手指拖动，注入颜色和动量；拖动方向决定流动方向。参数变化立即影响求解。暂停后画面停止演化；清空移除全部流体；重置参数恢复默认值。</p>
+    </section>
+  </aside>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("fluid");
+  const overlay = $("overlay");
+  const statusEl = $("status");
+  const fpsEl = $("fps");
+
+  const DEFAULTS = { color: "#ff3b6b", rainbow: false, force: 6000, dissipation: 0.6, iters: 25, curl: 28, res: 256 };
+  const config = { ...DEFAULTS };
+  let paused = false;
+  let gl = null;
+  let glInfo = null;
+  let programs = null;
+  let fbos = null; // { velocity, dye, divergence, curl, pressure }
+  let simWidth = 0;
+  let simHeight = 0;
+  let lastTime = 0;
+  let fps = 0;
+  const pointers = new Map();
+
+  function setStatus(text, level) {
+    statusEl.textContent = text;
+    statusEl.className = level || "";
+  }
+
+  function showOverlay(message) {
+    overlay.textContent = message;
+    overlay.classList.add("show");
+  }
+  function hideOverlay() {
+    overlay.classList.remove("show");
+    overlay.textContent = "";
+  }
+
+  function showFatal(message) {
+    showOverlay(message);
+    document.querySelectorAll("aside button, aside input, aside select").forEach((el) => { el.disabled = true; });
+    setStatus(message, "err");
+  }
+
+  // ------------------------------------------------------------ 着色器
+  const VERT = `
+    precision highp float;
+    attribute vec2 aPosition;
+    varying vec2 vUv;
+    varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+    uniform vec2 uTexelSize;
+    void main() {
+      vUv = aPosition * 0.5 + 0.5;
+      vL = vUv - vec2(uTexelSize.x, 0.0);
+      vR = vUv + vec2(uTexelSize.x, 0.0);
+      vT = vUv + vec2(0.0, uTexelSize.y);
+      vB = vUv - vec2(0.0, uTexelSize.y);
+      gl_Position = vec4(aPosition, 0.0, 1.0);
+    }`;
+
+  const BILERP = `
+    uniform vec2 texelSize;
+    vec4 bilerp(sampler2D sam, vec2 uv) {
+      vec2 st = uv / texelSize - 0.5;
+      vec2 iuv = floor(st);
+      vec2 fuv = fract(st);
+      vec4 a = texture2D(sam, (iuv + vec2(0.5, 0.5)) * texelSize);
+      vec4 b = texture2D(sam, (iuv + vec2(1.5, 0.5)) * texelSize);
+      vec4 c = texture2D(sam, (iuv + vec2(0.5, 1.5)) * texelSize);
+      vec4 d = texture2D(sam, (iuv + vec2(1.5, 1.5)) * texelSize);
+      return mix(mix(a, b, fuv.x), mix(c, d, fuv.x), fuv.y);
+    }`;
+
+  const FRAG = {
+    clear: `
+      precision mediump float;
+      uniform sampler2D uTexture;
+      uniform float value;
+      varying vec2 vUv;
+      void main() { gl_FragColor = value * texture2D(uTexture, vUv); }`,
+
+    splat: `
+      precision highp float;
+      uniform sampler2D uTarget;
+      uniform float aspectRatio;
+      uniform vec2 point;
+      uniform vec3 color;
+      uniform float radius;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv - point.xy;
+        p.x *= aspectRatio;
+        vec3 splat = exp(-dot(p, p) / radius) * color;
+        vec3 base = texture2D(uTarget, vUv).xyz;
+        gl_FragColor = vec4(base + splat, 1.0);
+      }`,
+
+    advection: `
+      precision highp float;
+      uniform sampler2D uVelocity;
+      uniform sampler2D uSource;
+      uniform vec2 velocityTexel;
+      uniform float dt;
+      uniform float dissipation;
+      varying vec2 vUv;
+      ${BILERP}
+      void main() {
+        vec2 coord = vUv - dt * texture2D(uVelocity, vUv).xy * velocityTexel;
+        gl_FragColor = dissipation * bilerp(uSource, coord);
+      }`,
+
+    curl: `
+      precision highp float;
+      uniform sampler2D uVelocity;
+      varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+      void main() {
+        float L = texture2D(uVelocity, vL).y;
+        float R = texture2D(uVelocity, vR).y;
+        float T = texture2D(uVelocity, vT).x;
+        float B = texture2D(uVelocity, vB).x;
+        float vorticity = R - L - T + B;
+        gl_FragColor = vec4(0.5 * vorticity, 0.0, 0.0, 1.0);
+      }`,
+
+    vorticity: `
+      precision highp float;
+      uniform sampler2D uVelocity;
+      uniform sampler2D uCurl;
+      uniform float curl;
+      uniform float dt;
+      varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+      void main() {
+        float L = texture2D(uCurl, vL).x;
+        float R = texture2D(uCurl, vR).x;
+        float T = texture2D(uCurl, vT).x;
+        float B = texture2D(uCurl, vB).x;
+        float C = texture2D(uCurl, vUv).x;
+        vec2 force = 0.5 * vec2(abs(T) - abs(B), abs(R) - abs(L));
+        force /= length(force) + 0.0001;
+        force *= curl * C;
+        force.y *= -1.0;
+        vec2 velocity = texture2D(uVelocity, vUv).xy;
+        velocity += force * dt;
+        velocity = clamp(velocity, -2000.0, 2000.0);
+        gl_FragColor = vec4(velocity, 0.0, 1.0);
+      }`,
+
+    divergence: `
+      precision highp float;
+      uniform sampler2D uVelocity;
+      varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+      void main() {
+        float L = texture2D(uVelocity, vL).x;
+        float R = texture2D(uVelocity, vR).x;
+        float T = texture2D(uVelocity, vT).y;
+        float B = texture2D(uVelocity, vB).y;
+        vec2 C = texture2D(uVelocity, vUv).xy;
+        if (vL.x < 0.0) L = -C.x;
+        if (vR.x > 1.0) R = -C.x;
+        if (vT.y > 1.0) T = -C.y;
+        if (vB.y < 0.0) B = -C.y;
+        float div = 0.5 * (R - L + T - B);
+        gl_FragColor = vec4(div, 0.0, 0.0, 1.0);
+      }`,
+
+    pressure: `
+      precision highp float;
+      uniform sampler2D uPressure;
+      uniform sampler2D uDivergence;
+      varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+      void main() {
+        float L = texture2D(uPressure, vL).x;
+        float R = texture2D(uPressure, vR).x;
+        float T = texture2D(uPressure, vT).x;
+        float B = texture2D(uPressure, vB).x;
+        float divergence = texture2D(uDivergence, vUv).x;
+        float pressure = (L + R + B + T - divergence) * 0.25;
+        gl_FragColor = vec4(pressure, 0.0, 0.0, 1.0);
+      }`,
+
+    gradient: `
+      precision highp float;
+      uniform sampler2D uPressure;
+      uniform sampler2D uVelocity;
+      varying vec2 vUv; varying vec2 vL; varying vec2 vR; varying vec2 vT; varying vec2 vB;
+      void main() {
+        float L = texture2D(uPressure, vL).x;
+        float R = texture2D(uPressure, vR).x;
+        float T = texture2D(uPressure, vT).x;
+        float B = texture2D(uPressure, vB).x;
+        vec2 velocity = texture2D(uVelocity, vUv).xy;
+        velocity.xy -= vec2(R - L, T - B);
+        gl_FragColor = vec4(velocity, 0.0, 1.0);
+      }`,
+
+    display: `
+      precision highp float;
+      uniform sampler2D uTexture;
+      varying vec2 vUv;
+      ${BILERP}
+      void main() {
+        vec3 c = bilerp(uTexture, vUv).rgb;
+        c = 1.0 - exp(-c * 1.6);
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  };
+
+  // ------------------------------------------------------------ WebGL 初始化
+  function compile(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error("着色器编译失败：" + log);
+    }
+    return shader;
+  }
+
+  function createProgram(vertSrc, fragSrc) {
+    const program = gl.createProgram();
+    const vs = compile(gl.VERTEX_SHADER, vertSrc);
+    const fs = compile(gl.FRAGMENT_SHADER, fragSrc);
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.bindAttribLocation(program, 0, "aPosition");
+    gl.linkProgram(program);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error("着色器链接失败：" + gl.getProgramInfoLog(program));
+    }
+    const uniforms = {};
+    const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < count; i++) {
+      const info = gl.getActiveUniform(program, i);
+      uniforms[info.name] = gl.getUniformLocation(program, info.name);
+    }
+    return {
+      program, uniforms,
+      bind() { gl.useProgram(program); },
+    };
+  }
+
+  function initGL() {
+    const attrs = { alpha: false, depth: false, stencil: false, antialias: false, preserveDrawingBuffer: false };
+    let context = canvas.getContext("webgl2", attrs);
+    const isWebGL2 = !!context;
+    if (!context) context = canvas.getContext("webgl", attrs) || canvas.getContext("experimental-webgl", attrs);
+    if (!context) return null;
+    gl = context;
+
+    let texType = null;
+    let internalFormat;
+    let format = gl.RGBA;
+    if (isWebGL2) {
+      gl.getExtension("EXT_color_buffer_float");
+      gl.getExtension("EXT_color_buffer_half_float");
+      texType = gl.HALF_FLOAT;
+      internalFormat = gl.RGBA16F;
+    } else {
+      const half = gl.getExtension("OES_texture_half_float");
+      if (half) texType = half.HALF_FLOAT_OES;
+      else if (gl.getExtension("OES_texture_float")) texType = gl.FLOAT;
+      internalFormat = gl.RGBA;
+    }
+    if (texType === null) return null;
+
+    gl.clearColor(0, 0, 0, 1);
+    const quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    const p = {};
+    for (const [name, src] of Object.entries(FRAG)) p[name] = createProgram(VERT, src);
+    programs = p;
+
+    // 验证所需纹理格式确实可渲染
+    const probe = createFBO(4, 4, internalFormat, format, texType);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    destroyFBO(probe);
+    if (!ok) return null;
+
+    return {
+      isWebGL2,
+      internalFormat,
+      format,
+      texType,
+      renderer: (() => {
+        const ext = gl.getExtension("WEBGL_debug_renderer_info");
+        return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      })(),
+    };
+  }
+
+  function createFBO(w, h, internalFormat, format, type) {
+    gl.activeTexture(gl.TEXTURE0);
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, null);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.viewport(0, 0, w, h);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    return {
+      texture, fbo, width: w, height: h, texelX: 1 / w, texelY: 1 / h,
+      attach(unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, texture); return unit; },
+    };
+  }
+
+  function createDoubleFBO(w, h, internalFormat, format, type) {
+    let a = createFBO(w, h, internalFormat, format, type);
+    let b = createFBO(w, h, internalFormat, format, type);
+    return {
+      width: w, height: h, texelX: 1 / w, texelY: 1 / h,
+      get read() { return a; }, set read(v) { a = v; },
+      get write() { return b; }, set write(v) { b = v; },
+      swap() { const t = a; a = b; b = t; },
+      destroy() { destroyFBO(a); destroyFBO(b); },
+    };
+  }
+
+  function destroyFBO(f) {
+    if (!f) return;
+    gl.deleteTexture(f.texture);
+    gl.deleteFramebuffer(f.fbo);
+  }
+
+  function resizeFBO(target, w, h) {
+    if (!target) return createDoubleFBO(w, h, glInfo.internalFormat, glInfo.format, glInfo.texType);
+    if (target.width === w && target.height === h) return target;
+    target.destroy();
+    return createDoubleFBO(w, h, glInfo.internalFormat, glInfo.format, glInfo.texType);
+  }
+
+  function initFramebuffers() {
+    const simRes = config.res;
+    const w = simWidth, h = simHeight;
+    const dyeRes = Math.min(1024, simRes * 2);
+    const dw = Math.min(2048, Math.round(dyeRes * (w / h))), dh = dyeRes;
+    const fmt = [glInfo.internalFormat, glInfo.format, glInfo.texType];
+    const next = {
+      velocity: resizeFBO(fbos && fbos.velocity, w, h),
+      dye: resizeFBO(fbos && fbos.dye, dw, dh),
+      pressure: resizeFBO(fbos && fbos.pressure, w, h),
+      divergence: null, curl: null,
+    };
+    // 单缓冲目标在尺寸变化时重建
+    const rebuild = (old, tw, th) => {
+      if (old && old.width === tw && old.height === th) return old;
+      if (old) destroyFBO(old);
+      return createFBO(tw, th, ...fmt);
+    };
+    next.divergence = rebuild(fbos && fbos.divergence, w, h);
+    next.curl = rebuild(fbos && fbos.curl, w, h);
+    fbos = next;
+  }
+
+  function blit(target) {
+    if (target == null) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    } else {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+      gl.viewport(0, 0, target.width, target.height);
+    }
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  // ------------------------------------------------------------ 模拟步骤
+  function hexToRgb(hex) {
+    const v = parseInt(hex.slice(1), 16);
+    return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+  }
+  function hsvToRgb(h, s, v) {
+    const i = Math.floor(h * 6), f = h * 6 - i;
+    const p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+    switch (i % 6) {
+      case 0: return [v, t, p];
+      case 1: return [q, v, p];
+      case 2: return [p, v, t];
+      case 3: return [p, q, v];
+      case 4: return [t, p, v];
+      default: return [v, p, q];
+    }
+  }
+  let hue = 0.9;
+
+  function correctRadius(radius) {
+    const aspectRatio = canvas.width / canvas.height;
+    return aspectRatio > 1 ? radius * aspectRatio : radius;
+  }
+
+  function splat(x, y, dx, dy, color) {
+    const p = programs.splat;
+    p.bind();
+    gl.uniform1i(p.uniforms.uTarget, fbos.velocity.read.attach(0));
+    gl.uniform1f(p.uniforms.aspectRatio, canvas.width / canvas.height);
+    gl.uniform2f(p.uniforms.point, x, y);
+    const sx = config.force * (simWidth / 256), sy = config.force * (simHeight / 256);
+    gl.uniform3f(p.uniforms.color, dx * sx, dy * sy, 0);
+    gl.uniform1f(p.uniforms.radius, correctRadius(0.0022));
+    blit(fbos.velocity.write);
+    fbos.velocity.swap();
+
+    gl.uniform1i(p.uniforms.uTarget, fbos.dye.read.attach(0));
+    gl.uniform3f(p.uniforms.color, color[0] * 0.22, color[1] * 0.22, color[2] * 0.22);
+    gl.uniform1f(p.uniforms.radius, correctRadius(0.003));
+    blit(fbos.dye.write);
+    fbos.dye.swap();
+  }
+
+  function step(dt) {
+    gl.disable(gl.BLEND);
+
+    // 1. 速度平流
+    let p = programs.advection;
+    p.bind();
+    gl.uniform2f(p.uniforms.velocityTexel, fbos.velocity.texelX, fbos.velocity.texelY);
+    gl.uniform2f(p.uniforms.texelSize, fbos.velocity.texelX, fbos.velocity.texelY);
+    gl.uniform1i(p.uniforms.uVelocity, fbos.velocity.read.attach(0));
+    gl.uniform1i(p.uniforms.uSource, fbos.velocity.read.attach(0));
+    gl.uniform1f(p.uniforms.dt, dt);
+    gl.uniform1f(p.uniforms.dissipation, 0.999);
+    blit(fbos.velocity.write);
+    fbos.velocity.swap();
+
+    // 2. 涡度约束
+    p = programs.curl;
+    p.bind();
+    gl.uniform2f(p.uniforms.uTexelSize, fbos.velocity.texelX, fbos.velocity.texelY);
+    gl.uniform1i(p.uniforms.uVelocity, fbos.velocity.read.attach(0));
+    blit(fbos.curl);
+
+    p = programs.vorticity;
+    p.bind();
+    gl.uniform2f(p.uniforms.uTexelSize, fbos.velocity.texelX, fbos.velocity.texelY);
+    gl.uniform1i(p.uniforms.uVelocity, fbos.velocity.read.attach(0));
+    gl.uniform1i(p.uniforms.uCurl, fbos.curl.attach(1));
+    gl.uniform1f(p.uniforms.curl, config.curl);
+    gl.uniform1f(p.uniforms.dt, dt);
+    blit(fbos.velocity.write);
+    fbos.velocity.swap();
+
+    // 3. 散度
+    p = programs.divergence;
+    p.bind();
+    gl.uniform2f(p.uniforms.uTexelSize, fbos.velocity.texelX, fbos.velocity.texelY);
+    gl.uniform1i(p.uniforms.uVelocity, fbos.velocity.read.attach(0));
+    blit(fbos.divergence);
+
+    // 4. 压力迭代（Jacobi），上一帧压力乘 0.8 作为初值
+    p = programs.clear;
+    p.bind();
+    gl.uniform1i(p.uniforms.uTexture, fbos.pressure.read.attach(0));
+    gl.uniform1f(p.uniforms.value, 0.8);
+    blit(fbos.pressure.write);
+    fbos.pressure.swap();
+
+    p = programs.pressure;
+    p.bind();
+    gl.uniform2f(p.uniforms.uTexelSize, fbos.velocity.texelX, fbos.velocity.texelY);
+    gl.uniform1i(p.uniforms.uDivergence, fbos.divergence.attach(0));
+    for (let i = 0; i < config.iters; i++) {
+      gl.uniform1i(p.uniforms.uPressure, fbos.pressure.read.attach(1));
+      blit(fbos.pressure.write);
+      fbos.pressure.swap();
+    }
+
+    // 5. 速度投影
+    p = programs.gradient;
+    p.bind();
+    gl.uniform2f(p.uniforms.uTexelSize, fbos.velocity.texelX, fbos.velocity.texelY);
+    gl.uniform1i(p.uniforms.uPressure, fbos.pressure.read.attach(0));
+    gl.uniform1i(p.uniforms.uVelocity, fbos.velocity.read.attach(1));
+    blit(fbos.velocity.write);
+    fbos.velocity.swap();
+
+    // 6. 染料平流（带消散）
+    p = programs.advection;
+    p.bind();
+    gl.uniform2f(p.uniforms.velocityTexel, fbos.velocity.texelX, fbos.velocity.texelY);
+    gl.uniform2f(p.uniforms.texelSize, fbos.dye.texelX, fbos.dye.texelY);
+    gl.uniform1i(p.uniforms.uVelocity, fbos.velocity.read.attach(0));
+    gl.uniform1i(p.uniforms.uSource, fbos.dye.read.attach(1));
+    gl.uniform1f(p.uniforms.dt, dt);
+    gl.uniform1f(p.uniforms.dissipation, 1 / (1 + config.dissipation * dt));
+    blit(fbos.dye.write);
+    fbos.dye.swap();
+  }
+
+  function render() {
+    const p = programs.display;
+    p.bind();
+    gl.uniform2f(p.uniforms.texelSize, fbos.dye.texelX, fbos.dye.texelY);
+    gl.uniform1i(p.uniforms.uTexture, fbos.dye.read.attach(0));
+    blit(null);
+  }
+
+  function clearFluid() {
+    for (const key of ["velocity", "dye", "pressure"]) {
+      const target = fbos[key];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.read.fbo);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.write.fbo);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbos.divergence.fbo);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbos.curl.fbo);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  // ------------------------------------------------------------ 尺寸
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = canvas.clientWidth, cssH = canvas.clientHeight;
+    if (!cssW || !cssH) return;
+    const w = Math.max(1, Math.round(cssW * dpr));
+    const h = Math.max(1, Math.round(cssH * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const aspect = w / h;
+    const sw = Math.max(16, Math.round(config.res * aspect));
+    const sh = config.res;
+    if (sw !== simWidth || sh !== simHeight || !fbos) {
+      simWidth = sw;
+      simHeight = sh;
+      initFramebuffers();
+    }
+    if (gl && fbos) render();
+  }
+
+  // ------------------------------------------------------------ 输入
+  function pointerUv(evt) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (evt.clientX - rect.left) / rect.width,
+      y: 1 - (evt.clientY - rect.top) / rect.height,
+    };
+  }
+
+  function currentColor() {
+    if (!config.rainbow) return hexToRgb(config.color);
+    hue = (hue + 0.012) % 1;
+    return hsvToRgb(hue, 0.85, 1);
+  }
+
+  function applyPointer(evt, isDown) {
+    if (paused || !fbos) return;
+    const uv = pointerUv(evt);
+    const prev = pointers.get(evt.pointerId) || { ...uv, fresh: true };
+    let dx = uv.x - prev.x, dy = uv.y - prev.y;
+    if (prev.fresh) { dx = 0; dy = 0; }
+    const aspect = canvas.width / canvas.height;
+    if (aspect < 1) dx *= aspect;
+    if (aspect > 1) dy /= aspect;
+    pointers.set(evt.pointerId, { x: uv.x, y: uv.y, fresh: false });
+    const color = currentColor();
+    if (isDown) {
+      // 按下时注入一小股随机方向的动量，保证点击也有可见效果
+      const a = Math.random() * Math.PI * 2;
+      splat(uv.x, uv.y, Math.cos(a) * 0.0006, Math.sin(a) * 0.0006, color);
+    } else if (dx !== 0 || dy !== 0) {
+      splat(uv.x, uv.y, dx, dy, color);
+    }
+  }
+
+  canvas.addEventListener("pointerdown", (evt) => {
+    canvas.setPointerCapture(evt.pointerId);
+    applyPointer(evt, true);
+  });
+  canvas.addEventListener("pointermove", (evt) => {
+    if (evt.pointerType === "mouse" && evt.buttons === 0) return;
+    applyPointer(evt, false);
+  });
+  function release(evt) { pointers.delete(evt.pointerId); }
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("contextmenu", (evt) => evt.preventDefault());
+
+  // ------------------------------------------------------------ 控件
+  function syncOutputs() {
+    $("forceOut").textContent = String(config.force);
+    $("dissipationOut").textContent = config.dissipation.toFixed(2);
+    $("itersOut").textContent = String(config.iters);
+    $("curlOut").textContent = String(config.curl);
+    $("resOut").textContent = simWidth + "×" + simHeight;
+    $("colorText").textContent = config.color;
+    document.querySelectorAll("[data-color]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.color === config.color));
+    });
+  }
+
+  function bindControls() {
+    $("color").addEventListener("input", () => { config.color = $("color").value; syncOutputs(); });
+    document.querySelectorAll("[data-color]").forEach((b) => {
+      b.addEventListener("click", () => {
+        config.color = b.dataset.color;
+        $("color").value = config.color;
+        syncOutputs();
+      });
+    });
+    $("rainbow").addEventListener("change", () => { config.rainbow = $("rainbow").checked; });
+    $("force").addEventListener("input", () => { config.force = Number($("force").value); syncOutputs(); });
+    $("dissipation").addEventListener("input", () => { config.dissipation = Number($("dissipation").value); syncOutputs(); });
+    $("iters").addEventListener("input", () => { config.iters = Number($("iters").value); syncOutputs(); });
+    $("curl").addEventListener("input", () => { config.curl = Number($("curl").value); syncOutputs(); });
+    $("res").addEventListener("change", () => {
+      config.res = Number($("res").value);
+      simWidth = 0; // 触发按新分辨率重建帧缓冲
+      resize();
+      syncOutputs();
+      setStatus("模拟分辨率已切换为 " + simWidth + "×" + simHeight + "，流体已重置。");
+    });
+    $("pause").addEventListener("click", () => {
+      paused = !paused;
+      $("pause").textContent = paused ? "继续" : "暂停";
+      setStatus(paused ? "已暂停：画面停止演化。" : "已继续。", "ok");
+    });
+    $("clear").addEventListener("click", () => {
+      clearFluid();
+      render();
+      setStatus("已清空全部流体。", "ok");
+    });
+    $("reset").addEventListener("click", () => {
+      Object.assign(config, DEFAULTS);
+      $("color").value = config.color;
+      $("rainbow").checked = config.rainbow;
+      $("force").value = String(config.force);
+      $("dissipation").value = String(config.dissipation);
+      $("iters").value = String(config.iters);
+      $("curl").value = String(config.curl);
+      $("res").value = String(config.res);
+      paused = false;
+      $("pause").textContent = "暂停";
+      simWidth = 0;
+      resize();
+      syncOutputs();
+      setStatus("参数已重置为默认值。", "ok");
+    });
+    $("shot").addEventListener("click", () => {
+      render(); // 同一任务内渲染后立即读取，无需 preserveDrawingBuffer
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          setStatus("截图失败：浏览器未能生成 PNG。", "err");
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "fluid-simulation.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        setStatus("截图已下载（" + canvas.width + "×" + canvas.height + "）。", "ok");
+      }, "image/png");
+    });
+  }
+
+  // ------------------------------------------------------------ 主循环
+  function frame(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.016);
+    lastTime = now;
+    if (dt > 0) fps = fps * 0.9 + (1 / dt) * 0.1;
+    if (contextLost) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (!paused && fbos) step(dt || 0.016);
+    if (fbos) render();
+    fpsEl.textContent = paused ? "已暂停" : Math.round(fps) + " FPS";
+    requestAnimationFrame(frame);
+  }
+
+  function initialBurst() {
+    // 首屏注入几股染料，展示真实的模拟结果
+    const spots = [
+      [0.25, 0.5, 0.004, 0.002, "#ff3b6b"],
+      [0.75, 0.5, -0.004, -0.002, "#38bdf8"],
+      [0.5, 0.75, 0.001, -0.004, "#ffb020"],
+      [0.5, 0.25, -0.001, 0.004, "#22c55e"],
+    ];
+    for (const [x, y, dx, dy, c] of spots) {
+      for (let k = 0; k < 8; k++) splat(x + dx * k * 0.6, y + dy * k * 0.6, dx, dy, hexToRgb(c));
+    }
+  }
+
+  let contextLost = false;
+  canvas.addEventListener("webglcontextlost", (evt) => {
+    evt.preventDefault(); // 允许浏览器在可能时恢复上下文
+    contextLost = true;
+    fbos = null;
+    showOverlay("WebGL 上下文丢失，正在等待恢复…若长时间未恢复，请刷新页面或检查浏览器的硬件加速设置。");
+    setStatus("WebGL 上下文丢失，正在等待恢复…", "err");
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    try {
+      glInfo = initGL();
+      if (!glInfo) throw new Error("恢复后无法初始化 WebGL");
+      simWidth = 0;
+      contextLost = false;
+      hideOverlay();
+      resize();
+      setStatus("WebGL 上下文已恢复。", "ok");
+    } catch (err) {
+      showFatal(err.message);
+    }
+  });
+
+  // 供自动化验收读取状态
+  window.__fluid = {
+    config: () => ({ ...config }),
+    paused: () => paused,
+    info: () => ({ ...glInfo, simWidth, simHeight, canvas: [canvas.width, canvas.height] }),
+    splat: (x, y, dx, dy, hex) => splat(x, y, dx, dy, hexToRgb(hex || config.color)),
+    sample: () => {
+      render();
+      const w = canvas.width, h = canvas.height;
+      const px = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let sum = 0, sx = 0, sy = 0, lit = 0, hash = 0;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const o = (y * w + x) * 4;
+          const v = px[o] + px[o + 1] + px[o + 2];
+          sum += v;
+          sx += v * x;
+          sy += v * (h - 1 - y);
+          if (v > 24) lit++;
+          hash = (Math.imul(hash, 31) + v) | 0;
+        }
+      }
+      return { sum, lit, hash, cx: sum ? sx / sum / w : 0, cy: sum ? sy / sum / h : 0, w, h };
+    },
+  };
+
+  // ------------------------------------------------------------ 启动
+  try {
+    glInfo = initGL();
+  } catch (err) {
+    glInfo = null;
+    showFatal(err.message);
+  }
+  if (glInfo) {
+    bindControls();
+    window.addEventListener("resize", resize);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(resize).observe(canvas);
+    resize();
+    initialBurst();
+    syncOutputs();
+    setStatus("WebGL " + (glInfo.isWebGL2 ? "2" : "1") + " · 模拟网格 " + simWidth + "×" + simHeight, "ok");
+    lastTime = performance.now();
+    requestAnimationFrame(frame);
+  } else if (!overlay.classList.contains("show")) {
+    showFatal("当前浏览器不支持 WebGL 或所需的可渲染浮点纹理格式（OES_texture_half_float / EXT_color_buffer_float），无法运行流体模拟。请更换浏览器或开启硬件加速后重试。");
+  }
+})();
+</script>
+</body>
+</html>

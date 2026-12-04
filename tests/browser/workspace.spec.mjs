@@ -95,7 +95,7 @@ test("model picker groups vendors and uses generations and capability on desktop
   await page.locator("#model-search").fill("MiniMax");
   await expect(page.locator(".model-provider")).toHaveCount(1);
   await expect(page.locator(".model-choice").first()).toContainText(
-    "MiniMax M3",
+    "MiniMax-M4",
   );
   await page.setViewportSize({ width: 390, height: 844 });
   expect(

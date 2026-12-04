@@ -24,6 +24,7 @@ const expected = {
   ],
   "Alibaba Cloud": ["qwen4-max-preview", "qwen3-8-max", "qwen3-8-flash"],
   MiniMax: [
+    "minimax-m4",
     "minimax-m3-1-flash",
     "minimax-m3",
     "minimax-m2-1",
