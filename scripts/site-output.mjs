@@ -171,6 +171,7 @@ export function browserOutputs(catalog) {
       environment,
       input,
       score,
+      verification,
       engineeringReport,
       ...summary
     } = run;

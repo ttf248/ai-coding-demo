@@ -1,0 +1,1195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>体素微缩建筑工地 · Voxel Construction Diorama</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0c10; color: #eef1f6;
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+  #stage.drag { cursor: grabbing; }
+  #stage.knob { cursor: pointer; }
+  #vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 52%, rgba(0,0,0,.6) 100%); }
+  .glass { background: rgba(18, 20, 26, .58); border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
+    -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #hud { position: fixed; left: 14px; bottom: 14px; padding: 10px 14px; max-width: min(520px, calc(100vw - 28px));
+    font-size: 12px; line-height: 1.6; pointer-events: none; }
+  #hud b { font-size: 14px; letter-spacing: .04em; }
+  #hud span { opacity: .78; }
+  #status { position: fixed; right: 14px; top: 14px; padding: 8px 10px; display: flex; gap: 8px; align-items: center;
+    font-size: 12px; font-variant-numeric: tabular-nums; }
+  #status span { padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.08); white-space: nowrap; }
+  #rainBtn { font: inherit; color: inherit; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.08); }
+  #rainBtn[aria-pressed="true"] { background: #2f6fd0; border-color: #6ea3ff; }
+  #fatal { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
+    font-size: 15px; line-height: 1.8; background: #0b0c10; }
+  #fatal[hidden] { display: none; }
+  @media (max-width: 640px) { #hud { font-size: 11px; padding: 8px 10px; } #status { left: 10px; right: 10px; top: 10px;
+    justify-content: space-between; gap: 4px; font-size: 11px; } #fps { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+  <script src="../../../../assets/analytics.js" defer></script>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="体素微缩建筑工地三维场景"></canvas>
+<div id="vignette"></div>
+<div id="status" class="glass">
+  <span id="clock">06:00 黎明</span><span id="speed">速度 1×</span><span id="dust">尘土 轻微</span>
+  <button id="rainBtn" type="button" aria-pressed="false" title="空格键">暴雨</button><span id="fps">-- FPS</span>
+</div>
+<div id="hud" class="glass">
+  <b>体素微缩建筑工地</b> <span id="sceneName">场景 A · 高层住宅</span><br>
+  <span>拖拽环视 · 滚轮/双指缩放 · 点击桌面前方的旋钮与开关 · 空格键：暴雨</span>
+</div>
+<div id="fatal" hidden>Three.js r160 CDN 加载失败，无法渲染三维场景。<br>请确认网络可访问 unpkg.com 后刷新页面。</div>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const THREE = await import("three").catch((error) => { $("fatal").hidden = false; throw error; });
+const Q = new URLSearchParams(location.search);
+const canvas = $("stage");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e1016);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 600);
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const _m = new THREE.Matrix4(), _c = new THREE.Color();
+function mulberry(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const rnd = mulberry(20261204);
+
+const C = {
+  soil: 0x8a6a45, soil2: 0x7c6242, dirt: 0x6f5236, grass: 0x6c9a48, road: 0x666a72, road2: 0x585c64, line: 0xe6cf73,
+  conc: 0xb9bcc2, conc2: 0xa6aab1, steel: 0x59626e, rebar: 0x8b4a3a, rust: 0x9c5a3c, yellow: 0xf2b21c, orange: 0xe8751a,
+  red: 0xd43d2f, blue: 0x2f6fd0, blue2: 0x2456a8, white: 0xf1f1ec, green: 0x3f8f4f, dark: 0x2b2e33, tire: 0x1d1e21,
+  wood: 0x8b5a2b, wood2: 0x6e4520, sand: 0xd9c07a, gravel: 0x9a9c9f, cement: 0xcfcabd, water: 0x3b8fd6, glass: 0x9fd3f5,
+  win: 0xffd98a, hiVis: 0xf5e23a, skin: 0xe2b48c, hatY: 0xf7c81e, hatR: 0xd43d2f, hatW: 0xf2f2ee, hatB: 0x2f6fd0,
+  cabin: 0xe6ebf0, roof: 0x3b6ea8, fence: 0x2f6fd0, net: 0x2f8f5a, brick: 0xb5533c, silver: 0xc9ced6, black: 0x17181b,
+};
+const V = 0.5; // one voxel in world units
+const DESK_Y = -4.5; // desk surface; the sandbox is a plinth resting on it
+
+// Collects axis-aligned voxel boxes and bakes them into a single InstancedMesh.
+class Vox {
+  constructor() { this.list = []; this.o = { x: 0, y: 0, z: 0, q: 0 }; }
+  at(x, y, z, q, fn) { const o = this.o, p = [o.x, o.y, o.z, o.q]; o.x = x; o.y = y; o.z = z; o.q = q; fn(this); [o.x, o.y, o.z, o.q] = p; return this; }
+  // x, y, z: min corner in voxels; w, h, d: size in voxels; c: colour; j: brightness jitter.
+  box(x, y, z, w, h, d, c, j = 0.06) {
+    let X = x, Z = z, W = w, D = d;
+    for (let i = 0; i < this.o.q; i++) { [X, Z] = [Z, -(X + W)]; [W, D] = [D, W]; }
+    this.list.push([this.o.x + X * V, this.o.y + y * V, this.o.z + Z * V, W * V, h * V, D * V, c, j]);
+    return this;
+  }
+  // World position of a local voxel point under the current transform (for lamps and halos).
+  pt(x, y, z) { let X = x, Z = z; for (let i = 0; i < this.o.q; i++) [X, Z] = [Z, -X]; return new THREE.Vector3(this.o.x + X * V, this.o.y + y * V, this.o.z + Z * V); }
+  mesh(mat, cast = true) {
+    const im = new THREE.InstancedMesh(BOX, mat, this.list.length);
+    this.list.forEach((b, i) => {
+      _m.makeScale(b[3], b[4], b[5]).setPosition(b[0] + b[3] / 2, b[1] + b[4] / 2, b[2] + b[5] / 2);
+      im.setMatrixAt(i, _m);
+      _c.setHex(b[6]).multiplyScalar(1 + (rnd() - 0.5) * 2 * b[7]);
+      im.setColorAt(i, _c);
+    });
+    im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere();
+    return im;
+  }
+}
+
+// Shared voxel material: per-voxel grid lines and brightness noise in object space, plus rain wetness.
+function voxelMaterial(cell) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.84, metalness: 0.02 });
+  const u = { uCell: { value: cell }, uWet: { value: 0 }, uRefl: { value: new THREE.Color(0x8fa3c0) } };
+  m.userData.u = u;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vVox; varying vec3 vNrm;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vVox = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) + instanceMatrix[3].xyz;
+        #else
+          vVox = position;
+        #endif
+        vNrm = normal;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vVox; varying vec3 vNrm; uniform float uCell; uniform float uWet; uniform vec3 uRefl;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        vec3 an = abs(vNrm);
+        vec3 vp = vVox * uCell;
+        vec3 vg = abs(fract(vp + 0.5) - 0.5);
+        float ve = an.x > 0.5 ? min(vg.y, vg.z) : (an.y > 0.5 ? min(vg.x, vg.z) : min(vg.x, vg.y));
+        float vfw = fwidth(vp.x) + fwidth(vp.y) + fwidth(vp.z);
+        float vline = (1.0 - smoothstep(0.05, 0.05 + vfw * 1.5, ve)) * clamp(1.0 - vfw * 0.9, 0.0, 1.0);
+        float vn = fract(sin(dot(floor(vp + 0.5 - an * 0.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        diffuseColor.rgb *= (1.0 - 0.2 * vline) * (0.92 + 0.16 * vn);
+        float wetMask = an.y > 0.5 ? smoothstep(0.3, 0.72, fract(sin(dot(floor(vVox.xz * 0.35), vec2(12.9898, 78.233))) * 43758.5453)) : 0.0;`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.16, uWet * wetMask);")
+      .replace("#include <dithering_fragment>", `gl_FragColor.rgb = mix(gl_FragColor.rgb, uRefl, uWet * wetMask * (0.14 + 0.56 * pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.0)));
+        #include <dithering_fragment>`);
+  };
+  return m;
+}
+const MAT = voxelMaterial(2);      // 0.5-unit voxels: site, machines, terrain
+const FINE = voxelMaterial(4);     // 0.25-unit voxels: workers and desk props
+const GLOW = new THREE.MeshBasicMaterial({ color: 0x000000 });   // windows and lamp heads, driven by night factor
+const BLINK = new THREE.MeshBasicMaterial({ color: 0xff5a1f });  // warning lights
+const wetUniforms = [MAT.userData.u, FINE.userData.u];
+
+// ---- desk, sandbox base, desk props and the physical control console ---------------------
+const tex = (w, h, draw) => {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+};
+const woodTex = tex(1024, 1024, (g, w, h) => {
+  g.fillStyle = "#4a2f1c"; g.fillRect(0, 0, w, h);
+  const r = mulberry(7);
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * w, y = r() * h, len = 90 + r() * 520;
+    g.strokeStyle = `rgba(${r() < 0.5 ? "24,12,5" : "132,86,50"},${0.03 + r() * 0.08})`;
+    g.lineWidth = 0.6 + r() * 2.4;
+    g.beginPath(); g.moveTo(x, y);
+    g.bezierCurveTo(x + len * 0.3, y + (r() - 0.5) * 10, x + len * 0.65, y + (r() - 0.5) * 10, x + len, y + (r() - 0.5) * 6);
+    g.stroke();
+  }
+  for (let i = 0; i < 8; i++) { g.fillStyle = "rgba(0,0,0,.32)"; g.fillRect(0, i * 128, w, 2); g.fillStyle = "rgba(255,220,170,.04)"; g.fillRect(0, i * 128 + 2, w, 1); }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2.4);
+const desk = new THREE.Mesh(new THREE.PlaneGeometry(170, 140), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.6, metalness: 0.05 }));
+desk.rotation.x = -Math.PI / 2; desk.position.set(0, DESK_Y, 12); desk.receiveShadow = true; scene.add(desk);
+
+const blueTex = tex(512, 360, (g, w, h) => {
+  g.fillStyle = "#1d4f9e"; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 1;
+  for (let x = 0; x <= w; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (let y = 0; y <= h; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 2.5; g.strokeRect(18, 18, w - 36, h - 36);
+  g.lineWidth = 2; g.strokeRect(70, 70, 220, 170); g.strokeRect(110, 110, 140, 90);
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(70 + i * 55, 60); g.lineTo(70 + i * 55, 250); g.stroke(); }
+  g.beginPath(); g.moveTo(320, 250); g.lineTo(470, 250); g.lineTo(470, 80); g.stroke();
+  g.beginPath(); g.arc(395, 165, 55, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "rgba(255,255,255,.9)"; g.font = "16px sans-serif"; g.fillText("PLAN 1:87", 330, 300); g.fillText("A-01", 40, 320);
+});
+const sheet = (x, z, w, d, rot, y) => {
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: blueTex, roughness: 0.92 }));
+  s.rotation.set(-Math.PI / 2, 0, rot); s.position.set(x, DESK_Y + y, z); s.receiveShadow = true; scene.add(s);
+};
+sheet(-20, 31.5, 14, 10, 0.2, 0.012); sheet(-18.5, 33, 10, 7, -0.35, 0.03);
+
+const props = new Vox();
+props.at(-25, DESK_Y, 27.5, 0, (b) => {       // tape measure with its blade pulled out
+  b.box(0, 0, 0, 5, 4, 5, C.yellow, 0.03); b.box(1, 1, 5, 3, 2, 0.5, C.black, 0.02); b.box(2, 4, 1, 1, 1, 3, C.silver, 0.02);
+  b.box(5, 0, 2, 16, 0.4, 1, C.yellow, 0.02); b.box(21, 0, 1.5, 0.5, 1.5, 2, C.silver, 0.02);
+});
+props.at(-22, DESK_Y, 36.2, 0, (b) => {       // pencil
+  b.box(0, 0, 0, 22, 1, 1, C.yellow, 0.02); b.box(22, 0, 0, 1, 1, 1, C.skin, 0.02); b.box(23, 0, 0.25, 1, 0.5, 0.5, C.dark, 0.02);
+  b.box(-2, 0, 0, 2, 1, 1, 0xe58a9a, 0.02); b.box(-3, 0, 0, 1, 1, 1, C.silver, 0.02);
+});
+props.at(19, DESK_Y, 30.5, 0, (b) => {        // hard hat ornament
+  b.box(0, 0, 0, 10, 2, 10, C.hatY, 0.04); b.box(1, 2, 1, 8, 2, 8, C.hatY, 0.04); b.box(2, 4, 2, 6, 2, 6, C.hatY, 0.04);
+  b.box(3, 6, 3, 4, 1, 4, C.hatY, 0.04); b.box(-1, 0, 2, 12, 1, 8, C.hatY, 0.04); b.box(4, 3, -0.5, 2, 2, 0.5, C.white, 0.02);
+});
+props.at(13.5, DESK_Y, 35, 0, (b) => {        // spirit level
+  b.box(0, 0, 0, 32, 3, 4, C.silver, 0.03); b.box(0, 0, 0, 2, 3, 4, C.red, 0.03); b.box(30, 0, 0, 2, 3, 4, C.red, 0.03);
+  for (const x of [6, 14.5, 23]) { b.box(x, 3, 1, 3, 0.5, 2, 0x2f7d4f, 0.02); b.box(x + 1, 3.5, 1.25, 1, 0.5, 1.5, 0xd8ffd0, 0.02); }
+});
+scene.add(props.mesh(FINE));
+
+const base = new Vox();                      // sandbox base plate and wooden frame
+base.box(-42, -9, -42, 84, 10, 2, C.wood, 0.05); base.box(-42, -9, 40, 84, 10, 2, C.wood, 0.05);
+base.box(-42, -9, -40, 2, 10, 80, C.wood, 0.05); base.box(40, -9, -40, 2, 10, 80, C.wood, 0.05);
+for (const [x, z] of [[-42, -42], [40, -42], [-42, 40], [40, 40]]) base.box(x, -9, z, 2, 11, 2, C.yellow, 0.04);
+scene.add(base.mesh(MAT));
+
+const KNOB_X = [-7.5, -2.5, 2.5, 7.5], KNOB_Z = 32.9;
+const labelTex = tex(1024, 256, (g, w, h) => {
+  g.fillStyle = "#1b1d22"; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 3; g.strokeRect(8, 8, w - 16, h - 16);
+  g.textAlign = "center"; g.fillStyle = "#e8eaee"; g.font = "600 30px 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif";
+  ["运行速度", "昼夜循环", "尘土强度", "场景切换"].forEach((t, i) => g.fillText(t, 128 + i * 256, 236));
+  g.fillStyle = "rgba(255,255,255,.55)";
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 9; k++) {
+    const a = ((-130 + k * 32.5) * Math.PI) / 180;
+    g.beginPath(); g.arc(128 + i * 256 + Math.sin(a) * 88, 104 - Math.cos(a) * 88, 2.5, 0, 7); g.fill();
+  }
+});
+const plate = new THREE.Mesh(new THREE.BoxGeometry(25, 0.5, 7.5), new THREE.MeshStandardMaterial({ color: 0x1b1d22, metalness: 0.6, roughness: 0.45 }));
+plate.position.set(0, DESK_Y + 0.25, 33.5); plate.castShadow = true; plate.receiveShadow = true; scene.add(plate);
+const plateLabel = new THREE.Mesh(new THREE.PlaneGeometry(25, 6.25), new THREE.MeshStandardMaterial({ map: labelTex, metalness: 0.3, roughness: 0.6 }));
+plateLabel.rotation.x = -Math.PI / 2; plateLabel.position.set(0, DESK_Y + 0.51, 33.5); plateLabel.receiveShadow = true; scene.add(plateLabel);
+const knobMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: 0.75, roughness: 0.32 });
+const capMat = new THREE.MeshStandardMaterial({ color: 0x3a3e46, metalness: 0.8, roughness: 0.25 });
+const markMat = new THREE.MeshBasicMaterial({ color: 0xffd35a });
+const knobs = KNOB_X.map((x) => {
+  const g = new THREE.Group(); g.position.set(x, DESK_Y + 0.5, KNOB_Z);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.9, 28), knobMat); body.position.y = 0.45; body.castShadow = true;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.12, 28), capMat); cap.position.y = 0.95;
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.9), markMat); mark.position.set(0, 1.0, -0.5);
+  g.add(body, cap, mark); scene.add(g);
+  return { g, body, angle: 0, target: 0 };
+});
+
+// ---- reusable static builders (voxel units, 1 voxel = 0.5 world units) -------------------
+const FLAGS = [C.red, C.yellow, C.blue, C.green, C.orange];
+function bunting(b, n, y) { for (let i = 0; i < n; i++) b.box(i * 2, y, 0, 1, 1, 1, FLAGS[i % 5], 0.02); }
+function office(b, g, S, w, d, floors) {    // prefab cabin block with glowing windows
+  const h = floors * 6;
+  S.lamps.push({ pos: b.pt(w / 2, h / 2, d + 2), halo: 7 });
+  b.box(0, 0, 0, w, h, d, C.cabin, 0.03);
+  b.box(-0.5, h, -0.5, w + 1, 1, d + 1, C.roof, 0.04);
+  for (let f = 0; f < floors; f++) {
+    const y = f * 6 + 2;
+    for (let x = 2; x + 2 <= w - 4; x += 4) g.box(x, y, d - 0.5, 2, 2, 1, C.win, 0.02);
+    for (let z = 1; z + 2 <= d - 1; z += 3) g.box(-0.5, y, z, 1, 2, 2, C.win, 0.02);
+  }
+  b.box(w - 3, 0, d, 2, 4, 0.5, C.dark, 0.02);
+  b.box(w - 4, 4, d, 4, 1, 1.5, C.roof, 0.03);
+  b.box(-2, 0, d - 3, 1.5, 2, 2, C.silver, 0.03);
+}
+function pile(b, x, z, w, d, h, c) { for (let i = 0; i < h; i++) b.box(x + i, i, z + i, w - 2 * i, 1, d - 2 * i, c, 0.09); }
+function pallets(b, x, z, n) { for (let i = 0; i < n; i++) { b.box(x + i * 4, 0, z, 3, 0.5, 3, C.wood, 0.06); b.box(x + i * 4, 0.5, z, 3, 2, 3, C.cement, 0.05); } }
+function pole(b, x, z) { b.at(x, 0, z, 0, () => { b.box(0, 0, 0, 1, 14, 1, C.wood2, 0.05); b.box(-1.5, 12, 0.25, 4, 1, 0.5, C.wood2, 0.05); }); }
+function sign(b, kind) {                    // safety sign facing +Z
+  b.box(0, 0, 0, 1, 4, 1, C.steel, 0.03); b.box(-1.5, 4, 0, 4, 4, 0.5, C.yellow, 0.03);
+  if (kind) { b.box(-0.5, 5.25, 0.5, 1, 1.75, 0.25, C.black, 0.02); b.box(-0.5, 4.5, 0.5, 1, 0.5, 0.25, C.black, 0.02); }
+  else { b.box(-0.5, 5.75, 0.5, 1, 1, 0.25, C.red, 0.02); b.box(-1, 4.75, 0.5, 2, 0.5, 0.25, C.black, 0.02); }
+}
+function tree(b, h) { b.box(0, 0, 0, 1, h, 1, C.wood2, 0.05); b.box(-2, h - 2, -2, 5, 3, 5, C.green, 0.1); b.box(-1, h + 1, -1, 3, 2, 3, C.green, 0.1); }
+function floodTower(b, g, S, h = 16) {      // lamp head faces local +Z
+  b.box(0, 0, 0, 1, h, 1, C.steel, 0.04); b.box(-1, 0, -1, 3, 1, 3, C.dark, 0.03);
+  b.box(-1.5, h, -0.5, 4, 2, 2, C.dark, 0.03); g.box(-1, h + 0.5, 1.5, 3, 1, 0.5, 0xfff2c8, 0);
+  S.spots.push({ pos: b.pt(0.5, h + 1, 2.2), dir: b.pt(0.5, h + 1, 12).sub(b.pt(0.5, h + 1, 0)), halo: 4.2 });
+}
+function lampPost(b, g, S) { b.box(0, 0, 0, 1, 8, 1, C.steel, 0.04); b.box(-0.5, 8, -0.5, 2, 1, 2, C.dark, 0.03); g.box(-0.5, 7.5, -0.5, 2, 0.5, 2, 0xfff2c8, 0); S.lamps.push({ pos: b.pt(0.5, 7.4, 0.5), halo: 1.8 }); }
+const lamp = (b, g, S, x, z, q = 0) => b.at(x, 0, z, q, () => lampPost(b, g, S));
+const flood = (b, g, S, x, z, q, h) => b.at(x, 0, z, q, () => floodTower(b, g, S, h));
+function textSign(text, w, h, pos, color, bg) {
+  const t = tex(512, Math.max(32, Math.round((512 * h) / w)), (g, cw, ch) => {
+    g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = color;
+    g.font = `700 ${Math.round(ch * 0.62)}px 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, cw / 2, ch / 2 + 2);
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+  m.position.copy(pos); return m;
+}
+function fenceRun(b, len, open) {         // len voxels along +X; posts every 4 voxels
+  for (let x = 0; x < len; x += 4) {
+    const w = Math.min(4, len - x);
+    b.box(x, 0, 0, 1, 4, 1, C.fenceW, 0.03);
+    if (w < 2) continue;
+    if (open) { b.box(x + 1, 1, 0, w - 1, 1, 1, C.fence, 0.03); b.box(x + 1, 3, 0, w - 1, 1, 1, C.fence, 0.03); }
+    else b.box(x + 1, 0, 0, w - 1, 3, 1, (x / 4) % 2 ? C.fence : C.fenceW, 0.03);
+  }
+}
+function perimeter(b, g, k, S, cx, boothX) {   // fence on all four sides, gate at x = cx on the front edge
+  b.at(-20, 0, -20, 0, () => { fenceRun(b, 80, false); bunting(b, 40, 4); });
+  b.at(-20, 0, 19.5, 1, () => fenceRun(b, 76, false));
+  b.at(20, 0, -19.5, 3, () => fenceRun(b, 76, false));
+  b.at(-20, 0, 19.5, 0, () => { fenceRun(b, 2 * cx + 33, true); bunting(b, cx + 16, 4); });
+  b.at(cx + 3.5, 0, 19.5, 0, () => { fenceRun(b, 33 - 2 * cx, true); bunting(b, 16 - cx, 4); });
+  b.at(cx - 3.5, 0, 19, 0, () => {
+    b.box(0, 0, 0, 2, 8, 2, C.fence, 0.03); b.box(12, 0, 0, 2, 8, 2, C.fence, 0.03);
+    b.box(0, 8, 0, 14, 2, 2, C.fence, 0.03); b.box(2, 8.5, 2, 10, 1, 0.25, C.fenceW, 0.02);
+    for (let i = 0; i < 4; i++) b.box(2 + i * 2, 2, 1, 2, 0.5, 0.5, i % 2 ? C.fenceW : C.red, 0.02);
+    b.box(1.5, 0, 0.5, 1, 2.5, 1, C.dark, 0.03);
+    k.box(0.5, 10, 0.5, 1, 1, 1, 0xff7a1f, 0); k.box(12.5, 10, 0.5, 1, 1, 1, 0xff7a1f, 0);
+    g.box(6, 7.5, 0.5, 2, 0.5, 1, 0xfff2c8, 0); S.lamps.push({ pos: b.pt(7, 7.3, 1), halo: 2 });
+    S.extras.push(textSign("安全生产 · 人人有责", 5, 0.5, b.pt(7, 9, 2.3), "#c62828", "#ffffff"));
+  });
+  b.at(boothX, 0, 17, 0, () => {         // guard booth
+    b.box(0, 0, 0, 5, 6, 5, C.cabin, 0.03); b.box(-0.5, 6, -0.5, 6, 1, 6, C.roof, 0.04);
+    g.box(0.5, 3, -0.5, 2, 2, 1, C.win, 0.02); g.box(-0.5, 3, 1.5, 1, 2, 2, C.win, 0.02);
+  });
+}
+
+// ---- scene A: high-rise residential site ------------------------------------------------
+const sceneA = {
+  id: "a", name: "场景 A · 高层住宅",
+  terrain(x, z) {
+    const road = (Math.abs(z + 5) <= 2 && x >= -18 && x <= 8) || (Math.abs(x - 6.5) <= 2 && z >= -7 && z <= 7) ||
+      (Math.abs(z - 5.5) <= 2 && x >= -18 && x <= 8) || (Math.abs(x + 16) <= 2 && z >= -7 && z <= 7) || (Math.abs(x) <= 2 && z >= 7);
+    if (road) return [0, C.road];
+    if (x >= 9 && x < 14 && z >= -6 && z < 2) return [0, C.road2];
+    if (x >= -18 && x < -4 && z >= -18 && z < -11) {
+      const d = Math.min(x + 18, -5 - x, -11 - z);
+      return [-Math.min(3, 1 + d), d > 1 ? C.dirt : C.soil2];
+    }
+    const p = Math.hypot(x + 0.5 - 16.5, z + 0.5 + 1);
+    if (x === 14 || x === 15) return z >= -6 && z < -2 ? [0.25, C.soil2] : [0, C.soil2];   // dump pocket behind the tipping bay
+    if (x >= 16 && p < 3.7) return [Math.min(3.5, Math.round((3.7 - p) * 2.6) / 2), C.soil2];
+    if (x >= -14 && x < 5 && z >= -3 && z < 3) return [0, C.soil2];
+    if (x >= 4 && z >= 8) return [0, C.conc2];
+    return [0, Math.sin(x * 1.7 + z * 0.9) * Math.cos(z * 1.3 - x * 0.4) > 0.35 ? C.grass : C.soil];
+  },
+  build(b, g, k, S) {
+    // perimeter fence, gate with boom barrier and sign, guard booth
+    perimeter(b, g, k, S, 0, 4);
+    // road markings
+    for (let x = -12; x <= 3; x += 3) { b.box(x * 2, 0, -10.25, 3, 0.1, 0.5, C.line, 0.02); b.box(x * 2, 0, 10.75, 3, 0.1, 0.5, C.line, 0.02); }
+    for (let z = -1; z <= 2; z += 3) { b.box(-32.25, 0, z * 2, 0.5, 0.1, 3, C.line, 0.02); b.box(12.75, 0, z * 2, 0.5, 0.1, 3, C.line, 0.02); }
+    for (let z = 9; z <= 18; z += 3) b.box(-0.25, 0, z * 2, 0.5, 0.1, 3, C.line, 0.02);
+    // high-rise under construction: frame, working deck, scaffolding
+    b.at(3, 0, -18, 0, () => {
+      b.box(0, 0, 0, 24, 1, 18, C.conc, 0.04);
+      for (const x of [0, 7, 15, 22]) for (const z of [0, 8, 16]) b.box(x, 1, z, 2, 10, 2, C.conc2, 0.04);
+      b.box(0, 6, 0, 24, 1, 18, C.conc, 0.04);
+      b.box(0, 11, 0, 24, 1, 18, C.conc, 0.04);
+      for (const x of [0, 7, 15, 22]) for (const z of [0, 8, 16]) {
+        b.box(x, 12, z, 2, x < 12 ? 5 : 2, 2, C.conc2, 0.04);
+        if (x < 12) b.box(x + 0.5, 17, z + 0.5, 1, 2, 1, C.rust, 0.05);
+      }
+      b.box(0, 17, 0, 9, 1, 18, C.conc, 0.04);
+      b.box(2, 12, 3, 6, 1, 2, C.yellow, 0.04); b.box(10, 12, 10, 5, 1, 3, C.wood, 0.05); b.box(17, 12, 4, 6, 1, 2, C.rebar, 0.05);
+      for (let x = -2; x <= 26; x += 7) for (const z of [-2, 20]) b.box(x, 0, z, 1, 21, 1, C.yellow, 0.04);
+      for (let z = 5; z <= 15; z += 5) for (const x of [-2, 26]) b.box(x, 0, z, 1, 21, 1, C.yellow, 0.04);
+      for (const y of [6, 11, 16]) {
+        b.box(-2, y, -2, 29, 1, 1, C.yellow, 0.04); b.box(-2, y, 20, 29, 1, 1, C.yellow, 0.04);
+        b.box(-2, y, -2, 1, 1, 23, C.yellow, 0.04); b.box(26, y, -2, 1, 1, 23, C.yellow, 0.04);
+      }
+      for (const y of [7, 12]) { b.box(-1, y, 18, 27, 0.5, 2, C.wood, 0.06); b.box(-1, y, 0, 2, 0.5, 18, C.wood, 0.06); }
+      b.box(0, 12, -2.5, 12, 6, 0.5, C.net, 0.05); b.box(26.5, 7, 2, 0.5, 9, 12, C.net, 0.05);
+      k.box(-2, 21, 20, 1, 1, 1, 0xff7a1f, 0); k.box(26, 21, 20, 1, 1, 1, 0xff7a1f, 0);
+    });
+    // concrete bucket station (crane A) and rebar station (crane B)
+    b.at(-1, 0, -9, 0, () => { b.box(0, 0, 0, 4, 0.5, 3, C.wood, 0.06); b.box(4, 0, 0, 2, 2, 3, C.orange, 0.04); b.box(4.5, 2, 1, 1, 2, 1, C.dark, 0.03); });
+    b.at(17, 0, -9, 0, () => { b.box(0, 0, 0, 3, 0.5, 3, C.wood, 0.06); b.box(0, 0.5, 0.5, 3, 1, 2, C.rebar, 0.05); });
+    // excavation pit: edge protection on three sides, warning lights on the corners
+    b.box(-36, 0, -37.5, 28, 0.5, 0.5, C.yellow, 0.03); b.box(-36, 2, -37.5, 28, 0.5, 0.5, C.yellow, 0.03);
+    for (let x = -36; x <= -8; x += 4) b.box(x, 0, -37.5, 0.5, 2.5, 0.5, C.yellow, 0.03);
+    for (const x of [-37.5, -8.5]) {
+      b.box(x, 0, -36, 0.5, 0.5, 14, C.yellow, 0.03); b.box(x, 2, -36, 0.5, 0.5, 14, C.yellow, 0.03);
+      for (let z = -36; z <= -22; z += 4) b.box(x, 0, z, 0.5, 2.5, 0.5, C.yellow, 0.03);
+    }
+    for (const [x, z] of [[-37.5, -37.5], [-8.5, -37.5], [-37.5, -22.5], [-8.5, -22.5]]) k.box(x, 2.5, z, 1, 1, 1, 0xff7a1f, 0);
+    // rebar processing shed
+    b.at(-13.5, 0, -2.5, 0, () => {
+      for (const [x, z] of [[0, 0], [10, 0], [0, 9], [10, 9]]) b.box(x, 0, z, 1, 7, 1, C.steel, 0.04);
+      for (let i = 0; i < 6; i++) b.box(-1 + i * 2, 7, -1, 2, 1, 12, i % 2 ? C.blue : C.blue2, 0.04);
+      b.box(1, 0, 2, 4, 2, 2, C.wood, 0.06); b.box(1, 2, 2.5, 3, 0.5, 1, C.rebar, 0.05);
+      b.box(6, 0, 1, 4, 1, 7, C.wood2, 0.06);
+      for (let i = 0; i < 3; i++) b.box(6.5, 1 + i, 1.5, 3, 1, 6, i % 2 ? C.rust : C.rebar, 0.05);
+      b.box(1, 0, 6, 2, 3, 2, C.yellow, 0.04); b.box(1.5, 3, 6.5, 1, 1, 1, C.dark, 0.03);
+    });
+    // material yard
+    b.at(-7.5, 0, -3, 0, () => {
+      b.box(8, 0, 1, 6, 1, 3, C.wood2, 0.06);
+      for (let i = 0; i < 2; i++) b.box(8, 1 + i, 1.5, 6, 1, 2, i ? C.rust : C.rebar, 0.05);
+      pallets(b, 1, 2, 2); pallets(b, 1, 7, 2);
+      b.box(1, 0, 10, 4, 1, 2, C.brick, 0.08); b.box(1, 1, 10.5, 3, 1, 1, C.brick, 0.08);
+      pile(b, 16, 1, 7, 6, 3, C.sand); pile(b, 12, 7, 6, 5, 2, C.gravel);
+      b.box(17, 0, 8, 5, 1, 3, C.wood, 0.06); b.box(17, 1, 8.5, 5, 1, 2, C.wood2, 0.06);
+    });
+    // site offices
+    b.at(6, 0, 10, 0, () => office(b, g, S, 16, 6, 2));
+    b.at(6, 0, 14.5, 0, () => office(b, g, S, 16, 6, 1));
+    b.at(15.5, 0, 11, 0, () => { b.box(0, 0, 0, 1, 12, 1, C.silver, 0.03); b.box(-1.5, 10, 0, 4, 3, 0.5, C.red, 0.03); });
+    b.at(4.5, 0, 17, 0, () => { b.box(0, 0, 0, 4, 3, 0.5, C.wood, 0.05); b.box(0.5, 3.5, 0, 3, 2, 0.5, C.white, 0.03); b.box(1, 4, 0.5, 1, 1, 0.25, C.red, 0.02); });
+    // south-west quarter: stockpiles, loader work area, utilities
+    b.at(-11.75, 0, 12.75, 0, () => { b.box(0, 0, 0, 3, 1, 4, C.sand, 0.09); b.box(1, 1, 1, 1, 1, 2, C.sand, 0.09); });
+    b.at(-14, 0, 8.25, 0, () => { b.box(0, 0, 0, 10, 1, 2, C.gravel, 0.09); b.box(2, 1, 0.5, 6, 1, 1, C.gravel, 0.09); });
+    b.at(-5.5, 0, 8.5, 0, () => pallets(b, 0, 0, 2));
+    b.at(-5, 0, 14, 0, () => { b.box(0, 0, 0, 4, 5, 4, C.silver, 0.04); b.box(1, 5, 1, 2, 1, 2, C.blue, 0.04); });
+    b.at(-18.5, 0, 8.5, 0, () => { b.box(0, 0, 0, 3, 3, 4, C.green, 0.04); b.box(0.5, 3, 1, 2, 1, 1, C.dark, 0.03); });
+    b.at(-18.5, 0, 17, 0, () => { b.box(0, 0, 0, 2, 5, 2, C.blue, 0.04); b.box(1, 0, 1, 2, 5, 2, C.blue, 0.04); });
+    pole(b, -19.25, 9.5); pole(b, -19.25, 15.5); pole(b, 19, 9); pole(b, 19, 15);
+    b.box(-38.6, 13, 19, 0.2, 0.2, 12, C.black, 0); b.box(-38.6, 13, 31, 0.2, 0.2, 12, C.black, 0);
+    b.box(38.2, 13, 18, 0.2, 0.2, 12, C.black, 0); b.box(38.2, 13, 30, 0.2, 0.2, 12, C.black, 0);
+    // signs, trees, lighting
+    b.at(-2.2, 0, -7.6, 0, () => sign(b, 1)); b.at(-3.5, 0, 7.4, 0, () => sign(b, 0));
+    b.at(3.3, 0, 8, 0, () => sign(b, 1)); b.at(-7.2, 0, 2.7, 0, () => sign(b, 0)); b.at(10, 0, 1.2, 0, () => sign(b, 1));
+    b.at(-19, 0, 6, 0, () => tree(b, 8)); b.at(-19, 0, 17.5, 0, () => tree(b, 9)); b.at(0.5, 0, -19, 0, () => tree(b, 9));
+    flood(b, g, S, -3, -18.5, 0, 16); flood(b, g, S, 18.5, 6.5, 3, 16); flood(b, g, S, -18.5, 7.5, 1, 16); flood(b, g, S, 3.5, 9, 2, 16);
+    lamp(b, g, S, -4.25, -2.75); lamp(b, g, S, 4.25, -2.75); lamp(b, g, S, -4.25, 2.75); lamp(b, g, S, 4.25, 2.75);
+    lamp(b, g, S, 5, 9.2); lamp(b, g, S, 15.5, 18.2); lamp(b, g, S, -5.5, 8.2); lamp(b, g, S, -17.5, 19);
+    for (const [x, z] of [[14.5, -6.5], [16, 4]]) { b.box(x * 2, 0, z * 2, 0.5, 2, 0.5, C.steel, 0.03); k.box(x * 2, 2, z * 2, 1, 1, 1, 0xff7a1f, 0); }
+  },};
+
+// ---- scene B: river valley viaduct site ------------------------------------------------
+const sceneB = {
+  id: "b", name: "场景 B · 河谷高架桥",
+  terrain(x, z) {
+    const road = (Math.abs(z + 7) <= 2 && x >= -11 && x <= 16) || (Math.abs(x - 14) <= 2 && z >= -9 && z <= 11) ||
+      (Math.abs(z - 9) <= 2 && x >= -11 && x <= 16) || (Math.abs(x + 9) <= 2 && z >= -9 && z <= 11) || (x >= 7 && x <= 10 && z >= 11);
+    if (road) return [0, C.road];
+    if (x >= 3 && x < 8 && z >= -5 && z < 0) return [x <= 5 ? 0.25 : 0, C.soil2];            // tipping bay and dump pocket
+    const rp = Math.hypot(x + 0.5 - 3, z + 0.5 + 2.5);
+    if (x <= 2 && rp < 2.7) return [Math.min(3, Math.round((2.7 - rp) * 2.6) / 2), C.soil2];
+    if (x >= -6 && x < 4 && z >= 14 && z < 19) {
+      const d = Math.min(x + 6, 3 - x, 18 - z);
+      return [-Math.min(3, 0.5 + d), d > 1 ? C.dirt : C.soil2];
+    }
+    const rx = -15.5 + Math.sin(z / 5) * 0.8;
+    if (Math.abs(x + 0.5 - rx) < 2.5) return [-1, C.water];
+    if (Math.abs(x + 0.5 - rx) < 3.2) return [-0.5, C.sand];
+    if (x >= -11 && x < -7 && z >= -17 && z < -11) return [5, C.soil2];                   // embankment
+    if (x >= 8 && z < -12) {
+      if (x < 12 && z >= -16 && z < -12) return [0, C.dark];                                // tunnel bore
+      return [5 + Math.round((Math.sin(x * 0.9) * Math.cos(z * 0.8) + 1) * 1.2), C.grass];
+    }
+    if (x >= 8 && z < -11) return [2.5, C.grass];
+    if (x >= -7 && x < 12 && z >= -5 && z < 7) return [0, C.soil2];
+    if (x >= 12 && z >= 11) return [0, C.conc2];
+    return [0, Math.sin(x * 1.5 + z) * Math.cos(z * 1.1 - x * 0.5) > 0.3 ? C.grass : C.soil];
+  },
+  build(b, g, k, S) {
+    perimeter(b, g, k, S, 9, 4.5);
+    for (let x = -5; x <= 10; x += 3) { b.box(x * 2, 0, -14.25, 3, 0.1, 0.5, C.line, 0.02); b.box(x * 2, 0, 17.75, 3, 0.1, 0.5, C.line, 0.02); }
+    for (let z = -3; z <= 5; z += 3) { b.box(-18.25, 0, z * 2, 0.5, 0.1, 3, C.line, 0.02); b.box(27.75, 0, z * 2, 0.5, 0.1, 3, C.line, 0.02); }
+    for (let z = 13; z <= 18; z += 3) b.box(17.75, 0, z * 2, 0.5, 0.1, 3, C.line, 0.02);
+    // river bridge: pier in the river, red steel girders, deck and railings
+    b.box(-32, -2, -31, 2, 12, 6, C.conc2, 0.04);
+    b.box(-36, 9, -32, 14, 1, 1, C.red, 0.04); b.box(-36, 9, -25, 14, 1, 1, C.red, 0.04);
+    for (let x = -36; x < -22; x += 3) b.box(x, 9, -31, 1, 1, 6, C.red, 0.04);
+    b.box(-36, 10, -32, 14, 2, 8, C.conc, 0.04);
+    b.box(-36, 12, -32, 14, 1, 1, C.yellow, 0.04); b.box(-36, 12, -25, 14, 1, 1, C.yellow, 0.04);
+    b.box(-22, 10, -32, 14, 1, 1, C.conc2, 0.04); b.box(-22, 10, -25, 14, 1, 1, C.conc2, 0.04);
+    // viaduct: piers, completed spans, steel girders of the unfinished span, tunnel portal
+    b.box(-7, 0, -31, 2, 10, 6, C.conc2, 0.04); b.box(4, 0, -31, 2, 10, 6, C.conc2, 0.04);
+    b.box(-14, 10, -32, 10, 2, 8, C.conc, 0.04); b.box(6, 10, -32, 10, 2, 8, C.conc, 0.04);
+    b.box(-3.9, 10, -31, 7.8, 1, 1, C.steel, 0.04); b.box(-3.9, 10, -27, 7.8, 1, 1, C.steel, 0.04);
+    b.box(15, 0, -34, 2, 12, 2, C.conc2, 0.04); b.box(15, 0, -24, 2, 12, 2, C.conc2, 0.04); b.box(15, 10, -34, 2, 2, 12, C.conc, 0.04);
+    b.box(16, 0, -32, 1, 10, 8, C.black, 0.02);
+    k.box(15, 12, -34, 1, 1, 1, 0xff7a1f, 0); k.box(15, 12, -24, 1, 1, 1, 0xff7a1f, 0);
+    // crane stations: concrete bucket (crane 1), girder stack and formwork (crane 2)
+    b.at(-11.5, 0, -10.5, 0, () => { b.box(0, 0, 0, 4, 0.5, 2, C.wood, 0.06); b.box(4.5, 0, 0, 2, 2, 2, C.orange, 0.04); });
+    b.at(-2.5, 0, -10.75, 0, () => { b.box(0, 0, 0, 2, 0.5, 3, C.wood2, 0.06); b.box(8, 0, 0, 2, 0.5, 3, C.wood2, 0.06); b.box(1, 0.5, 1, 8, 1, 1, C.steel, 0.04); });
+    b.at(3, 0, -10.75, 0, () => { b.box(0, 0, 0, 3, 1, 3, C.yellow, 0.05); });
+    // material yard and rebar shed inside the loop
+    b.box(-13, 0, -9, 5, 1, 2, C.wood2, 0.06); b.box(-13, 1, -8.5, 5, 1, 1, C.rebar, 0.05);
+    b.at(-6.5, 0, -2.5, 0, () => pallets(b, 0, 0, 2));
+    b.at(-3, 0, -4.5, 0, () => pile(b, 0, 0, 7, 5, 2, C.sand));
+    b.at(-3, 0, DESK_Y, 0, () => { b.box(0, 0, 0, 5, 1, 3, C.brick, 0.08); b.box(0.5, 1, 0.5, 4, 1, 2, C.brick, 0.08); });
+    b.at(-6.5, 0, 1, 0, () => {
+      for (const [x, z] of [[0, 0], [11, 0], [0, 10], [11, 10]]) b.box(x, 0, z, 1, 7, 1, C.steel, 0.04);
+      for (let i = 0; i < 7; i++) b.box(-1 + i * 2, 7, -1, 2, 1, 13, i % 2 ? C.blue : C.blue2, 0.04);
+      b.box(1, 0, 2, 4, 2, 2, C.wood, 0.06); b.box(1, 2, 2.5, 3, 0.5, 1, C.rebar, 0.05);
+      b.box(6, 0, 1, 5, 1, 7, C.wood2, 0.06);
+      for (let i = 0; i < 3; i++) b.box(6.5, 1 + i, 1.5, 4, 1, 6, i % 2 ? C.rust : C.rebar, 0.05);
+      b.box(1, 0, 7, 2, 3, 2, C.yellow, 0.04); b.box(1.5, 3, 7.5, 1, 1, 1, C.dark, 0.03);
+    });
+    // foundation pit with edge protection on the east and west sides
+    for (const x of [8.5]) {
+      b.box(x, 0, 28, 0.5, 0.5, 11, C.yellow, 0.03); b.box(x, 2, 28, 0.5, 0.5, 11, C.yellow, 0.03);
+      for (let z = 28; z <= 38; z += 5) b.box(x, 0, z, 0.5, 2.5, 0.5, C.yellow, 0.03);
+    }
+    k.box(8.5, 2.5, 28, 1, 1, 1, 0xff7a1f, 0);
+    // loader work area, site offices, utilities
+    b.at(12.5, 0, 12, 0, () => office(b, g, S, 13, 6, 2));
+    b.at(12.5, 0, 16, 0, () => office(b, g, S, 13, 6, 1));
+    b.at(18.5, 0, 11.4, 0, () => { b.box(0, 0, 0, 1, 12, 1, C.silver, 0.03); b.box(-1.5, 10, 0, 4, 3, 0.5, C.red, 0.03); });
+    pole(b, -4, -9.5); pole(b, 7.5, -9.5); b.box(-7.5, 13, -18.2, 22, 0.2, 0.2, C.black, 0);
+    b.at(5.6, 0, 15.5, 0, () => sign(b, 1));
+    for (const [x, z] of [[10, -18], [13, -14], [16, -17], [18, -13], [12, -19], [17, -15]]) b.at(x, sceneB.terrain(x, z)[0], z, 0, () => tree(b, 6));
+    for (const [x, z] of [[-12, -3], [-12, 3], [-19, -8], [-19, 2], [-19, 10]]) b.at(x, sceneB.terrain(x, z)[0], z, 0, () => tree(b, 8));
+    flood(b, g, S, -12, -18.5, 0, 16); flood(b, g, S, 18.5, -9.5, 3, 16); flood(b, g, S, 18.5, 6.5, 3, 16); flood(b, g, S, 6.2, 13, 2, 16);
+    lamp(b, g, S, -7, -4.75); lamp(b, g, S, 0, -4.75); lamp(b, g, S, 0.5, 6.75);
+  },
+};
+
+// ---- assemble both scenes: terrain voxels, static props, glow, warning lights, floodlights -
+const SCENES = [sceneA, sceneB].map((def) => {
+  const S = { def, group: new THREE.Group(), lamps: [], spots: [], extras: [], boxes: [] };
+  const b = new Vox(), g = new Vox(), k = new Vox();
+  for (let x = -20; x < 20; x++) for (let z = -20; z < 20; z++) {
+    const [h, c] = def.terrain(x, z);
+    b.box(x * 2, -9, z * 2, 2, (h + 4.5) * 2, 2, c, 0.07);
+  }
+  g.o = k.o = b.o;                      // glow and warning lights follow the same placement transforms
+  def.build(b, g, k, S);
+  S.boxes = b.list;
+  S.group.add(b.mesh(MAT), g.mesh(GLOW, false), k.mesh(BLINK, false));
+  S.extras.forEach((m) => S.group.add(m));
+  S.spots.forEach((s) => {
+    const light = new THREE.SpotLight(0xffe2b0, 0, 70, 0.66, 0.6, 1.1);
+    light.position.copy(s.pos); light.target.position.copy(s.pos).add(s.dir);
+    S.group.add(light, light.target); s.light = light;
+  });
+  S.group.visible = false; scene.add(S.group);
+  return S;
+});
+
+// ---- sky dome, lights and the custom particle / halo shaders -----------------------------
+const sky = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uTime: { value: 0 } },
+  vertexShader: `varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform vec3 uTop, uHor, uSunDir, uSunCol; uniform float uNight, uTime; varying vec3 vDir;
+    float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+    void main() {
+      vec3 d = normalize(vDir);
+      float h = clamp(d.y, 0.0, 1.0);
+      vec3 col = mix(uHor, uTop, pow(h, 0.55));
+      float s = max(dot(d, normalize(uSunDir)), 0.0);
+      col += uSunCol * (pow(s, 700.0) * 2.5 + pow(s, 28.0) * 0.3);
+      vec3 cell = floor(d * 120.0);
+      float star = step(0.9968, hash(cell)) * smoothstep(0.55, 1.0, uNight) * smoothstep(0.04, 0.3, h);
+      col += vec3(star) * (0.55 + 0.45 * sin(uTime * 3.0 + hash(cell + 3.0) * 40.0));
+      col = mix(col, uHor * 0.5, smoothstep(0.05, 0.0, h));
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+const dome = new THREE.Mesh(new THREE.SphereGeometry(30.3, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), sky);
+dome.renderOrder = -1; scene.add(dome);
+const rimMat = new THREE.MeshStandardMaterial({ color: 0x3d2a1c, metalness: 0.15, roughness: 0.55, side: THREE.DoubleSide });
+const rim = new THREE.Mesh(new THREE.CylinderGeometry(30.3, 30.3, 4.5, 96, 1, true), rimMat); rim.position.y = -2.25; scene.add(rim);
+const rimTop = new THREE.Mesh(new THREE.TorusGeometry(30.3, 0.22, 8, 96), rimMat); rimTop.rotation.x = Math.PI / 2; scene.add(rimTop);
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05;
+Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 170 });
+const room = new THREE.AmbientLight(0xcfd8ff, 0.32);   // dim light of the room the desk stands in
+scene.add(hemi, sun, sun.target, room);
+
+// dawn, noon, dusk, night
+const KEYS = [
+  { top: 0x5b7fc7, hor: 0xf7b98a, sun: 0xffc48a, si: 1.6, amb: 0.6, night: 0.3 },
+  { top: 0x3f8fe6, hor: 0xbfe3ff, sun: 0xfff4e0, si: 3.3, amb: 1.25, night: 0 },
+  { top: 0x4a4f9a, hor: 0xff8a4a, sun: 0xff9a55, si: 1.5, amb: 0.55, night: 0.4 },
+  { top: 0x070b1c, hor: 0x1a2444, sun: 0x9fb8ff, si: 0.45, amb: 0.42, night: 1 },
+];
+const _c2 = new THREE.Color(), _gray = new THREE.Color(0x59606b);
+const ENV = { night: 0, lamp: 0, sunDir: sky.uniforms.uSunDir.value, sunCol: sky.uniforms.uSunCol.value, hor: sky.uniforms.uHor.value };
+function applyEnvironment(tod, rain, time) {
+  const n = KEYS.length, i = Math.floor(tod * n) % n, k0 = KEYS[i], k1 = KEYS[(i + 1) % n];
+  let f = tod * n - Math.floor(tod * n); f = f * f * (3 - 2 * f);
+  const lerp = (a, b) => a + (b - a) * f;
+  sky.uniforms.uTop.value.setHex(k0.top).lerp(_c2.setHex(k1.top), f).lerp(_gray, 0.6 * rain);
+  ENV.hor.setHex(k0.hor).lerp(_c2.setHex(k1.hor), f).lerp(_gray, 0.6 * rain);
+  ENV.sunCol.setHex(k0.sun).lerp(_c2.setHex(k1.sun), f);
+  ENV.night = lerp(k0.night, k1.night);
+  ENV.lamp = Math.max(ENV.night, 0.55 * rain);
+  const a = tod * Math.PI * 2, elev = Math.sin(a), day = elev > 0;
+  ENV.sunDir.set(day ? Math.cos(a) : -Math.cos(a), Math.abs(elev) * 0.9 + 0.1, day ? 0.35 : -0.35).normalize();
+  sun.color.copy(ENV.sunCol); sun.intensity = lerp(k0.si, k1.si) * Math.min(1, Math.abs(elev) / 0.14) * (1 - 0.6 * rain);
+  sun.position.copy(ENV.sunDir).multiplyScalar(80);
+  hemi.color.setHex(0xbfd4ff).lerp(_c2.setHex(0x55689c), ENV.night).lerp(_gray, 0.4 * rain);
+  hemi.groundColor.setHex(0x6b5a48).lerp(_c2.setHex(0x1c1f2a), ENV.night);
+  hemi.intensity = lerp(k0.amb, k1.amb) * (1 - 0.2 * rain);
+  sky.uniforms.uNight.value = ENV.night * (1 - rain); sky.uniforms.uTime.value = time;
+  const lampBoost = 1 + 0.6 * rain, glow = (0.16 + 0.84 * ENV.lamp) * (1 + 0.3 * rain);
+  GLOW.color.setRGB(glow, glow, glow);
+  BLINK.color.setRGB(0.35 + 0.65 * (Math.sin(time * 4.2) > 0 ? 1 : 0.25), 0.2, 0.08);
+  for (const u of wetUniforms) { u.uWet.value = rain; u.uRefl.value.copy(ENV.hor).lerp(_c2.setHex(0xffffff), 0.25); }
+  for (const S of SCENES) for (const S of SCENES) for (const s of S.spots) s.light.intensity = 90 * ENV.lamp * lampBoost;
+  haloMat.uniforms.uPower.value = ENV.lamp * lampBoost;
+  dustMat.uniforms.uColor.value.copy(ENV.sunCol).lerp(_c2.setHex(0xffffff), 0.35).multiplyScalar(0.3 + 0.7 * (1 - ENV.night));
+  rainMat.uniforms.uRain.value = rain; splashMat.uniforms.uRain.value = rain;
+}
+const haloMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uScale: { value: 600 }, uPower: { value: 0 }, uColor: { value: new THREE.Color(0xffd9a0) } },
+  vertexShader: `attribute float aSize; uniform float uScale; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aSize * uScale / max(1.0, -mv.z); }`,
+  fragmentShader: `uniform vec3 uColor; uniform float uPower; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.4); gl_FragColor = vec4(uColor * a * uPower, 1.0); }`,
+});
+const dustMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uScale: { value: 600 }, uColor: { value: new THREE.Color(0xd8c3a0) } },
+  vertexShader: `attribute float aSize; attribute float aAlpha; uniform float uScale; varying float vA; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aSize * uScale / max(1.0, -mv.z); vA = aAlpha; }`,
+  fragmentShader: `uniform vec3 uColor; varying float vA; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.2, r) * vA; gl_FragColor = vec4(uColor, a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+const rainMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uScale: { value: 600 }, uRain: { value: 0 }, uTime: { value: 0 } },
+  vertexShader: `attribute float aSize; attribute float aSpeed; uniform float uScale, uTime, uRain; varying float vA;
+    void main() { vec3 p = position; p.y = mod(position.y - uTime * (26.0 + aSpeed * 12.0), 24.0); p.x += (24.0 - p.y) * 0.1;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = aSize * uScale / max(1.0, -mv.z); vA = uRain * smoothstep(0.0, 0.6, p.y) * step(0.5, aSpeed + uRain); }`,
+  fragmentShader: `varying float vA; void main() { vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.07, 0.0, abs(d.x)) * smoothstep(0.5, 0.15, abs(d.y)) * vA; gl_FragColor = vec4(0.78, 0.86, 1.0, a * 0.6); }`,
+});
+const splashMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uScale: { value: 600 }, uRain: { value: 0 }, uTime: { value: 0 } },
+  vertexShader: `attribute float aSize; attribute float aSpeed; uniform float uScale, uTime, uRain; varying float vT;
+    void main() { float t = fract(uTime * (1.3 + aSpeed) + aSpeed * 17.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+      gl_PointSize = (0.25 + t * 1.1) * uScale / max(1.0, -mv.z); vT = (1.0 - t) * uRain; }`,
+  fragmentShader: `varying float vT; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(0.16, 0.0, abs(r - 0.72)) * vT; gl_FragColor = vec4(0.82, 0.9, 1.0, a * 0.55); }`,
+});
+function points(count, mat, fill) {
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(count * 3), size = new Float32Array(count), speed = new Float32Array(count);
+  for (let i = 0; i < count; i++) { const v = fill(i); pos.set(v.p, i * 3); size[i] = v.s; speed[i] = v.r ?? rnd(); }
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("aSize", new THREE.BufferAttribute(size, 1)); g.setAttribute("aSpeed", new THREE.BufferAttribute(speed, 1));
+  const pts = new THREE.Points(g, mat); pts.frustumCulled = false; return pts;
+}
+const HALO_MAX = 64, DUST_MAX = 320, RAIN_MAX = 1800, SPLASH_MAX = 260;
+const haloGeo = new THREE.BufferGeometry();
+haloGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(HALO_MAX * 3), 3));
+haloGeo.setAttribute("aSize", new THREE.BufferAttribute(new Float32Array(HALO_MAX), 1));
+const halos = new THREE.Points(haloGeo, haloMat); halos.frustumCulled = false; halos.renderOrder = 5; scene.add(halos);
+const dustGeo = new THREE.BufferGeometry(), dustAlpha = new Float32Array(DUST_MAX), dustLife = new Float32Array(DUST_MAX), dustVel = new Float32Array(DUST_MAX * 3), dustMax = new Float32Array(DUST_MAX).fill(1);
+dustGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(DUST_MAX * 3), 3));
+dustGeo.setAttribute("aSize", new THREE.BufferAttribute(new Float32Array(DUST_MAX), 1));
+dustGeo.setAttribute("aAlpha", new THREE.BufferAttribute(dustAlpha, 1));
+const dust = new THREE.Points(dustGeo, dustMat); dust.frustumCulled = false; dust.renderOrder = 4; scene.add(dust);
+const rain = points(RAIN_MAX, rainMat, () => ({ p: [(rnd() - 0.5) * 40, rnd() * 24, (rnd() - 0.5) * 40], s: 1.1, r: rnd() }));
+rain.renderOrder = 6; scene.add(rain);
+const splash = points(SPLASH_MAX, splashMat, () => ({ p: [(rnd() - 0.5) * 40, 0.06, (rnd() - 0.5) * 40], s: 1, r: rnd() }));
+splash.renderOrder = 3; scene.add(splash);
+
+// ---- instanced rigs for everything that moves -------------------------------------------
+// Boxes are [x, y, z, w, h, d, colour] in voxels (min corner + size); colour 0 uses the per-instance tint.
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function makePart(boxes, count, mat = MAT, u = V, tint = null) {
+  const defs = Array.from({ length: count }, (_, i) => (typeof boxes === "function" ? boxes(i) : boxes)), n = defs[0].length;
+  const im = new THREE.InstancedMesh(BOX, mat, n * count);
+  const local = defs.map((list) => list.map((b) => new THREE.Matrix4().makeScale(b[3] * u, b[4] * u, b[5] * u).setPosition((b[0] + b[3] / 2) * u, (b[1] + b[4] / 2) * u, (b[2] + b[5] / 2) * u)));
+  for (let i = 0; i < count; i++) defs[i].forEach((b, j) => {
+    _c.setHex(b[6] || tint?.[i % tint.length] || 0xffffff).multiplyScalar(1 + (rnd() - 0.5) * 0.1);
+    im.setColorAt(i * n + j, _c); im.setMatrixAt(i * n + j, ZERO);
+  });
+  im.castShadow = mat !== GLOW; im.receiveShadow = true; im.frustumCulled = false; scene.add(im);
+  return {
+    im, n,
+    set(i, M, k = n) { for (let j = 0; j < n; j++) { if (j < k) { _m.multiplyMatrices(M, local[i][j]); im.setMatrixAt(i * n + j, _m); } else im.setMatrixAt(i * n + j, ZERO); } },
+    hide(i) { for (let j = 0; j < n; j++) im.setMatrixAt(i * n + j, ZERO); },
+    flush() { im.instanceMatrix.needsUpdate = true; },
+  };
+}
+const MA = new THREE.Matrix4(), MB = new THREE.Matrix4(), MC = new THREE.Matrix4(), MD = new THREE.Matrix4(), ME = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+function pose(out, x, y, z, yaw) { return out.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0)), _s.set(1, 1, 1)); }
+function child(out, parent, x, y, z, rx = 0, ry = 0, rz = 0, sy = 1) { return out.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(1, sy, 1)).premultiply(parent); }
+
+const TRUCK_COLORS = [C.yellow, C.orange, C.blue];
+const truckChassis = () => [
+  [-3, 0, -4, 1, 2, 2, C.tire], [2, 0, -4, 1, 2, 2, C.tire], [-3, 0, -0.5, 1, 2, 2, C.tire], [2, 0, -0.5, 1, 2, 2, C.tire], [-3, 0, 3, 1, 2, 2, C.tire], [2, 0, 3, 1, 2, 2, C.tire],
+  [-2, 1, -5, 4, 1, 10, C.dark],
+  [-2, 2, 3, 4, 3, 2, 0], [-1.5, 3.5, 4.5, 3, 1, 0.5, C.glass], [-2.25, 3.5, 3.5, 0.25, 1, 1, C.glass], [2, 3.5, 3.5, 0.25, 1, 1, C.glass],
+  [-2, 1, 5, 4, 1, 0.5, C.steel],
+];
+const truckBed = () => [[-2, 0, 0, 4, 0.5, 7.5, 0], [-2, 0.5, 0, 0.5, 1.5, 7.5, 0], [1.5, 0.5, 0, 0.5, 1.5, 7.5, 0], [-1.5, 0.5, 7, 3, 1.5, 0.5, 0], [-1.5, 0.5, 0, 3, 1.5, 0.5, 0]];
+const EXC_BASE = [[-2, 0, -3, 1.5, 1.5, 6, C.tire], [0.5, 0, -3, 1.5, 1.5, 6, C.tire], [-0.5, 0.5, -2, 1, 1, 4, C.dark]];
+const EXC_UPPER = [[-2, 1.5, -3, 4, 2, 4.5, C.yellow], [-2, 1.5, -3.5, 4, 1.5, 0.5, C.dark], [-2, 3.5, -0.5, 2, 2, 2, C.yellow],
+  [-2.25, 4, -0.25, 0.25, 1.25, 1.5, C.glass], [-1.75, 4, 1.5, 1.5, 1.25, 0.25, C.glass], [0, 3.5, -2.5, 2, 1, 3, 0xe0a010]];
+const EXC_BOOM = [[-0.5, -0.5, 0, 1, 1, 8, C.yellow], [-0.5, -0.5, 2.5, 1, 1.5, 3, C.yellow]];
+const EXC_STICK = [[-0.5, -0.5, 0, 1, 1, 6, C.yellow]];
+const EXC_BUCKET = [[-1, DESK_Y, -0.5, 2, 1.5, 1.5, C.dark], [-1, DESK_Y, 1, 2, 0.5, 0.5, C.silver]];
+const CRANE_H = [32, 38], CRANE_R = 9;
+const craneMast = (H) => { const b = [[-1, 0, -1, 2, H, 2, C.yellow]]; for (let y = 3; y < H; y += 6) b.push([-1.1, y, -1.1, 2.2, 1, 2.2, C.dark]); return b; };
+const craneSlew = (H) => { const rv = CRANE_R * 2; return [
+  [-1.5, H, DESK_Y, 3, 1, 3, C.dark], [-0.5, H + 1, -0.5, 1, 5, 1, C.yellow], [-1.5, H + 1, 0.5, 2, 2, 2, C.white], [-1.5, H + 2, 1, 2, 1, 1.5, C.glass],
+  [-0.5, H + 2, 0, 1, 1, rv, C.yellow], [-0.5, H + 3, 0, 1, 0.5, rv, C.yellow], [-0.5, H + 2, -6, 1, 1, 6, C.yellow], [-1, H, -6, 2, 2, 3, C.conc],
+]; };
+const craneLamps = (H) => { const rv = CRANE_R * 2; return [[-0.5, H + 1.5, rv - 1, 1, 0.5, 1, 0xfff2c8], [-0.5, H + 1.5, rv * 0.5, 1, 0.5, 1, 0xfff2c8]]; };
+const LOADER_BODY = [[-2, 0, -2, 1, 2, 2, C.tire], [1, 0, -2, 1, 2, 2, C.tire], [-2, 0, 0.5, 1, 2, 2, C.tire], [1, 0, 0.5, 1, 2, 2, C.tire],
+  [-1.5, 1, -2.5, 3, 2, 4, C.yellow], [-1, 3, -2, 2, 2, 2, C.dark], [-1.1, 3.75, -1.9, 2.2, 1, 1.8, C.glass]];
+const LOADER_ARM = [[-0.75, -0.5, 0, 1.5, 0.5, 2, C.yellow], [-1.5, DESK_Y, 1.5, 3, 1.5, 1, C.dark]];
+const workerLook = (i) => ({ shirt: [C.hiVis, C.orange, C.blue, C.hiVis, C.white][i % 5], hat: [C.hatY, C.hatR, C.hatW, C.hatB, C.hatY][(i * 3 + 1) % 5] });
+const WORKER_BODY = (i) => { const { shirt, hat } = workerLook(i); return [
+  [-1, 0, -0.5, 1, 3, 1, C.blue2], [0, 0, -0.5, 1, 3, 1, C.blue2], [-1.5, 3, -0.5, 3, 3, 1.25, shirt],
+  [-0.75, 6, -0.5, 1.5, 1.5, 1.25, C.skin], [-1, 7.5, -0.75, 2, 0.75, 2, hat], [-2.25, 3, -0.25, 0.75, 3, 0.75, shirt],
+]; };
+const WORKER_ARM = [[0, -3, -0.375, 0.75, 3, 0.75, 0], [-0.5, -3.75, 0.4, 1.75, 1.75, 1.5, C.wood]];
+const WORKER_MAX = 26, DEBRIS_MAX = 56;
+const R = {
+  truckChassis: makePart(truckChassis(), 3, MAT, V, TRUCK_COLORS), truckBed: makePart(truckBed(), 3, MAT, V, TRUCK_COLORS),
+  truckLoad: makePart([[-1.5, 0, 0.5, 3, 1, 6.5, C.soil]], 3),
+  mixerChassis: makePart(truckChassis(), 1, MAT, V, [C.white]),
+  mixerDrum: makePart([[-1.5, -1, -3.5, 3, 2, 7, C.white], [-1, DESK_Y, -3.5, 2, 3, 7, C.orange], [-1, -1, 3.5, 2, 2, 0.5, C.dark]], 1),
+  excBase: makePart(EXC_BASE, 2), excUpper: makePart(EXC_UPPER, 2), excBoom: makePart(EXC_BOOM, 2), excStick: makePart(EXC_STICK, 2), excBucket: makePart(EXC_BUCKET, 2),
+  craneMast: makePart((i) => craneMast(CRANE_H[i]), 2), craneSlew: makePart((i) => craneSlew(CRANE_H[i]), 2), craneLamp: makePart((i) => craneLamps(CRANE_H[i]), 2, GLOW),
+  trolley: makePart([[-0.75, -0.5, -0.75, 1.5, 0.5, 1.5, C.dark]], 2), cable: makePart([[-0.1, -1, -0.1, 0.2, 1, 0.2, C.black]], 2),
+  hook: makePart([[-0.5, -1, -0.5, 1, 1, 1, C.yellow]], 2),
+  rebar: makePart([[-0.5, -2, -2.5, 1, 1, 5, C.rebar]], 2), bucket: makePart([[-1, -3.5, -1, 2, 2.5, 2, C.conc2], [-0.75, -1, -0.75, 1.5, 0.25, 1.5, C.conc]], 2),
+  girder: makePart([[-0.5, -2, -3.9, 1, 1, 7.8, C.steel]], 2),
+  loaderBody: makePart(LOADER_BODY, 1), loaderArm: makePart(LOADER_ARM, 1),
+  workerBody: makePart(WORKER_BODY, WORKER_MAX, FINE, 0.25), workerArm: makePart(WORKER_ARM, WORKER_MAX, FINE, 0.25, Array.from({ length: WORKER_MAX }, (_, i) => workerLook(i).shirt)),
+  debris: makePart([[-0.5, -0.5, -0.5, 1, 1, 1, C.soil2]], DEBRIS_MAX, MAT, 0.4),
+};
+for (const k in R) R[k].flush();
+
+// ---- per-scene dynamic layout -------------------------------------------------------------
+const W = (type, x, z, deg = 0, y = 0) => ({ type, x, z, yaw: (deg * Math.PI) / 180, y });
+const WP = (type, a, b, phase) => ({ type, path: [a, b], phase });
+const DYN = {
+  a: {
+    lane: [[-16, -5], [6.5, -5], [6.5, 5.5], [-16, 5.5]], stops: [[-11.75, -5], [-5.75, -5]], mixerStop: [0.5, -5], bay: [6.5, 0, 1],
+    truckU: (L) => [L - 3, L - 12.7, 15], mixerU: () => 38,
+    excavators: [{ x: -12.5, z: -8.75, yaw: Math.PI, floor: -3, side: 1 }, { x: -6.5, z: -8.75, yaw: Math.PI, floor: -3, side: -1 }],
+    cranes: [
+      { x: -1.5, z: -10, travel: 12.5, jobs: [["rebar", -2, -1.75, 1.5, 5, -12, 9], ["bucket", 0, -8.25, 0.25, 5.3, -14.6, 9]] },
+      { x: 17.5, z: -13, travel: 13.5, jobs: [["rebar", 17.75, -8.25, 0.75, 12.5, -12.5, 6]] },
+    ],
+    loader: [[-15, 11], [-7, 11], [-7, 16.5], [-15, 16.5]],
+    workers: [
+      W("tie", -12, -0.1, 180), W("tie", -9.5, 2.2, 180), W("tool", -12.5, 2.2, 180),
+      W("tool", 9, -15.5, 90, 6), W("tie", 13.3, -10.3, 0, 6), W("wave", 8.3, -9.8, 270, 6),
+      W("wave", -3.5, -9.2, 90), WP("carry", [-2.5, -0.2], [-2.5, 2.6], 0), WP("carry", [-2.5, -0.2], [-2.5, 2.6], 0.5),
+      W("carry", -4, 10.5, 180), W("idle", -6.2, 9.2, 90), W("tool", -17, 12, 90), W("idle", -17.6, 14.5, 60),
+      WP("patrol", [-15.5, 18.7], [-5, 18.7], 0), WP("patrol", [-15.5, 18.7], [-5, 18.7], 0.5), W("idle", 3.2, 18.2, 270),
+      W("idle", 4.3, 13.2, 270), W("idle", 13, 13.6, 180), WP("carry", [4.6, 16], [4.6, 11], 0), W("idle", 9, 17.9, 180),
+      W("tool", -2.5, -14, 120), W("idle", -2.8, -16.5, 60), W("tool", 15.5, 4.6, 180), W("wave", 16, -6.2, 150), W("tool", -17.5, -9, 90),
+    ],
+    dust: [[16.5, 2.5, -1], [-12.5, 0.3, -7], [-6.5, 0.3, -7], [-11, 0.6, 13.5], [-4, 0.3, 9], [2, 0.3, -4], [8, 0.3, 4]],
+  },
+  b: {
+    lane: [[-9, -7], [14, -7], [14, 9], [-9, 9]], stops: [[-3.75, 9], [2.25, 9]], mixerStop: [-1, -7], bay: [14, 2, -1],
+    truckU: (L) => [L - 3, 36, 19.4], mixerU: () => 6,
+    excavators: [{ x: -3.5, z: 12.5, yaw: 0, floor: -2.5, side: -1 }, { x: 2.5, z: 12.5, yaw: 0, floor: -2.5, side: 1 }],
+    cranes: [
+      { x: -7.5, z: -10.5, travel: 12.5, jobs: [["rebar", -5.25, -4, 1, -13.5, -14, 6], ["bucket", -10.5, -10, 0.25, -13, -13.9, 6]] },
+      { x: 6, z: -10.5, travel: 13.5, jobs: [["girder", 0, -10.25, 0.75, 0, -14.25, 5, Math.PI / 2], ["formwork", 3.75, -10, 0.5, 8, -14, 6]] },
+    ],
+    loader: [[-11, 12.5], [-7.5, 12.5], [-7.5, 17.5], [-11, 17.5]],
+    workers: [
+      W("tie", -16, -14.2, 90, 6), W("wave", -11.6, -15, 270, 6), W("idle", -9, -14, 180, 5),
+      W("wave", -5.8, -10, 270), W("wave", 7.6, -10.3, 270),
+      WP("carry", [-6, 0.5], [-1.5, 0.5], 0), WP("carry", [-6, 0.5], [-1.5, 0.5], 0.5),
+      W("tie", -5, 3.7, 180), W("tie", -2.2, 5.8, 180),
+      W("idle", 6.2, 16.4, 90), WP("patrol", [12.4, 11.45], [17.6, 11.45], 0), WP("patrol", [12.4, 11.45], [17.6, 11.45], 0.5),
+      W("tool", -4.6, -11, 180), W("idle", 0.5, -11.4, 0), W("tool", -12.4, -6.5, 90),
+    ],
+    dust: [[3, 2.5, -2.5], [-3.5, 0.3, 11], [2.5, 0.3, 11], [-9, 0.6, 15], [2, 0.3, -6], [-15.5, -0.5, 0]],
+  },
+};
+// Crane loads: [kind, pick x, pick z, pick top y, drop x, drop z, drop top y]
+const LOAD_BOTTOM = { rebar: 1, bucket: 1.75, girder: 1, formwork: 1 };
+function addFormworkPart() { R.formwork = makePart([[-1.5, -2, DESK_Y, 3, 1, 3, C.yellow]], 2); R.formwork.flush(); }
+addFormworkPart();
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+const lerpAngle = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
+
+// Closed one-way lane with rounded corners; u = 0 at the start of the first straight.
+function buildLane(pts, r) {
+  const S = [], straights = [], ds = 0.1, n = pts.length;
+  const push = (x, z, h) => S.push({ x, z, h, u: S.length ? S[S.length - 1].u + Math.hypot(x - S[S.length - 1].x, z - S[S.length - 1].z) : 0 });
+  const dirs = pts.map((p, i) => { const q = pts[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; });
+  const step = (len, fn) => { const m = Math.max(1, Math.round(len / ds)); for (let k = 0; k < m; k++) fn(k / m); };
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, d0 = dirs[i], d1 = dirs[j];
+    const from = [pts[i][0] + d0[0] * r, pts[i][1] + d0[1] * r], to = [pts[j][0] - d0[0] * r, pts[j][1] - d0[1] * r], c = [to[0] + d1[0] * r, to[1] + d1[1] * r];
+    const u0 = S.length ? S[S.length - 1].u + ds : 0;
+    step(Math.hypot(to[0] - from[0], to[1] - from[1]), (t) => push(lerp(from[0], to[0], t), lerp(from[1], to[1], t), Math.atan2(d0[0], d0[1])));
+    straights.push([u0 - 0.05, S[S.length - 1].u + 0.05]);
+    step((Math.PI / 2) * r, (t) => {
+      const f = t * Math.PI / 2, cs = Math.cos(f), sn = Math.sin(f), tx = d1[0] * sn + d0[0] * cs, tz = d1[1] * sn + d0[1] * cs;
+      push(c[0] - d1[0] * r * cs + d0[0] * r * sn, c[1] - d1[1] * r * cs + d0[1] * r * sn, Math.atan2(tx, tz));
+    });
+  }
+  const last = S[S.length - 1];
+  return { S, straights, L: last.u + Math.hypot(S[0].x - last.x, S[0].z - last.z) };
+}
+function laneAt(lane, u, out) {
+  const S = lane.S; u = ((u % lane.L) + lane.L) % lane.L;
+  let lo = 0, hi = S.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (S[mid].u <= u) lo = mid; else hi = mid - 1; }
+  const a = S[lo], b = S[(lo + 1) % S.length], span = (lo + 1 < S.length ? b.u : lane.L) - a.u, t = span > 0 ? (u - a.u) / span : 0;
+  let dh = b.h - a.h; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI;
+  out.x = lerp(a.x, b.x, t); out.z = lerp(a.z, b.z, t); out.h = a.h + dh * t; return out;
+}
+const nearestU = (lane, x, z) => { let best = 0, bd = Infinity; lane.S.forEach((s, i) => { const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; best = i; } }); return lane.S[best].u; };
+
+// ---- simulation state and stepping -------------------------------------------------------
+const SIM = { scene: -1, S: null, D: null, lane: null, tod: 0.06, time: 0, speed: 1, dust: 1, rain: 0, rainOn: false, dayMode: 0,
+  vehicles: [], excavators: [], cranes: [], loader: null, workers: [], debris: [], dustNext: 0, dustAcc: 0, dumpAcc: 0 };
+const _pose = { x: 0, z: 0, h: 0 };
+let STOP_U = 0, LEAD_V = 0;
+const aim = (cfg, x, z) => { const dx = x - cfg.x, dz = z - cfg.z; return { ang: Math.atan2(dx, dz), rad: Math.hypot(dx, dz), hook: cfg.travel }; };
+function initScene(idx) {
+  const S = SCENES[idx], D = DYN[S.def.id], lane = buildLane(D.lane, 2.5), L = lane.L;
+  SCENES.forEach((s, i) => { s.group.visible = i === idx; });
+  SIM.scene = idx; SIM.S = S; SIM.D = D; SIM.lane = lane;
+  SIM.bay = { u: nearestU(lane, D.bay[0], D.bay[1]), side: D.bay[2], r: 4.5, len: Math.PI * 2.25 };
+  SIM.stopU = D.stops.map((p) => nearestU(lane, p[0], p[1])); SIM.mixerU = nearestU(lane, D.mixerStop[0], D.mixerStop[1]);
+  SIM.vehicles = [
+    ...D.truckU(L).map((u, i) => ({ kind: "truck", i, u, v: 0, len: 5.5, max: 3, load: i === 2 ? 3 : 0, spot: i === 2 ? 0 : i, state: "drive", t: 0, tilt: 0, bay: 0, x: 0, z: 0, h: 0, odo: 0, skip: false, skipOdo: 0 })),
+    { kind: "mixer", i: 0, u: D.mixerU(L), v: 0, len: 5.5, max: 1.7, load: 0, state: "drive", t: 0, tilt: 0, bay: 0, x: 0, z: 0, h: 0, spin: 0, odo: 0, skip: false, skipOdo: 0 },
+  ];
+  SIM.excavators = D.excavators.map((c, i) => {
+    const floor = S.def.terrain(Math.floor(c.x + Math.sin(c.yaw) * 3.5), Math.floor(c.z + Math.cos(c.yaw) * 3.5))[0];
+    return { cfg: { ...c, floor }, i, k: 0, t: i * 2.1, swing: 0, swingTo: 0, r: 3.4, y: floor + 2.2, curl: -1.2, bx: c.x, bz: c.z };
+  });
+  SIM.cranes = D.cranes.map((cfg, i) => {
+    const a = aim(cfg, cfg.jobs[0][1], cfg.jobs[0][2]);
+    return { cfg, i, job: 0, ph: 0, t: i * 1.3, ang: a.ang + 1.2, rad: 6, hook: cfg.travel, load: false, kind: cfg.jobs[0][0], from: { ang: a.ang + 1.2, rad: 6, hook: cfg.travel }, to: a };
+  });
+  SIM.loader = { lane: buildLane(D.loader, 1.5), u: 0, x: 0, z: 0, h: 0 };
+  SIM.workers = D.workers.map((w, i) => {
+    const o = { ...w, i, bob: 0, arm: 0, rate: 1 + (i % 5) * 0.13 };
+    if (w.path) { o.len = Math.hypot(w.path[1][0] - w.path[0][0], w.path[1][1] - w.path[0][1]); o.s = o.len * w.phase; o.dir = 1; o.yaw = o.yaw0 = Math.atan2(w.path[1][0] - w.path[0][0], w.path[1][1] - w.path[0][1]); }
+    return o;
+  });
+  SIM.debris = Array.from({ length: DEBRIS_MAX }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, floor: 0 }));
+  dustLife.fill(0);
+  $("sceneName").textContent = S.def.name;
+}
+const ACC = 3.2, GAP_STRAIGHT = 6.6, GAP_CORNER = 7.5, GAP_BAY = 11.5;   // centre-to-centre distances that keep two 5.5-long vehicles apart
+const inBay = (w) => w.state === "bayIn" || w.state === "dump" || w.state === "bayOut";
+function laneGap(v) {                  // free distance to the nearest vehicle ahead
+  const lane = SIM.lane, L = lane.L; let best = Infinity, need = 0; LEAD_V = 0;
+  for (const w of SIM.vehicles) {
+    if (w === v) continue;
+    const d = (((w.u - v.u) % L) + L) % L;
+    if (d > 0 && d < best) {
+      best = d; LEAD_V = w.v;
+      need = inBay(w) || (w.kind === "truck" && w.load >= 3) ? GAP_BAY : lane.straights.some(([a, b]) => v.u >= a && v.u <= b && w.u >= a && w.u <= b) ? GAP_STRAIGHT : GAP_CORNER;
+    }
+  }
+  return best === Infinity ? Infinity : best - need;
+}
+function nextStop(v) {
+  if (v.skip) return Infinity;
+  const L = SIM.lane.L; let best = Infinity;
+  const consider = (u) => { const d = (((u - v.u) % L) + L) % L; if (d < best) { best = d; STOP_U = u; } };
+  if (v.kind === "mixer") consider(SIM.mixerU);
+  else if (v.load < 3) consider(SIM.stopU[v.spot]);
+  else consider(SIM.bay.u);
+  return best;
+}
+function spawnDebris(x, y, z, n, spread, vx = 0, vz = 0, floor = 0.15) {
+  for (let i = 0; i < n; i++) {
+    const d = SIM.debris.find((q) => q.life <= 0); if (!d) return;
+    d.x = x + (rnd() - 0.5) * spread; d.y = y; d.z = z + (rnd() - 0.5) * spread;
+    d.vx = vx + (rnd() - 0.5) * 1.2; d.vy = rnd() * 1.2; d.vz = vz + (rnd() - 0.5) * 1.2; d.life = 1.3; d.floor = floor;
+  }
+}
+function stepVehicle(v, dt) {
+  const L = SIM.lane.L, B = SIM.bay;
+  if (v.kind === "mixer") v.spin += 2.2 * dt;
+  if (v.state === "drive") {
+    const d = nextStop(v), gap = laneGap(v);
+    v.odo += v.v * dt; if (v.skip && v.odo - v.skipOdo > 2) v.skip = false;
+    let target = v.max;
+    if (d < Infinity) target = Math.min(target, d <= 0.06 ? 0 : Math.max(0.2, Math.sqrt(2 * ACC * d)));
+    if (gap < Infinity) target = Math.min(target, gap <= 0.05 ? Math.max(0, LEAD_V - 1) : Math.max(0.15, Math.sqrt(2 * ACC * gap)));   // too close: drop back behind the leader
+    v.v += Math.max(-ACC * 2.5 * dt, Math.min(ACC * dt, target - v.v));
+    if (d <= 0.06) { v.u = STOP_U; v.v = 0; v.t = 0; v.state = v.kind === "mixer" ? "pour" : v.load >= 3 ? "bayIn" : "loading"; }
+    else v.u = (v.u + v.v * dt) % L;
+    laneAt(SIM.lane, v.u, v);
+  } else if (v.state === "loading") {
+    if (v.load >= 3) { v.state = "drive"; v.spot = 1 - v.spot; v.skip = true; v.skipOdo = v.odo; }
+  } else if (v.state === "pour") {
+    v.t += dt; if (v.t > 4) { v.state = "drive"; v.skip = true; v.skipOdo = v.odo; }
+  } else if (v.state === "bayIn") {
+    v.bay += 1.3 * dt; if (v.bay >= B.len) { v.bay = B.len; v.state = "dump"; v.t = 0; }
+  } else if (v.state === "dump") {
+    v.t += dt; v.tilt = Math.min(1, v.t) * Math.min(1, Math.max(0, 3.6 - v.t));
+    if (v.t > 1 && v.t < 2.6) {
+      v.load = Math.max(0, v.load - dt * 2.2); SIM.dumpAcc += dt * 14;
+      while (SIM.dumpAcc >= 1) { SIM.dumpAcc -= 1; spawnDebris(v.x - Math.sin(v.h) * 2.8, 1.7, v.z - Math.cos(v.h) * 2.8, 1, 0.9, -Math.sin(v.h) * 1.6, -Math.cos(v.h) * 1.6, 0.65); }
+    }
+    if (v.t >= 3.6) { v.tilt = 0; v.load = 0; v.state = "bayOut"; }
+  } else if (v.state === "bayOut") {
+    let behind = Infinity;
+    for (const w of SIM.vehicles) if (w !== v && w.state === "drive" && w.v > 0.2) behind = Math.min(behind, (((v.u - w.u) % L) + L) % L);
+    if (behind > 13 || v.bay < B.len - 0.3) v.bay -= 1.3 * dt;     // wait for a gap before rejoining the lane
+    if (v.bay <= 0) { v.bay = 0; v.state = "drive"; v.skip = true; v.skipOdo = v.odo; }
+  }
+  if (v.state === "bayIn" || v.state === "dump" || v.state === "bayOut") {
+    laneAt(SIM.lane, B.u, _pose);
+    const beta = v.bay / B.r, cx = _pose.x + B.side * B.r * Math.cos(_pose.h), cz = _pose.z - B.side * B.r * Math.sin(_pose.h);
+    v.x = cx - B.side * B.r * Math.cos(beta); v.z = cz - B.r * Math.sin(beta); v.h = _pose.h - B.side * beta;
+  }
+}
+const truckAt = (spot) => SIM.vehicles.find((v) => v.kind === "truck" && v.state === "loading" && v.spot === spot);
+const EXC_SEG = [1.2, 1.0, 1.5, 0.5, 1.3, 0.4];
+function stepExcavator(e, dt) {
+  const fl = e.cfg.floor;
+  e.t += dt;
+  while (e.t >= EXC_SEG[e.k]) {
+    e.t -= EXC_SEG[e.k]; e.k = (e.k + 1) % 6;
+    if (e.k === 2) e.swingTo = truckAt(e.i) ? Math.PI : (e.cfg.side * Math.PI) / 2;
+    if (e.k === 3) {
+      const v = truckAt(e.i); if (v) v.load = Math.min(3, v.load + 1);
+      spawnDebris(e.bx, e.y - 0.6, e.bz, 6, 0.6, 0, 0, v ? 1.3 + v.load * 0.15 : 0.15);
+    }
+  }
+  const A = [[3.4, fl + 2.2, -1.2], [3.5, fl + 0.95, -2.5], [3.0, 3.6, -2.5], [3.5, 4.0, -2.5], [3.5, 4.2, -1.0], [3.4, 3.4, -1.2]];
+  const f = ease(e.t / EXC_SEG[e.k]), a = A[e.k], b = A[(e.k + 1) % 6];
+  e.r = lerp(a[0], b[0], f); e.y = lerp(a[1], b[1], f); e.curl = lerp(a[2], b[2], f);
+  e.swing = e.k === 2 ? e.swingTo * f : e.k === 3 ? e.swingTo : e.k === 4 ? e.swingTo * (1 - f) : 0;
+  e.bx = e.cfg.x + Math.sin(e.cfg.yaw + e.swing) * e.r; e.bz = e.cfg.z + Math.cos(e.cfg.yaw + e.swing) * e.r;
+}
+const CR_PH = [2.6, 1.1, 0.4, 1.1, 2.6, 1.1, 0.4, 1.1];
+function stepCrane(c, dt) {
+  c.t += dt;
+  if (c.t >= CR_PH[c.ph]) {
+    c.t = 0; c.ph = (c.ph + 1) % 8;
+    const jobs = c.cfg.jobs, job = jobs[c.job], snap = { ang: c.ang, rad: c.rad, hook: c.hook };
+    const at = (j, drop) => { const a = aim(c.cfg, drop ? j[4] : j[1], drop ? j[5] : j[2]); a.hook = (drop ? j[6] : j[3]) + LOAD_BOTTOM[j[0]]; return a; };
+    if (c.ph === 1) { c.from = snap; c.to = at(job, false); }
+    else if (c.ph === 3) { c.from = snap; c.to = { ...snap, hook: c.cfg.travel }; c.load = true; c.kind = job[0]; c.yaw = job[7] || 0; }
+    else if (c.ph === 4) { c.from = snap; c.to = at(job, true); c.to.hook = c.cfg.travel; }
+    else if (c.ph === 5) { c.from = snap; c.to = at(job, true); }
+    else if (c.ph === 7) { c.from = snap; c.to = { ...snap, hook: c.cfg.travel }; c.load = false; c.job = (c.job + 1) % jobs.length; }
+  }
+  const f = ease(c.t / CR_PH[c.ph]);
+  if (c.ph === 0 || c.ph === 4) { c.ang = lerpAngle(c.from.ang, c.to.ang, f); c.rad = lerp(c.from.rad, c.to.rad, f); c.hook = c.cfg.travel; }
+  else { c.ang = c.to.ang; c.rad = c.to.rad; c.hook = lerp(c.from.hook, c.to.hook, f); }
+}
+function stepWorker(w, dt) {
+  const ph = SIM.time * w.rate + w.i * 1.3;
+  if (w.path) {
+    w.s += w.dir * 1.1 * dt;
+    if (w.s >= w.len) { w.s = w.len; w.dir = -1; } else if (w.s <= 0) { w.s = 0; w.dir = 1; }
+    const t = w.s / w.len; w.x = lerp(w.path[0][0], w.path[1][0], t); w.z = lerp(w.path[0][1], w.path[1][1], t);
+    w.yaw = w.dir > 0 ? w.yaw0 : w.yaw0 + Math.PI; w.bob = Math.abs(Math.sin(ph * 3.2)) * 0.07;
+  }
+  w.arm = w.type === "tie" ? 1.0 + 0.5 * Math.sin(ph * 3) : w.type === "wave" ? 2.75 + 0.3 * Math.sin(ph * 2.2) : w.type === "tool" ? 1.25 + 0.12 * Math.sin(ph * 14)
+    : w.type === "carry" ? 1.45 : w.type === "patrol" ? 0.1 + 0.25 * Math.sin(ph * 2.4) : 0.12 * Math.sin(ph * 0.8);
+}
+function stepDebris(dt) {
+  const terr = SIM.S.def.terrain;
+  for (const d of SIM.debris) {
+    if (d.life <= 0) continue;
+    d.life -= dt; d.vy -= 18 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+    if (d.y < Math.max(d.floor, terr(Math.floor(d.x), Math.floor(d.z))[0] + 0.15) || Math.abs(d.x) > 20 || Math.abs(d.z) > 20) d.life = 0;
+  }
+}
+function stepDust(dt, moving) {
+  const src = SIM.D.dust.slice();
+  for (const e of SIM.excavators) src.push([e.bx, e.y, e.bz]);
+  for (const v of SIM.vehicles) if (v.v > 0.3) src.push([v.x - Math.sin(v.h) * 1.8, 0.3, v.z - Math.cos(v.h) * 1.8]);
+  const p = dustGeo.attributes.position.array, size = dustGeo.attributes.aSize.array;
+  SIM.dustAcc += (moving ? [0, 18, 46][SIM.dust] : 0) * dt;
+  while (SIM.dustAcc >= 1) {
+    SIM.dustAcc -= 1;
+    const i = SIM.dustNext = (SIM.dustNext + 1) % DUST_MAX, s = src[Math.floor(rnd() * src.length)], k = i * 3;
+    p[k] = s[0] + (rnd() - 0.5) * 1.6; p[k + 1] = s[1] + rnd() * 0.4; p[k + 2] = s[2] + (rnd() - 0.5) * 1.6;
+    dustVel[k] = 0.25 + (rnd() - 0.5) * 0.5; dustVel[k + 1] = 0.25 + rnd() * 0.45; dustVel[k + 2] = 0.12 + (rnd() - 0.5) * 0.5;
+    dustMax[i] = dustLife[i] = 2.5 + rnd() * 3; size[i] = 0.9 + rnd() * 1.3;
+  }
+  for (let i = 0; i < DUST_MAX; i++) {
+    if (dustLife[i] <= 0) { dustAlpha[i] = 0; continue; }
+    dustLife[i] -= dt;
+    const k = i * 3, t = dustLife[i] / dustMax[i];
+    p[k] += dustVel[k] * dt; p[k + 1] += dustVel[k + 1] * dt; p[k + 2] += dustVel[k + 2] * dt;
+    dustAlpha[i] = 0.3 * Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+    if (Math.abs(p[k]) > 20 || Math.abs(p[k + 2]) > 20 || p[k + 1] > 8) dustLife[i] = 0;
+  }
+  dustGeo.attributes.position.needsUpdate = true; dustGeo.attributes.aAlpha.needsUpdate = true; dustGeo.attributes.aSize.needsUpdate = true;
+}
+function simulate(dt, real) {
+  SIM.time += dt;
+  for (const v of SIM.vehicles) stepVehicle(v, dt);
+  for (const e of SIM.excavators) stepExcavator(e, dt);
+  for (const c of SIM.cranes) stepCrane(c, dt);
+  const ld = SIM.loader; ld.u = (ld.u + 1.5 * dt) % ld.lane.L; laneAt(ld.lane, ld.u, ld);
+  for (const w of SIM.workers) stepWorker(w, dt);
+  stepDebris(dt); stepDust(real, SIM.speed > 0);
+}
+
+// ---- per-frame drawing of the rigs -------------------------------------------------------
+function drawAll() {
+  for (const v of SIM.vehicles) {
+    pose(MA, v.x, 0, v.z, v.h);
+    if (v.kind === "truck") {
+      R.truckChassis.set(v.i, MA);
+      child(MB, MA, 0, 2 * V, -5 * V, -v.tilt * 0.8); R.truckBed.set(v.i, MB);
+      if (v.load > 0.02) { child(MC, MB, 0, 0.5 * V, 0, 0, 0, 0, 0.25 + 0.25 * v.load); R.truckLoad.set(v.i, MC); } else R.truckLoad.hide(v.i);
+    } else { R.mixerChassis.set(0, MA); child(MB, MA, 0, 4 * V, -1.5 * V, 0, 0, v.spin); R.mixerDrum.set(0, MB); }
+  }
+  for (const e of SIM.excavators) {
+    const c = e.cfg, tr = e.r - 0.75, ty = e.y - 1.75, d = Math.min(6.9, Math.max(1.2, Math.hypot(tr, ty)));
+    const a1 = Math.atan2(ty, tr) + Math.acos(Math.min(1, Math.max(-1, (16 + d * d - 9) / (8 * d))));
+    const a2 = Math.atan2(ty - 4 * Math.sin(a1), tr - 4 * Math.cos(a1));
+    pose(MA, c.x, 0, c.z, c.yaw); R.excBase.set(e.i, MA);
+    child(MB, MA, 0, 0, 0, 0, e.swing); R.excUpper.set(e.i, MB);
+    child(MC, MB, 0.25, 1.75, 0.75, -a1); R.excBoom.set(e.i, MC);
+    child(MD, MC, 0, 0, 4, -(a2 - a1)); R.excStick.set(e.i, MD);
+    child(ME, MD, 0, 0, 3, -(e.curl - a2)); R.excBucket.set(e.i, ME);
+  }
+  for (const c of SIM.cranes) {
+    const H = CRANE_H[c.i] * V, jibY = H + 2 * V, len = jibY - 0.5 - c.hook;
+    pose(MA, c.cfg.x, 0, c.cfg.z, 0); R.craneMast.set(c.i, MA);
+    child(MB, MA, 0, 0, 0, 0, c.ang); R.craneSlew.set(c.i, MB); R.craneLamp.set(c.i, MB);
+    child(MC, MB, 0, jibY - 0.25, c.rad); R.trolley.set(c.i, MC);
+    child(MD, MC, 0, -0.25, 0, 0, 0, 0, len / V); R.cable.set(c.i, MD);
+    child(ME, MD, 0, 0, 0); R.hook.set(c.i, ME);
+    for (const k of ["rebar", "bucket", "girder", "formwork"]) {
+      if (c.load && c.kind === k) { pose(ME, c.cfg.x + Math.sin(c.ang) * c.rad, c.hook, c.cfg.z + Math.cos(c.ang) * c.rad, c.yaw || 0); R[k].set(c.i, ME); } else R[k].hide(c.i);
+    }
+  }
+  const ld = SIM.loader; pose(MA, ld.x, 0, ld.z, ld.h); R.loaderBody.set(0, MA);
+  child(MB, MA, 0, 3 * V, 1.5 * V, -0.15 + 0.3 * Math.sin(SIM.time * 1.3)); R.loaderArm.set(0, MB);
+  for (let i = 0; i < WORKER_MAX; i++) {
+    const w = SIM.workers[i];
+    if (!w) { R.workerBody.hide(i); R.workerArm.hide(i); continue; }
+    pose(MA, w.x, w.y + w.bob, w.z, w.yaw); R.workerBody.set(i, MA);
+    child(MB, MA, 0.469, 1.4375, 0, -w.arm); R.workerArm.set(i, MB, w.type === "carry" ? 2 : 1);
+  }
+  SIM.debris.forEach((d, i) => { if (d.life > 0) { pose(MA, d.x, d.y, d.z, d.life * 6); R.debris.set(i, MA); } else R.debris.hide(i); });
+  for (const k in R) R[k].flush();
+}
+function updateHalos() {
+  const pos = haloGeo.attributes.position.array, size = haloGeo.attributes.aSize.array; let n = 0;
+  const add = (x, y, z, s) => { if (n >= HALO_MAX) return; pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z; size[n++] = s; };
+  for (const l of SIM.S.lamps) add(l.pos.x, l.pos.y, l.pos.z, l.halo);
+  for (const s of SIM.S.spots) add(s.pos.x, s.pos.y, s.pos.z, s.halo);
+  for (const c of SIM.cranes) for (const r of [CRANE_R - 0.5, CRANE_R / 2]) add(c.cfg.x + Math.sin(c.ang) * r, CRANE_H[c.i] * V + 1.9, c.cfg.z + Math.cos(c.ang) * r, 3.4);
+  haloGeo.setDrawRange(0, n); haloGeo.attributes.position.needsUpdate = true; haloGeo.attributes.aSize.needsUpdate = true;
+}
+
+// ---- camera, knobs, keyboard, HUD --------------------------------------------------------
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const cam = { az: 0.38, el: 0.4, dist: 80, tAz: 0.38, tEl: 0.4, tDist: 80, idle: 0, target: new THREE.Vector3(0, 0, 6) };
+const adaptive = Q.get("quality") !== "high";
+let quality = adaptive ? 1 : 2;
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setPixelRatio(quality >= 2 ? Math.min(devicePixelRatio || 1, 2) : 1);
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  const s = (h * renderer.getPixelRatio() * 0.5) / Math.tan((camera.fov * Math.PI) / 360);
+  for (const m of [haloMat, dustMat, rainMat, splashMat]) m.uniforms.uScale.value = s;
+}
+const fitDist = () => clamp(30 / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect), 78, 170);
+addEventListener("resize", () => { resize(); });
+const SPEEDS = [0, 0.5, 1, 2, 4], PHASES = ["黎明", "正午", "黄昏", "夜晚"], DAY_TOD = [null, 0, 0.25, 0.5, 0.75], DUST_NAMES = ["关闭", "轻微", "浓密"];   // knob positions: cycle, then the four fixed phases
+const ctl = { speed: 2, day: 0, dust: 1, scene: 0 };
+function syncKnobs() {
+  const pos = [ctl.speed, ctl.day, ctl.dust, ctl.scene], n = [5, 5, 3, 2];
+  knobs.forEach((k, i) => { k.target = ((-130 + (260 * pos[i]) / (n[i] - 1)) * Math.PI) / 180; });
+  SIM.speed = SPEEDS[ctl.speed]; SIM.dust = ctl.dust;
+  $("speed").textContent = `速度 ${SPEEDS[ctl.speed] ? SPEEDS[ctl.speed] + "×" : "暂停"}`;
+  $("dust").textContent = `尘土 ${DUST_NAMES[ctl.dust]}`;
+}
+function turnKnob(i, dir = 1) {
+  if (i === 0) ctl.speed = clamp(ctl.speed + dir, 0, 4);
+  else if (i === 1) ctl.day = (ctl.day + 1) % 5;
+  else if (i === 2) ctl.dust = (ctl.dust + 1) % 3;
+  else { ctl.scene = 1 - ctl.scene; initScene(ctl.scene); }
+  syncKnobs();
+}
+function toggleRain() { SIM.rainOn = !SIM.rainOn; $("rainBtn").setAttribute("aria-pressed", String(SIM.rainOn)); }
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), knobMeshes = knobs.map((k) => k.body);
+function pickKnob(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(knobMeshes, false)[0];
+  return hit ? { i: knobMeshes.indexOf(hit.object), side: hit.point.x - hit.object.parent.position.x < 0 ? -1 : 1 } : null;
+}
+const pointers = new Map(); let dragMoved = false, pinch0 = 0;
+canvas.addEventListener("pointerdown", (e) => {
+  canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  dragMoved = false; cam.idle = 0; canvas.classList.add("drag");
+});
+canvas.addEventListener("pointermove", (e) => {
+  const p = pointers.get(e.pointerId);
+  if (!p) { canvas.classList.toggle("knob", !!pickKnob(e)); return; }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; cam.idle = 0;
+  if (pointers.size === 1) { if (Math.abs(dx) + Math.abs(dy) > 2) dragMoved = true; cam.tAz -= dx * 0.005; cam.tEl = clamp(cam.tEl + dy * 0.004, 0.1, 1.2); }
+  else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch0) cam.tDist = clamp((cam.tDist * pinch0) / d, 34, 150);
+    pinch0 = d; dragMoved = true;
+  }
+});
+const pointerEnd = (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (!dragMoved && e.type === "pointerup") { const hit = pickKnob(e); if (hit) turnKnob(hit.i, hit.i === 0 ? hit.side : 1); }
+  if (!pointers.size) { canvas.classList.remove("drag"); pinch0 = 0; }
+};
+canvas.addEventListener("pointerup", pointerEnd); canvas.addEventListener("pointercancel", pointerEnd);
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); cam.tDist = clamp(cam.tDist * Math.exp(e.deltaY * 0.001), 34, 150); cam.idle = 0; }, { passive: false });
+addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); toggleRain(); } });
+$("rainBtn").addEventListener("click", toggleRain);
+
+const _v = new THREE.Vector3();
+let last = performance.now(), fpsT = 0, fpsN = 0, slow = 0;
+function setQuality(q) {
+  quality = q; sun.castShadow = q > 0;
+  for (const S of SCENES) for (const s of S.spots) s.light.visible = q > 0;   // floodlights are the costliest part of the shader
+  resize();
+}
+function update(real, now) {                 // one step of everything except the draw call
+  SIM.rain += ((SIM.rainOn ? 1 : 0) - SIM.rain) * Math.min(1, real * 1.2);
+  const tt = DAY_TOD[ctl.day];
+  if (tt === null) SIM.tod = (SIM.tod + real / 90) % 1;
+  else { let d = tt - SIM.tod; d -= Math.round(d); SIM.tod = (SIM.tod + d * Math.min(1, real * 2.5) + 1) % 1; }
+  const dt = real * SIM.speed;
+  if (dt > 0) { const n = Math.max(1, Math.ceil(dt / 0.034)); for (let i = 0; i < n; i++) simulate(dt / n, real / n); } else stepDust(real, false);
+  drawAll(); updateHalos();
+  for (const k of knobs) { k.angle += (k.target - k.angle) * Math.min(1, real * 10); k.g.rotation.y = -k.angle; }
+  cam.idle += real;
+  if (cam.idle > 4 && !pointers.size) cam.tAz += real * 0.06;
+  const k = Math.min(1, real * 6);
+  cam.az += (cam.tAz - cam.az) * k; cam.el += (cam.tEl - cam.el) * k; cam.dist += (cam.tDist - cam.dist) * k;
+  const ce = Math.cos(cam.el);
+  camera.position.set(cam.target.x + cam.dist * Math.sin(cam.az) * ce, cam.target.y + cam.dist * Math.sin(cam.el), cam.target.z + cam.dist * Math.cos(cam.az) * ce);
+  camera.lookAt(cam.target);
+  applyEnvironment(SIM.tod, SIM.rain, now / 1000);
+  rainMat.uniforms.uTime.value = now / 1000; splashMat.uniforms.uTime.value = now / 1000;
+  const hour = (6 + SIM.tod * 24) % 24, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
+  $("clock").textContent = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0") + " " + PHASES[Math.round(SIM.tod * 4) % 4];
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const elapsed = Math.max(0, (now - last) / 1000); last = now;
+  update(Math.min(0.05, elapsed), now);
+  renderer.render(scene, camera);
+  fpsT += elapsed; fpsN++;
+  if (fpsT >= 0.5) {
+    const fps = fpsN / fpsT; $("fps").textContent = Math.round(fps) + " FPS";
+    slow = fps < 42 ? slow + 1 : 0;
+    if (adaptive && slow >= 4 && quality > 0) { slow = 0; setQuality(quality - 1); }   // adaptive quality keeps the frame rate up
+    fpsT = 0; fpsN = 0;
+  }
+}
+
+// Collision audit used by the automated checks: returns the overlaps found right now.
+function obbHitsBox(o, b) {
+  const c = Math.cos(o.h), s = Math.sin(o.h), hx = b[3] / 2, hz = b[5] / 2, dx = b[0] + hx - o.x, dz = b[2] + hz - o.z;
+  if (Math.abs(dx * c - dz * s) > o.hw + Math.abs(hx * c) + Math.abs(hz * s) + 0.02) return false;
+  if (Math.abs(dx * s + dz * c) > o.hl + Math.abs(hx * s) + Math.abs(hz * c) + 0.02) return false;
+  return Math.abs(dx) <= hx + o.hw * Math.abs(c) + o.hl * Math.abs(s) + 0.02 && Math.abs(dz) <= hz + o.hw * Math.abs(s) + o.hl * Math.abs(c) + 0.02;
+}
+function obbHitsObb(a, b) {
+  for (const [ax, az] of [[Math.cos(a.h), -Math.sin(a.h)], [Math.sin(a.h), Math.cos(a.h)], [Math.cos(b.h), -Math.sin(b.h)], [Math.sin(b.h), Math.cos(b.h)]]) {
+    const pa = Math.abs(ax * Math.cos(a.h) - az * Math.sin(a.h)) * a.hw + Math.abs(ax * Math.sin(a.h) + az * Math.cos(a.h)) * a.hl;
+    const pb = Math.abs(ax * Math.cos(b.h) - az * Math.sin(b.h)) * b.hw + Math.abs(ax * Math.sin(b.h) + az * Math.cos(b.h)) * b.hl;
+    if (Math.abs(ax * (b.x - a.x) + az * (b.z - a.z)) > pa + pb + 0.02) return false;
+  }
+  return true;
+}
+function audit() {
+  const out = [], terr = SIM.S.def.terrain, stat = SIM.S.boxes.filter((b) => b[1] + b[4] > 0.3);
+  const bodies = SIM.vehicles.map((v) => ({ name: v.kind + v.i, x: v.x + Math.sin(v.h) * 0.125, z: v.z + Math.cos(v.h) * 0.125, h: v.h, hl: 2.625, hw: 1.5, top: v.kind === "mixer" ? 2.95 : 2.5 }));
+  bodies.push({ name: "loader", x: SIM.loader.x + Math.sin(SIM.loader.h) * 0.25, z: SIM.loader.z + Math.cos(SIM.loader.h) * 0.25, h: SIM.loader.h, hl: 1.5, hw: 1.0, top: 2.5 });
+  bodies.forEach((o) => { if (Math.abs(o.x) > 20 || Math.abs(o.z) > 20) out.push(`${o.name} leaves the sandbox`); for (const b of stat) if (b[1] < o.top && obbHitsBox(o, b)) { out.push(`${o.name} hits static box [${b.slice(0, 6).map((v) => v.toFixed(1)).join(",")}]`); break; } });
+  for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) if (obbHitsObb(bodies[i], bodies[j])) out.push(`${bodies[i].name} overlaps ${bodies[j].name}`);
+  SIM.workers.forEach((w, i) => {
+    if (Math.abs(w.x) > 20 || Math.abs(w.z) > 20) out.push(`worker${i} leaves the sandbox`);
+    for (const b of stat) if (b[1] < w.y + 2 && b[1] + b[4] > w.y + 0.1 && obbHitsBox({ x: w.x, z: w.z, h: 0, hl: 0.3, hw: 0.35 }, b)) { out.push(`worker${i} (${w.type}) hits static box [${b.slice(0, 6).map((v) => v.toFixed(1)).join(",")}]`); break; }
+    for (const o of bodies) if (w.y < o.top && obbHitsBox(o, { 0: w.x - 0.35, 1: 0, 2: w.z - 0.3, 3: 0.7, 4: 1, 5: 0.6 })) out.push(`worker${i} overlaps ${o.name}`);
+    for (let j = i + 1; j < SIM.workers.length; j++) { const q = SIM.workers[j]; if (Math.abs(q.y - w.y) < 1 && Math.hypot(q.x - w.x, q.z - w.z) < 0.7) out.push(`worker${i} overlaps worker${j}`); }
+  });
+  for (const e of SIM.excavators) {
+    const g = terr(Math.floor(e.bx), Math.floor(e.bz))[0];
+    if (e.y - 0.8 < g) out.push(`excavator${e.i} bucket below ground`);
+    for (const o of bodies) if (e.y - 0.8 < o.top && obbHitsBox(o, { 0: e.bx - 0.5, 1: 0, 2: e.bz - 0.5, 3: 1, 4: 1, 5: 1 })) out.push(`excavator${e.i} bucket hits ${o.name}`);
+  }
+  for (const c of SIM.cranes) if (c.load) {
+    const half = c.kind === "rebar" ? [0.25, 1.25] : c.kind === "girder" ? [0.25, 1.95] : [0.75, 0.75], x = c.cfg.x + Math.sin(c.ang) * c.rad, z = c.cfg.z + Math.cos(c.ang) * c.rad, bottom = c.hook - LOAD_BOTTOM[c.kind];
+    for (const b of stat) if (b[1] < bottom + 0.5 && b[1] + b[4] > bottom + 0.02 && obbHitsBox({ x, z, h: c.yaw || 0, hl: half[1], hw: half[0] }, b)) { out.push(`crane${c.i} load (${c.kind}) hits static box [${b.slice(0, 6).map((v) => v.toFixed(1)).join(",")}]`); break; }
+  }
+  return out;
+}
+window.__site = {
+  SIM, SCENES, ctl, cam, knobs, turnKnob, toggleRain, initScene, audit, simulate, env: ENV, dustAlpha, obbHitsObb, obbHitsBox, laneAt,
+  probe() { return { wet: wetUniforms[0].uWet.value, halo: haloMat.uniforms.uPower.value, spot: SIM.S.spots[0].light.intensity, glow: GLOW.color.r, sky: sky.uniforms.uTop.value.getHexString() }; }, setDay(i) { ctl.day = i; syncKnobs(); },
+  advance(seconds, step = 1 / 30) { for (let t = 0; t < seconds; t += step) simulate(step * SIM.speed, step); drawAll(); },
+  tick(real = 1 / 30, n = 1) { for (let i = 0; i < n; i++) update(real, performance.now()); },   // fast-forward the per-frame logic without drawing
+  knobScreen(i) { const r = canvas.getBoundingClientRect(), k = knobs[i].g.position; _v.set(k.x, k.y + 0.95, k.z).project(camera); return { x: r.left + ((_v.x + 1) / 2) * r.width, y: r.top + ((1 - _v.y) / 2) * r.height }; },
+  stats() { return { ...renderer.info.render, instances: Object.values(R).reduce((n, p) => n + p.im.count, 0) + SCENES.reduce((n, s) => n + s.group.children.filter((c) => c.isInstancedMesh).reduce((m, c) => m + c.count, 0), 0), quality }; },
+};
+resize(); cam.dist = cam.tDist = fitDist(); initScene(0); syncKnobs(); applyEnvironment(SIM.tod, 0, 0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

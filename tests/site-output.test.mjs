@@ -35,8 +35,20 @@ test("summary omits large bodies and deduplicated inputs preserve normalized tex
     assert.equal(run.raw, undefined);
     assert.equal(run.changes, undefined);
     assert.equal(run.billing, undefined);
+    assert.equal(run.verification, undefined);
     const original = catalog.runs.find((item) => item.id === run.id),
       raw = JSON.parse(outputs.get(run.rawHref));
+    if (original.verification) {
+      const topic = JSON.parse(outputs.get(run.detailsHref));
+      const record = JSON.parse(
+        outputs.get(`assets/generated/records/${run.id}.json`),
+      );
+      assert.deepEqual(
+        topic.runs.find((item) => item.id === run.id).verification,
+        original.verification,
+      );
+      assert.deepEqual(record.runs[0].verification, original.verification);
+    }
     assert.equal(run.score.status, original.score.status);
     assert.equal(run.score.total, original.score.total);
     assert.equal(run.score.rubricVersion, original.score.rubricVersion);

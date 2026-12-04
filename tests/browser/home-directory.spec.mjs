@@ -109,7 +109,7 @@ test("homepage covers pick the variant that matches the displayed size", async (
   await expect(grid).toHaveAttribute("sizes", /610px/);
   expect(await grid.evaluate((img) => img.currentSrc)).toMatch(/-960\.webp$/);
 
-  await page.goto("./?group=runs&view=list");
+  await page.goto("./?group=runs&view=list&track=visual");
   const ledger = page.locator("#project-grid .run-card-screenshot img").first();
   await expect(ledger).toHaveAttribute("sizes", /88px/);
   // 新封面可能是竖图裁切，最小规格为 480w；横图仍从 240w 开始。

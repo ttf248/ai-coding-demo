@@ -1,0 +1,1146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>奇幻地图生成器</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #efe6cf; --panel: #fbf6e6; --ink: #3b2f22; --muted: #7a6a55;
+    --line: #cdbd98; --accent: #8a5a2b; --danger: #b42318;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; max-width: 100%; }
+  body {
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+  header { padding: 12px 16px 2px; max-width: 1500px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px;
+    padding: 10px 16px 24px; max-width: 1500px; margin: 0 auto;
+  }
+  .stage { min-width: 0; display: grid; gap: 8px; align-content: start; }
+  .canvas-wrap { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #e9dcb8; }
+  #view {
+    display: block; width: 100%; height: clamp(280px, 62vh, 640px);
+    touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+  }
+  #view.brush { cursor: crosshair; }
+  .legend {
+    list-style: none; margin: 0; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px;
+  }
+  .legend li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i { display: inline-block; width: 18px; height: 12px; border: 1px solid var(--ink); border-radius: 2px; }
+  .legend i.river { height: 4px; border: 0; border-radius: 2px; background: #3f7fa3; }
+  .legend i.town { width: 10px; height: 10px; border-radius: 50%; background: #b3261e; }
+  .side { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+  button {
+    font: inherit; font-size: 14px; min-height: 36px; padding: 6px 12px; border-radius: 8px;
+    border: 1px solid var(--line); background: #fffdf5; color: var(--ink); cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .field { display: grid; gap: 4px; margin: 8px 0; }
+  .field label { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+  .field output { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .field input[type="text"] {
+    width: 100%; min-width: 0; min-height: 36px; padding: 6px 8px; border: 1px solid var(--line);
+    border-radius: 8px; font: inherit; background: #fffdf5; color: var(--ink);
+  }
+  .field input[type="range"] { width: 100%; }
+  .inline { display: flex; gap: 6px; }
+  .inline button { flex: none; white-space: nowrap; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .segmented { display: flex; }
+  .segmented button { flex: 1; border-radius: 0; margin-left: -1px; }
+  .segmented button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+  .segmented button:last-child { border-radius: 0 8px 8px 0; }
+  .segmented button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
+  .check input { width: 18px; height: 18px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0; }
+  .error-text { color: var(--danger); font-size: 13px; min-height: 1.2em; margin: 2px 0 0; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+  details ol { margin: 8px 0 0; padding-left: 20px; font-size: 13px; }
+  details li { margin: 4px 0; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr); padding: 8px 10px 20px; }
+    header { padding: 10px 10px 2px; }
+    button { min-height: 40px; }
+    #view { height: min(50vh, 80vw); }
+  }
+</style>
+  <script src="../../../../assets/analytics.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>奇幻地图生成器</h1>
+  <p>手绘风格的程序化岛屿地图：同一种子生成同一张地图；用画笔升高或降低地形，海岸、湖泊与河流随之更新。</p>
+</header>
+<main>
+  <section class="stage">
+    <div class="canvas-wrap">
+      <canvas id="view" role="img" aria-label="奇幻岛屿地图画布"></canvas>
+    </div>
+    <ul class="legend" aria-label="图例">
+      <li><i style="background:#b7d2d6"></i>海洋</li>
+      <li><i style="background:#e9d8a6"></i>海岸</li>
+      <li><i style="background:#cfd8a0"></i>平原</li>
+      <li><i style="background:#9db87a"></i>森林</li>
+      <li><i style="background:#b8a88a"></i>山脉</li>
+      <li><i class="river"></i>河流 / 湖泊</li>
+      <li><i class="town"></i>城镇</li>
+    </ul>
+  </section>
+  <aside class="side">
+    <section class="panel">
+      <h2>生成</h2>
+      <div class="field">
+        <label for="seed">种子</label>
+        <div class="inline">
+          <input id="seed" type="text" value="dragon-isle" maxlength="40" autocomplete="off" spellcheck="false">
+          <button id="random" type="button">随机</button>
+        </div>
+        <p class="error-text" id="seedError" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="sea">海平面 <output id="seaOut">0.50</output></label>
+        <input id="sea" type="range" min="0.25" max="0.7" step="0.01" value="0.5">
+      </div>
+      <div class="field">
+        <label for="rough">地形粗糙度 <output id="roughOut">0.50</output></label>
+        <input id="rough" type="range" min="0" max="1" step="0.05" value="0.5">
+      </div>
+      <div class="row">
+        <button id="generate" type="button" class="primary">生成地图</button>
+        <button id="reset" type="button">重置</button>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>画笔与视图</h2>
+      <div class="segmented" role="group" aria-label="拖动模式">
+        <button type="button" data-mode="pan" aria-pressed="true">平移</button>
+        <button type="button" data-mode="raise" aria-pressed="false">升高</button>
+        <button type="button" data-mode="lower" aria-pressed="false">降低</button>
+      </div>
+      <div class="field">
+        <label for="radius">画笔半径 <output id="radiusOut">6</output></label>
+        <input id="radius" type="range" min="2" max="20" step="1" value="6">
+      </div>
+      <div class="field">
+        <label for="strength">画笔强度 <output id="strengthOut">0.06</output></label>
+        <input id="strength" type="range" min="0.01" max="0.2" step="0.01" value="0.06">
+      </div>
+      <div class="row">
+        <button id="zoomIn" type="button">放大</button>
+        <button id="zoomOut" type="button">缩小</button>
+        <button id="fit" type="button">适应</button>
+      </div>
+      <label class="check"><input id="towns" type="checkbox" checked> 显示城镇标签</label>
+      <div class="row">
+        <button id="export" type="button" class="primary">导出 PNG</button>
+      </div>
+      <p class="hint" id="exportStatus" role="status"></p>
+    </section>
+    <section class="panel">
+      <h2>地图信息</h2>
+      <p class="hint" id="info"></p>
+    </section>
+    <details class="panel">
+      <summary>操作说明</summary>
+      <ol>
+        <li>生成：输入种子后点击“生成地图”；相同种子与参数总是得到相同的地图。“随机”会换一个种子。</li>
+        <li>海平面与粗糙度：拖动滑块即重新生成；海平面越高陆地越少，粗糙度越高地形越碎。</li>
+        <li>画笔：选择“升高”或“降低”后在地图上拖动涂抹；“平移”模式下拖动用于移动视图。</li>
+        <li>缩放：滚轮或双指捏合以指针为中心缩放，也可使用“放大 / 缩小 / 适应”。</li>
+        <li>河流从高处沿地势下降流入海洋或湖泊；挖出洼地会形成湖泊，抬高地形会改道。</li>
+        <li>导出：点击“导出 PNG”下载当前地图（包含当前地形与已显示的城镇标签）。</li>
+        <li>重置：恢复默认种子、参数与视图，并丢弃所有画笔修改。</li>
+      </ol>
+    </details>
+  </aside>
+</main>
+<script>
+(() => {
+  'use strict';
+
+  const W = 240, H = 160, CELL = 4; // 地形格数与每格像素
+  const MAP_W = W * CELL, MAP_H = H * CELL;
+  const INK = '#4a3b2c';
+  const DX = [1, -1, 0, 0, 1, 1, -1, -1];
+  const DY = [0, 0, 1, -1, 1, -1, 1, -1];
+  const DEFAULTS = { seed: 'dragon-isle', sea: 0.5, rough: 0.5, mode: 'pan', radius: 6, strength: 0.06, towns: true };
+
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('view');
+  // 两个画布都固定使用 CPU 光栅化（willReadFrequently）：纹理逐像素写入、频繁重绘，
+  // 固定光栅化路径可保证同一种子在不同帧、不同设备上得到逐像素一致的结果。
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const map = document.createElement('canvas'); // 离屏地图纹理：平移缩放只需一次 drawImage
+  map.width = MAP_W;
+  map.height = MAP_H;
+  const mctx = map.getContext('2d', { willReadFrequently: true });
+
+  const height = new Float32Array(W * H);
+  const moisture = new Float32Array(W * H);
+  const filled = new Float32Array(W * H); // 填洼后的高度
+  const parent = new Int32Array(W * H); // 填洼时的来路（指向更低或等高的格）
+  const lake = new Uint8Array(W * H);
+  let rivers = [];
+  let lakeCount = 0;
+  let towns = [];
+  let townNames = [];
+  const params = { ...DEFAULTS };
+  const view = { scale: 1, ox: 0, oy: 0, fit: 1 };
+  const pointer = { x: 0, y: 0, inside: false };
+
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const clamp01 = (v) => clamp(v, 0, 1);
+  const smooth = (t) => {
+    const x = clamp01(t);
+    return x * x * (3 - 2 * x);
+  };
+
+  /* ---------- 确定性随机与噪声 ---------- */
+
+  function xmur3(str) {
+    let h = 1779033703 ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+      h = (h << 13) | (h >>> 19);
+    }
+    return () => {
+      h = Math.imul(h ^ (h >>> 16), 2246822507);
+      h = Math.imul(h ^ (h >>> 13), 3266489909);
+      return (h ^= h >>> 16) >>> 0;
+    };
+  }
+
+  function mulberry32(seed) {
+    let a = seed | 0;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /** 带置换表的二维值噪声，返回 [0,1)。 */
+  function makeNoise(rand) {
+    const p = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) p[i] = i;
+    for (let i = 255; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const t = p[i];
+      p[i] = p[j];
+      p[j] = t;
+    }
+    const perm = new Uint8Array(512);
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+    const values = new Float32Array(256);
+    for (let i = 0; i < 256; i++) values[i] = rand();
+    const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+    const at = (ix, iy) => values[perm[(ix & 255) + perm[iy & 255]]];
+    return (x, y) => {
+      const x0 = Math.floor(x), y0 = Math.floor(y);
+      const tx = fade(x - x0), ty = fade(y - y0);
+      const a = at(x0, y0), b = at(x0 + 1, y0), c = at(x0, y0 + 1), d = at(x0 + 1, y0 + 1);
+      return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+    };
+  }
+
+  function fbm(noise, x, y, octaves, persistence) {
+    let amplitude = 1, frequency = 1, sum = 0, norm = 0;
+    for (let o = 0; o < octaves; o++) {
+      sum += amplitude * noise(x * frequency, y * frequency);
+      norm += amplitude;
+      amplitude *= persistence;
+      frequency *= 2.03;
+    }
+    return sum / norm;
+  }
+
+  /* ---------- 地形生成 ---------- */
+
+  function makeTownNames(rand) {
+    const start = ['Ar', 'Bel', 'Cor', 'Dun', 'El', 'Fal', 'Gar', 'Hal', 'Is', 'Kor', 'Lor', 'Mar', 'Nor', 'Os', 'Per', 'Rav', 'Sil', 'Thal', 'Ur', 'Val', 'Wyn', 'Zor'];
+    const middle = ['a', 'e', 'i', 'o', 'u', 'an', 'en', 'or', 'il', 'ar', 'eth', 'ia'];
+    const end = ['hold', 'wick', 'ford', 'haven', 'mere', 'stead', 'gate', 'port', 'fell', 'dale', 'brook', 'crest'];
+    const pick = (list) => list[Math.floor(rand() * list.length)];
+    const names = new Set();
+    for (let guard = 0; names.size < 5 && guard < 200; guard++) {
+      names.add(pick(start) + (rand() < 0.6 ? pick(middle) : '') + pick(end));
+    }
+    return [...names];
+  }
+
+  /** 由种子与参数生成高度场与湿度场。相同输入必然得到相同结果。 */
+  function generate() {
+    const rand = mulberry32(xmur3(params.seed)());
+    const noiseA = makeNoise(rand);
+    const noiseB = makeNoise(rand);
+    const noiseC = makeNoise(rand);
+    const octaves = 3 + Math.round(params.rough * 4);
+    const persistence = 0.42 + params.rough * 0.2;
+    const contrast = 1.6 + params.rough * 1.4;
+    const frequency = 3 + params.rough * 1.6;
+    const offX = rand() * 64;
+    const offY = rand() * 64;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const u = x / H, v = y / H; // 以高度方向为单位的等比坐标
+        const nx = (x / W - 0.5) * 2, ny = (y / H - 0.5) * 2;
+        const n = fbm(noiseA, offX + u * frequency, offY + v * frequency, octaves, persistence);
+        // 岛屿轮廓：中心高、四周低的椭圆剖面，叠加噪声使海岸线不规则；地图边缘必然低于海平面
+        const wobble = (fbm(noiseC, offX + u * 2.2, offY + v * 2.2, 3, 0.5) - 0.5) * 0.6;
+        const dRaw = Math.sqrt(nx * nx + ny * ny);
+        const d = dRaw + wobble;
+        // 外圈强制压到海平面以下，保证地图四周始终是海洋
+        const edge = smooth((dRaw - 0.8) / 0.2) * 0.6;
+        height[y * W + x] = clamp01(0.5 + (0.58 - d) * 0.6 + (n - 0.5) * contrast - edge);
+        moisture[y * W + x] = fbm(noiseB, offX + 31.7 + u * 4.2, offY + 17.3 + v * 4.2, 4, 0.55);
+      }
+    }
+    townNames = makeTownNames(rand);
+    refresh();
+  }
+
+  /* ---------- 水系：填洼、湖泊与河流 ---------- */
+
+  class MinHeap {
+    constructor(capacity) {
+      this.keys = new Float64Array(capacity);
+      this.values = new Int32Array(capacity);
+      this.size = 0;
+    }
+    push(key, value) {
+      const { keys, values } = this;
+      let i = this.size++;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (keys[p] <= key) break;
+        keys[i] = keys[p];
+        values[i] = values[p];
+        i = p;
+      }
+      keys[i] = key;
+      values[i] = value;
+    }
+    pop() {
+      const { keys, values } = this;
+      const top = values[0];
+      const n = --this.size;
+      if (n > 0) {
+        const key = keys[n], value = values[n];
+        let i = 0;
+        for (;;) {
+          let child = 2 * i + 1;
+          if (child >= n) break;
+          if (child + 1 < n && keys[child + 1] < keys[child]) child++;
+          if (keys[child] >= key) break;
+          keys[i] = keys[child];
+          values[i] = values[child];
+          i = child;
+        }
+        keys[i] = key;
+        values[i] = value;
+      }
+      return top;
+    }
+  }
+
+  /**
+   * 优先级洪泛填洼：以所有海洋格为源向内陆扩展，得到每格"不下降的出流高度" filled 与来路 parent。
+   * 洼地中被抬高的格即湖泊；沿 parent 走必然到达海洋，因此河流不会停在半路或翻越山峰。
+   */
+  function computeWater() {
+    const sea = params.sea;
+    filled.set(height);
+    parent.fill(-1);
+    lake.fill(0);
+    const closed = new Uint8Array(W * H);
+    const heap = new MinHeap(W * H);
+    for (let i = 0; i < W * H; i++) {
+      if (height[i] < sea) {
+        closed[i] = 1;
+        heap.push(height[i], i);
+      }
+    }
+    while (heap.size > 0) {
+      const level = heap.keys[0];
+      const c = heap.pop();
+      const cx = c % W, cy = (c / W) | 0;
+      for (let k = 0; k < 8; k++) {
+        const nx = cx + DX[k], ny = cy + DY[k];
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const n = ny * W + nx;
+        if (closed[n]) continue;
+        closed[n] = 1;
+        if (height[n] < level) {
+          filled[n] = level;
+          if (level - height[n] > 0.012) lake[n] = 1;
+        }
+        parent[n] = c;
+        heap.push(filled[n], n);
+      }
+    }
+    // 过小的洼地不当作湖泊，避免地图上出现零星水点
+    const seen = new Uint8Array(W * H);
+    lakeCount = 0;
+    for (let i = 0; i < W * H; i++) {
+      if (!lake[i] || seen[i]) continue;
+      const cells = [i];
+      seen[i] = 1;
+      for (let k = 0; k < cells.length; k++) {
+        const cx = cells[k] % W, cy = (cells[k] / W) | 0;
+        for (let d = 0; d < 4; d++) {
+          const nx = cx + DX[d], ny = cy + DY[d];
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const n = ny * W + nx;
+          if (lake[n] && !seen[n]) {
+            seen[n] = 1;
+            cells.push(n);
+          }
+        }
+      }
+      if (cells.length < 6) for (const c of cells) lake[c] = 0;
+      else lakeCount++;
+    }
+  }
+
+  /** 从高处取源头，沿填洼后的地势下降，直到海洋或湖泊。 */
+  function computeRivers() {
+    rivers = [];
+    const sea = params.sea;
+    let maxHeight = 0;
+    for (let i = 0; i < W * H; i++) {
+      if (height[i] >= sea && !lake[i] && height[i] > maxHeight) maxHeight = height[i];
+    }
+    const threshold = sea + (maxHeight - sea) * 0.5;
+    const candidates = [];
+    for (let i = 0; i < W * H; i++) {
+      if (height[i] > threshold && !lake[i]) candidates.push(i);
+    }
+    candidates.sort((a, b) => height[b] - height[a]);
+    const sources = [];
+    for (const c of candidates) {
+      const x = c % W, y = (c / W) | 0;
+      if (sources.every((s) => Math.hypot((s % W) - x, ((s / W) | 0) - y) > 26)) sources.push(c);
+      if (sources.length >= 7) break;
+    }
+    for (const source of sources) {
+      const points = [];
+      const visited = new Set();
+      let c = source;
+      for (let step = 0; step < 4000; step++) {
+        points.push([(c % W) + 0.5, ((c / W) | 0) + 0.5]);
+        visited.add(c);
+        if (height[c] < sea || lake[c]) break; // 到达海洋或内陆水体
+        let next = -1, best = Infinity;
+        const cx = c % W, cy = (c / W) | 0;
+        for (let k = 0; k < 8; k++) {
+          const nx = cx + DX[k], ny = cy + DY[k];
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const n = ny * W + nx;
+          if (visited.has(n) || filled[n] > filled[c] + 1e-6) continue;
+          const score = filled[n] + (k >= 4 ? 0.0004 : 0); // 轻微偏好正交方向
+          if (score < best) {
+            best = score;
+            next = n;
+          }
+        }
+        if (next < 0) {
+          const p = parent[c];
+          if (p >= 0 && !visited.has(p)) next = p;
+          else break;
+        }
+        c = next;
+      }
+      if (points.length >= 8) rivers.push(points);
+    }
+  }
+
+  /** 城镇：偏好沿海、平原与河流附近，保持间距；名称由种子决定。 */
+  function computeTowns() {
+    towns = [];
+    const sea = params.sea;
+    const nearRiver = new Uint8Array(W * H);
+    for (const points of rivers) {
+      for (const [px, py] of points) {
+        const cx = px | 0, cy = py | 0;
+        for (let dy = -3; dy <= 3; dy++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const x = cx + dx, y = cy + dy;
+            if (x >= 0 && y >= 0 && x < W && y < H) nearRiver[y * W + x] = 1;
+          }
+        }
+      }
+    }
+    const rand = mulberry32(xmur3(params.seed + ':towns')());
+    const candidates = [];
+    for (let y = 6; y < H - 6; y += 2) {
+      for (let x = 6; x < W - 6; x += 2) {
+        const i = y * W + x;
+        const h = height[i];
+        if (h < sea + 0.006 || lake[i]) continue;
+        const e = (h - sea) / Math.max(1e-6, 1 - sea);
+        if (e > 0.5) continue;
+        let score = rand();
+        if (e < 0.07) score += 0.35;
+        if (nearRiver[i]) score += 0.3;
+        candidates.push([score, x, y]);
+      }
+    }
+    candidates.sort((a, b) => b[0] - a[0]);
+    for (const [, x, y] of candidates) {
+      if (towns.length >= townNames.length) break;
+      if (towns.every((t) => Math.hypot(t.x - x, t.y - y) > 30)) {
+        towns.push({ x: x + 0.5, y: y + 0.5, name: townNames[towns.length] });
+      }
+    }
+  }
+
+  /** 地形变化后重算水系、城镇并重绘。 */
+  function refresh() {
+    computeWater();
+    computeRivers();
+    computeTowns();
+    renderMap();
+    draw();
+    updateInfo();
+  }
+
+  /* ---------- 绘制地图纹理 ---------- */
+
+  function hash2(x, y) {
+    let h = (x * 374761393 + y * 668265263) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  function drawTree(c, x, y) {
+    c.beginPath();
+    c.moveTo(x, y - 6.5);
+    c.lineTo(x + 4.2, y + 2);
+    c.lineTo(x - 4.2, y + 2);
+    c.closePath();
+    c.fillStyle = '#6f9a5b';
+    c.fill();
+    c.lineWidth = 0.7;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(x, y + 2);
+    c.lineTo(x, y + 4.4);
+    c.stroke();
+  }
+
+  function drawPeak(c, x, y, snow) {
+    c.beginPath();
+    c.moveTo(x - 6.5, y + 4.5);
+    c.lineTo(x, y - 5.5);
+    c.lineTo(x + 6.5, y + 4.5);
+    c.fillStyle = '#cbbba0';
+    c.fill();
+    c.lineWidth = 0.9;
+    c.lineJoin = 'round';
+    c.stroke();
+    c.beginPath();
+    c.moveTo(x, y - 5.5);
+    c.lineTo(x + 1.8, y + 4.5);
+    c.moveTo(x + 3, y - 0.5);
+    c.lineTo(x + 4.6, y + 4.5);
+    c.stroke();
+    if (snow) {
+      c.beginPath();
+      c.moveTo(x - 2.4, y - 2.6);
+      c.lineTo(x, y - 5.5);
+      c.lineTo(x + 2.4, y - 2.6);
+      c.lineTo(x + 0.8, y - 3.4);
+      c.lineTo(x - 0.7, y - 2.9);
+      c.closePath();
+      c.fillStyle = '#fbf8ef';
+      c.fill();
+      c.stroke();
+    }
+  }
+
+  function renderMap() {
+    const sea = params.sea;
+    // 每次都从同一份画布状态开始：否则上一次渲染遗留的线帽、连接样式会让首帧与后续帧出现像素级差异
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.globalAlpha = 1;
+    mctx.globalCompositeOperation = 'source-over';
+    mctx.lineCap = 'butt';
+    mctx.lineJoin = 'miter';
+    mctx.lineWidth = 1;
+    mctx.strokeStyle = '#000000';
+    mctx.fillStyle = '#000000';
+    mctx.font = '10px sans-serif';
+    mctx.textAlign = 'start';
+    mctx.textBaseline = 'alphabetic';
+    // 陆地参考高度取 95 分位，使山脉阈值不随单个极值抖动
+    const samples = [];
+    for (let i = 0; i < W * H; i += 3) if (height[i] >= sea && !lake[i]) samples.push(height[i]);
+    samples.sort((a, b) => a - b);
+    const reference = samples.length ? samples[Math.floor(samples.length * 0.95)] : sea + 0.3;
+    const span = Math.max(0.08, reference - sea);
+
+    // 西北向光照的晕渲强度（每格一个值，绘制时同样双线性插值）
+    const shade = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const gx = height[y * W + Math.min(W - 1, x + 1)] - height[y * W + Math.max(0, x - 1)];
+        const gy = height[Math.min(H - 1, y + 1) * W + x] - height[Math.max(0, y - 1) * W + x];
+        shade[i] = clamp(0.5 + (gx + gy) * 7, 0, 1);
+      }
+    }
+
+    const image = mctx.createImageData(MAP_W, MAP_H);
+    const data = image.data;
+    const mask = new Uint8Array(MAP_W * MAP_H); // 0 水域，1 陆地
+    for (let py = 0; py < MAP_H; py++) {
+      const fy = py / CELL - 0.5;
+      const y0 = Math.floor(fy), ty = fy - y0;
+      const ya = clamp(y0, 0, H - 1) * W, yb = clamp(y0 + 1, 0, H - 1) * W;
+      for (let px = 0; px < MAP_W; px++) {
+        const fx = px / CELL - 0.5;
+        const x0 = Math.floor(fx), tx = fx - x0;
+        const xa = clamp(x0, 0, W - 1), xb = clamp(x0 + 1, 0, W - 1);
+        // 双线性采样高度：海岸线与地貌边界按像素平滑，而不是按格锯齿
+        const h =
+          (height[ya + xa] * (1 - tx) + height[ya + xb] * tx) * (1 - ty) +
+          (height[yb + xa] * (1 - tx) + height[yb + xb] * tx) * ty;
+        // 湖泊指示量同样插值：湖岸是平滑曲线而不是方格
+        const lk =
+          (lake[ya + xa] * (1 - tx) + lake[ya + xb] * tx) * (1 - ty) +
+          (lake[yb + xa] * (1 - tx) + lake[yb + xb] * tx) * ty;
+        const ci = (ty < 0.5 ? ya : yb) + (tx < 0.5 ? xa : xb);
+        const p = py * MAP_W + px;
+        let r, g, b;
+        if (h < sea || lk > 0.5) {
+          mask[p] = 0;
+          const depth = lk > 0.5 ? 0.3 + Math.min(0.6, (lk - 0.5) * 2) : Math.min(1, (sea - h) / Math.max(0.05, sea));
+          r = 205 - 60 * depth;
+          g = 224 - 42 * depth;
+          b = 222 - 30 * depth;
+        } else {
+          mask[p] = 1;
+          const e = (h - sea) / span;
+          if (e < 0.05) {
+            r = 233; g = 216; b = 166; // 海岸
+          } else if (e > 0.7) {
+            if (e > 1.02) { r = 246; g = 242; b = 232; } else { r = 186; g = 170; b = 140; } // 山脉与雪线
+          } else {
+            const f = smooth((moisture[ci] - 0.47) / 0.1); // 0 平原 → 1 森林
+            r = 207 - 50 * f;
+            g = 216 - 32 * f;
+            b = 160 - 38 * f;
+          }
+          const k =
+            0.86 +
+            0.3 * ((shade[ya + xa] * (1 - tx) + shade[ya + xb] * tx) * (1 - ty) + (shade[yb + xa] * (1 - tx) + shade[yb + xb] * tx) * ty);
+          r *= k;
+          g *= k;
+          b *= k;
+        }
+        const grain = (hash2(px, py) & 7) - 3; // 纸张颗粒
+        const o = p * 4;
+        data[o] = r + grain;
+        data[o + 1] = g + grain;
+        data[o + 2] = b + grain;
+        data[o + 3] = 255;
+      }
+    }
+    // 海岸与湖岸墨线：陆水交界处描一像素墨线
+    for (let py = 1; py < MAP_H; py++) {
+      for (let px = 1; px < MAP_W; px++) {
+        const p = py * MAP_W + px;
+        if (mask[p] !== mask[p - 1] || mask[p] !== mask[p - MAP_W]) {
+          const o = p * 4;
+          data[o] = 74;
+          data[o + 1] = 59;
+          data[o + 2] = 44;
+        }
+      }
+    }
+    mctx.putImageData(image, 0, 0);
+
+    // 海浪
+    mctx.strokeStyle = 'rgba(74,110,128,0.55)';
+    mctx.lineWidth = 1;
+    mctx.lineCap = 'round';
+    for (let cy = 3; cy < H - 2; cy += 6) {
+      for (let cx = 3; cx < W - 2; cx += 7) {
+        const j = hash2(cx, cy);
+        const x = cx + (j % 5), y = cy + ((j >>> 3) % 4);
+        const i = y * W + x;
+        if (height[i] < sea - 0.06 && !lake[i]) {
+          const px = x * CELL, py = y * CELL;
+          mctx.beginPath();
+          mctx.moveTo(px - 5, py);
+          mctx.quadraticCurveTo(px - 2.5, py - 3, px, py);
+          mctx.quadraticCurveTo(px + 2.5, py + 3, px + 5, py);
+          mctx.stroke();
+        }
+      }
+    }
+
+    // 河流：越往下游越宽
+    mctx.lineCap = 'round';
+    mctx.lineJoin = 'round';
+    mctx.strokeStyle = '#3f7fa3';
+    for (const points of rivers) {
+      mctx.lineWidth = 1.3 + Math.min(2.6, points.length / 40);
+      mctx.beginPath();
+      mctx.moveTo(points[0][0] * CELL, points[0][1] * CELL);
+      for (let k = 1; k < points.length - 1; k++) {
+        const mx = (points[k][0] + points[k + 1][0]) / 2, my = (points[k][1] + points[k + 1][1]) / 2;
+        mctx.quadraticCurveTo(points[k][0] * CELL, points[k][1] * CELL, mx * CELL, my * CELL);
+      }
+      const last = points[points.length - 1];
+      mctx.lineTo(last[0] * CELL, last[1] * CELL);
+      mctx.stroke();
+    }
+
+    // 树木与山峰：按格网抖动摆放，位置只取决于坐标，因此同一地形总是得到同样的点缀
+    mctx.strokeStyle = INK;
+    for (let cy = 2; cy < H - 2; cy += 2) {
+      for (let cx = 2; cx < W - 2; cx += 2) {
+        const j = hash2(cx, cy);
+        const x = cx + (j % 3), y = cy + ((j >>> 4) % 3);
+        const i = y * W + x;
+        const h = height[i];
+        if (h < sea || lake[i]) continue;
+        const e = (h - sea) / span;
+        if (e > 0.7) {
+          if (j % 3 === 0) drawPeak(mctx, x * CELL, y * CELL, e > 1.02);
+        } else if (e > 0.06 && moisture[i] > 0.54 && j % 4 !== 0) {
+          drawTree(mctx, x * CELL, y * CELL);
+        }
+      }
+    }
+
+    // 城镇
+    for (const town of towns) {
+      const px = town.x * CELL, py = town.y * CELL;
+      mctx.beginPath();
+      mctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      mctx.fillStyle = '#b3261e';
+      mctx.fill();
+      mctx.lineWidth = 1.5;
+      mctx.strokeStyle = INK;
+      mctx.stroke();
+      if (params.towns) {
+        mctx.font = 'italic bold 15px Georgia, "Times New Roman", serif';
+        mctx.textAlign = 'center';
+        mctx.textBaseline = 'bottom';
+        mctx.lineWidth = 4;
+        mctx.lineJoin = 'round';
+        mctx.strokeStyle = 'rgba(251,246,230,0.9)';
+        mctx.strokeText(town.name, px, py - 7);
+        mctx.fillStyle = INK;
+        mctx.fillText(town.name, px, py - 7);
+      }
+    }
+
+    // 标题、罗盘与图框
+    mctx.textAlign = 'left';
+    mctx.textBaseline = 'alphabetic';
+    mctx.font = 'italic bold 22px Georgia, "Times New Roman", serif';
+    mctx.lineWidth = 4;
+    mctx.lineJoin = 'round';
+    mctx.strokeStyle = 'rgba(251,246,230,0.85)';
+    const title = params.seed.slice(0, 28);
+    mctx.strokeText(title, 26, 46);
+    mctx.fillStyle = INK;
+    mctx.fillText(title, 26, 46);
+    mctx.beginPath();
+    mctx.moveTo(26, 54);
+    mctx.lineTo(26 + Math.min(300, mctx.measureText(title).width), 54);
+    mctx.lineWidth = 1.2;
+    mctx.strokeStyle = INK;
+    mctx.stroke();
+
+    const cx = MAP_W - 56, cy = MAP_H - 56;
+    mctx.beginPath();
+    mctx.arc(cx, cy, 26, 0, Math.PI * 2);
+    mctx.fillStyle = 'rgba(251,246,230,0.7)';
+    mctx.fill();
+    mctx.stroke();
+    mctx.beginPath();
+    mctx.moveTo(cx, cy - 22);
+    mctx.lineTo(cx + 7, cy);
+    mctx.lineTo(cx, cy + 22);
+    mctx.lineTo(cx - 7, cy);
+    mctx.closePath();
+    mctx.stroke();
+    mctx.beginPath();
+    mctx.moveTo(cx, cy - 22);
+    mctx.lineTo(cx + 7, cy);
+    mctx.lineTo(cx - 7, cy);
+    mctx.closePath();
+    mctx.fillStyle = INK;
+    mctx.fill();
+    mctx.font = 'bold 13px Georgia, serif';
+    mctx.textAlign = 'center';
+    mctx.fillText('N', cx, cy - 30);
+
+    mctx.lineWidth = 3;
+    mctx.strokeStyle = INK;
+    mctx.strokeRect(5, 5, MAP_W - 10, MAP_H - 10);
+    mctx.lineWidth = 1;
+    mctx.strokeRect(10, 10, MAP_W - 20, MAP_H - 20);
+  }
+
+  /* ---------- 视图 ---------- */
+
+  function fitView() {
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (!cw || !ch) return;
+    view.fit = Math.min(cw / MAP_W, ch / MAP_H) * 0.98;
+    view.scale = view.fit;
+    view.ox = (cw - MAP_W * view.scale) / 2;
+    view.oy = (ch - MAP_H * view.scale) / 2;
+  }
+
+  function clampView() {
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    const mw = MAP_W * view.scale, mh = MAP_H * view.scale;
+    view.ox = mw <= cw ? (cw - mw) / 2 : clamp(view.ox, cw - mw - 24, 24);
+    view.oy = mh <= ch ? (ch - mh) / 2 : clamp(view.oy, ch - mh - 24, 24);
+  }
+
+  /** 以屏幕点 (px, py) 为中心缩放，地图上该点保持不动。 */
+  function zoomAt(px, py, factor) {
+    const next = clamp(view.scale * factor, view.fit * 0.9, view.fit * 10);
+    const ratio = next / view.scale;
+    view.ox = px - (px - view.ox) * ratio;
+    view.oy = py - (py - view.oy) * ratio;
+    view.scale = next;
+    clampView();
+    draw();
+    updateInfo();
+  }
+
+  function draw() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (!cw || !ch) return;
+    const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#e9dcb8';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.imageSmoothingEnabled = view.scale < 2.5;
+    ctx.drawImage(map, view.ox, view.oy, MAP_W * view.scale, MAP_H * view.scale);
+    if (params.mode !== 'pan' && pointer.inside) {
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, Math.max(3, params.radius * CELL * view.scale), 0, Math.PI * 2);
+      ctx.strokeStyle = params.mode === 'raise' ? '#b45309' : '#1d4ed8';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  function updateInfo() {
+    const sea = params.sea;
+    let land = 0;
+    for (let i = 0; i < W * H; i++) if (height[i] >= sea) land++;
+    const percent = Math.round((land / (W * H)) * 100);
+    $('info').textContent =
+      `陆地约 ${percent}% · 河流 ${rivers.length} 条 · 湖泊 ${lakeCount} 个 · 城镇 ${towns.length} 座 · 缩放 ${Math.round((view.scale / view.fit) * 100)}%`;
+  }
+
+  /* ---------- 画笔与指针 ---------- */
+
+  /** 在格坐标 (cx, cy) 处落一笔：按半径衰减地升高或降低高度。 */
+  function applyBrush(cx, cy) {
+    const radius = params.radius;
+    const direction = params.mode === 'raise' ? 1 : -1;
+    const x0 = Math.max(0, Math.floor(cx - radius)), x1 = Math.min(W - 1, Math.ceil(cx + radius));
+    const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(H - 1, Math.ceil(cy + radius));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / radius;
+        if (d >= 1) continue;
+        const falloff = (1 - d * d) * (1 - d * d);
+        const i = y * W + x;
+        height[i] = clamp01(height[i] + direction * params.strength * falloff);
+      }
+    }
+  }
+
+  /** 沿上一笔到当前点的线段连续落笔，快速拖动也不会断。 */
+  function strokeTo(x, y, last) {
+    if (!last) {
+      applyBrush(x, y);
+      return;
+    }
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - last.x, y - last.y) / Math.max(1, params.radius / 3)));
+    for (let s = 1; s <= steps; s++) {
+      applyBrush(last.x + ((x - last.x) * s) / steps, last.y + ((y - last.y) * s) / steps);
+    }
+  }
+
+  const local = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  /** 屏幕坐标 → 地形格坐标（考虑当前平移与缩放）。 */
+  const toCell = (px, py) => ({ x: (px - view.ox) / view.scale / CELL, y: (py - view.oy) / view.scale / CELL });
+
+  const pointers = new Map();
+  let gesture = null;
+  let dirty = false;
+
+  function requestRefresh() {
+    if (dirty) return;
+    dirty = true;
+    requestAnimationFrame(() => {
+      dirty = false;
+      refresh();
+    });
+  }
+
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // 合成事件没有可捕获的指针，忽略即可
+    }
+    const p = local(event);
+    pointers.set(event.pointerId, p);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      gesture = { type: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    } else if (pointers.size === 1) {
+      if (params.mode === 'pan') {
+        gesture = { type: 'pan', x: p.x, y: p.y, ox: view.ox, oy: view.oy };
+      } else {
+        const c = toCell(p.x, p.y);
+        gesture = { type: 'paint', last: c };
+        strokeTo(c.x, c.y, null);
+        requestRefresh();
+      }
+    }
+    event.preventDefault();
+  });
+
+  canvas.addEventListener('pointermove', (event) => {
+    const p = local(event);
+    pointer.x = p.x;
+    pointer.y = p.y;
+    pointer.inside = true;
+    if (!pointers.has(event.pointerId)) {
+      if (params.mode !== 'pan') draw();
+      return;
+    }
+    pointers.set(event.pointerId, p);
+    if (!gesture) return;
+    if (gesture.type === 'pan') {
+      view.ox = gesture.ox + (p.x - gesture.x);
+      view.oy = gesture.oy + (p.y - gesture.y);
+      clampView();
+      draw();
+    } else if (gesture.type === 'paint') {
+      const c = toCell(p.x, p.y);
+      strokeTo(c.x, c.y, gesture.last);
+      gesture.last = c;
+      requestRefresh();
+    } else if (gesture.type === 'pinch' && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      if (gesture.dist > 0 && dist > 0) {
+        view.ox += mid.x - gesture.mid.x;
+        view.oy += mid.y - gesture.mid.y;
+        zoomAt(mid.x, mid.y, dist / gesture.dist);
+      }
+      gesture.dist = dist;
+      gesture.mid = mid;
+    }
+  });
+
+  function endPointer(event) {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.delete(event.pointerId);
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    if (pointers.size === 0) {
+      const painting = gesture && gesture.type === 'paint';
+      gesture = null;
+      if (painting) refresh(); // 抬笔后做一次完整重算
+    } else if (pointers.size === 1) {
+      const [p] = [...pointers.values()];
+      gesture = params.mode === 'pan' ? { type: 'pan', x: p.x, y: p.y, ox: view.ox, oy: view.oy } : null;
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', () => {
+    pointer.inside = false;
+    if (params.mode !== 'pan') draw();
+  });
+  canvas.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      const p = local(event);
+      zoomAt(p.x, p.y, Math.exp(-event.deltaY * 0.0015));
+    },
+    { passive: false },
+  );
+
+  /* ---------- 控件 ---------- */
+
+  function syncInputs() {
+    $('seed').value = params.seed;
+    $('sea').value = params.sea;
+    $('seaOut').textContent = params.sea.toFixed(2);
+    $('rough').value = params.rough;
+    $('roughOut').textContent = params.rough.toFixed(2);
+    $('radius').value = params.radius;
+    $('radiusOut').textContent = String(params.radius);
+    $('strength').value = params.strength;
+    $('strengthOut').textContent = params.strength.toFixed(2);
+    $('towns').checked = params.towns;
+    for (const button of document.querySelectorAll('[data-mode]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.mode === params.mode));
+    }
+    canvas.classList.toggle('brush', params.mode !== 'pan');
+  }
+
+  function readSeed() {
+    const value = $('seed').value.trim();
+    if (!value) {
+      $('seedError').textContent = '种子不能为空，请输入任意文字。';
+      return false;
+    }
+    $('seedError').textContent = '';
+    params.seed = value;
+    return true;
+  }
+
+  function regenerate() {
+    generate();
+    fitView();
+    draw();
+    updateInfo();
+  }
+
+  $('generate').addEventListener('click', () => {
+    if (readSeed()) regenerate();
+  });
+  $('seed').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && readSeed()) regenerate();
+  });
+  $('random').addEventListener('click', () => {
+    const words = ['ember', 'mist', 'thorn', 'raven', 'silver', 'storm', 'willow', 'cinder', 'frost', 'amber', 'gull', 'moon'];
+    const pick = () => words[Math.floor(Math.random() * words.length)];
+    params.seed = `${pick()}-${pick()}-${Math.floor(Math.random() * 900 + 100)}`;
+    syncInputs();
+    $('seedError').textContent = '';
+    regenerate();
+  });
+  // 海平面只改变分类与水系，保留画笔修改；粗糙度改变噪声本身，需要重新生成
+  $('sea').addEventListener('input', (event) => {
+    params.sea = Number(event.target.value);
+    $('seaOut').textContent = params.sea.toFixed(2);
+    refresh();
+  });
+  $('rough').addEventListener('input', (event) => {
+    params.rough = Number(event.target.value);
+    $('roughOut').textContent = params.rough.toFixed(2);
+    generate();
+  });
+  $('reset').addEventListener('click', () => {
+    Object.assign(params, DEFAULTS);
+    syncInputs();
+    $('seedError').textContent = '';
+    $('exportStatus').textContent = '';
+    regenerate();
+  });
+
+  for (const button of document.querySelectorAll('[data-mode]')) {
+    button.addEventListener('click', () => {
+      params.mode = button.dataset.mode;
+      syncInputs();
+      draw();
+    });
+  }
+  $('radius').addEventListener('input', (event) => {
+    params.radius = Number(event.target.value);
+    $('radiusOut').textContent = String(params.radius);
+  });
+  $('strength').addEventListener('input', (event) => {
+    params.strength = Number(event.target.value);
+    $('strengthOut').textContent = params.strength.toFixed(2);
+  });
+  $('zoomIn').addEventListener('click', () => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1.3));
+  $('zoomOut').addEventListener('click', () => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1 / 1.3));
+  $('fit').addEventListener('click', () => {
+    fitView();
+    draw();
+    updateInfo();
+  });
+  $('towns').addEventListener('change', (event) => {
+    params.towns = event.target.checked;
+    renderMap();
+    draw();
+  });
+
+  function exportPng() {
+    const status = $('exportStatus');
+    map.toBlob((blob) => {
+      if (!blob) {
+        status.textContent = '导出失败：浏览器无法生成 PNG。';
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `fantasy-map-${params.seed.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'map'}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      status.textContent = `已导出 ${MAP_W}×${MAP_H} 像素的 PNG。`;
+    }, 'image/png');
+  }
+  $('export').addEventListener('click', exportPng);
+
+  window.addEventListener('resize', () => {
+    const ratio = view.scale / view.fit;
+    fitView();
+    view.scale = view.fit * ratio;
+    clampView();
+    draw();
+    updateInfo();
+  });
+
+  syncInputs();
+  regenerate();
+})();
+</script>
+</body>
+</html>

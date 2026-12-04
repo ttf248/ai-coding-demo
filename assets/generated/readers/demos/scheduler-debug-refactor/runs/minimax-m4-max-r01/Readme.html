@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f7f9"><script src="../../../../../../analytics.js" defer></script><title>MiniMax M4 · 多模块任务调度器缺陷排查与重构 · AI Coding Demo</title><meta name="description" content="在预置的多模块任务调度器种子仓库中定位并修复 DAG 校验、并发竞态、重试溢出、下游死锁、超时泄漏与持久化安全缺陷，并补充回归测试。主题黑盒套件 9/10 通过，未通过项为套件计时口径问题（见 Readme）。"><meta property="og:title" content="MiniMax M4 · 多模块任务调度器缺陷排查与重构"><meta property="og:description" content="在预置的多模块任务调度器种子仓库中定位并修复 DAG 校验、并发竞态、重试溢出、下游死锁、超时泄漏与持久化安全缺陷，并补充回归测试。主题黑盒套件 9/10 通过，未通过项为套件计时口径问题（见 Readme）。"><meta property="og:type" content="article"><link rel="stylesheet" href="../../../../../../site.css"><link rel="stylesheet" href="../../../../../../document.css"><script src="../../../../../../document.js" defer></script></head><body class="document-page"><a class="skip-link" href="#document-content">跳到正文</a><header class="site-header"><div class="container header-inner"><a class="brand" href="../../../../../../../index.html"><span class="brand-mark">AI</span>CODING / DEMO</a><nav aria-label="主导航"><a href="../../../../../../../index.html#projects">实验目录</a><a href="../../../../../../../compare.html">模型对比</a><a href="../../../../../../../index.html#guides">技术索引</a></nav></div></header><main class="container document-layout"><aside class="document-sidebar" id="document-toc"><details open><summary>本页目录</summary><nav aria-label="文档目录"><a class="toc-level-1" href="#minimax-m4-多模块任务调度器缺陷排查与重构">MiniMax M4 · 多模块任务调度器缺陷排查与重构</a><a class="toc-level-2" href="#原始提示词">原始提示词</a><a class="toc-level-2" href="#运行与复盘">运行与复盘</a><a class="toc-level-3" href="#运行方式">运行方式</a><a class="toc-level-3" href="#排查出的缺陷与修复">排查出的缺陷与修复</a><a class="toc-level-3" href="#结构整理">结构整理</a><a class="toc-level-3" href="#复盘">复盘</a><a class="toc-level-3" href="#黑盒套件未通过项说明">黑盒套件未通过项说明</a><a class="toc-level-2" href="#当前归档信息自动生成">当前归档信息（自动生成）</a><a class="toc-level-3" href="#部署适配记录">部署适配记录</a></nav></details></aside><div><div class="document-actions"><a href="../../../../../../../demos/scheduler-debug-refactor/runs/minimax-m4-max-r01/Readme.md" download>下载 Markdown 原文 ↗</a><a href="../../../../../../../topic.html?id=scheduler-debug-refactor#run-scheduler-debug-refactor--minimax-m4-max-r01">返回主题 →</a><a class="button primary" href="../../../../../../../demos/scheduler-debug-refactor/runs/minimax-m4-max-r01/report.html" target="_blank" rel="noopener">查看验证报告 ↗</a><a class="button" href="../../../../../../../compare.html?left=scheduler-debug-refactor--minimax-m4-max-r01">对比此实验</a></div><section class="document-summary" aria-labelledby="record-summary-title"><h2 id="record-summary-title">实验摘要</h2><p>依据当前归档元数据整理；正文中的历史验证记录保留原有时间与口径。</p><dl><dt>模型 / 档位</dt><dd>MiniMax-M4 · max</dd><dt>任务版本 / 轮次</dt><dd>v1 · 01</dd><dt>实验 / 归档日期</dt><dd>2026-12-04 / 2026-12-04</dd><dt>输入留存</dt><dd>未记录</dd><dt>执行模式</dt><dd>执行模式未记录</dd><dt>工具</dt><dd>Claude Code v2.1.329</dd><dt>工程自动化验证</dt><dd>9/10 通过（90%）· Node.js v22.16.0 (win32)</dd><dt>截图评分</dt><dd>无截图</dd><dt>费用</dt><dd>批次合计 · 金额未记录 · 10 个案例，不拆算单案例</dd><dt>耗时</dt><dd>耗时未记录</dd><dt>人工修改</dt><dd><details><summary>查看 1 条修改记录</summary>维护者为工程报告接入公共统计，去掉 HTML 空行的行尾缩进，并登记源黑盒实测证据。</details></dd></dl><p><a href="../../../../../../../demos/scheduler-debug-refactor/runs/minimax-m4-max-r01/prompt.md">查看完整原始输入 →</a></p></section><article id="document-content" class="document-content"><h1 id="minimax-m4-多模块任务调度器缺陷排查与重构">MiniMax M4 · 多模块任务调度器缺陷排查与重构</h1>
+<h2 id="原始提示词">原始提示词</h2>
+<p>见 <a href="../../../../../../../demos/scheduler-debug-refactor/runs/minimax-m4-max-r01/prompt.md">完整原始输入</a>。种子仓库由 <code>new:demo</code> 复制到本目录 <code>workspace/</code>。</p>
+<h2 id="运行与复盘">运行与复盘</h2>
+<h3 id="运行方式">运行方式</h3>
+<ul>
+<li>入口：<code>workspace/src/index.mjs</code>，公开导出 <code>validateGraph</code>、<code>createScheduler</code>、<code>SnapshotStore</code>（未改动）。</li>
+<li>自带测试：在 <code>workspace/</code> 下执行 <code>node --test tests/*.test.mjs</code>（原有冒烟测试 + 新增 9 项回归，全部通过）。</li>
+<li>主题黑盒套件：<code>npm run eval:demo -- scheduler-debug-refactor--minimax-m4-max-r01</code>（9/10 通过，未通过项见下方&quot;黑盒套件未通过项说明&quot;）。</li>
+</ul>
+<h3 id="排查出的缺陷与修复">排查出的缺陷与修复</h3>
+<table>
+<thead>
+<tr>
+<th>模块</th>
+<th>缺陷</th>
+<th>修复</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dag.mjs</code></td>
+<td>用&quot;已访问集合&quot;判环，菱形依赖被误报为环；未校验未知依赖与重复 ID；就绪任务不按优先级挑选</td>
+<td>改为三色标记（只有当前递归栈上的节点再次出现才算环），报错带环路径；补齐未知依赖与重复 ID 校验；<code>pickNextReady</code> 按 priority 降序、id 字典序选择</td>
+</tr>
+<tr>
+<td><code>queue.mjs</code></td>
+<td>先 <code>await</code> 再给 <code>running</code> 加一，并发调用可同时越过上限</td>
+<td>槽位在同步代码中获取，释放时直接移交给等待者；增加 <code>available</code> 只读属性</td>
+</tr>
+<tr>
+<td><code>retry.mjs</code></td>
+<td><code>maxRetries &gt; 0</code> 时多执行一次；忽略 <code>error.retryable === false</code>；退避不受 <code>maxDelayMs</code> 封顶</td>
+<td>重试次数改为&quot;首次失败后的额外次数&quot;；非重试错误立即终止；延迟严格封顶</td>
+</tr>
+<tr>
+<td><code>scheduler.mjs</code></td>
+<td>上游失败后下游永远 <code>pending</code>，<code>run()</code> 死锁；超时定时器不清理；超时只算普通失败；无优先级语义</td>
+<td>失败 / 超时后把直接与间接下游标记为 <code>skipped</code> 并记录 <code>skippedBy</code>；<code>finally</code> 清理定时器并用 <code>AbortSignal</code> 通知任务；超时以 <code>timed_out</code> 结束且不重试；每次有空闲槽位时重新按优先级挑就绪任务</td>
+</tr>
+<tr>
+<td><code>store.mjs</code></td>
+<td><code>runId</code> 未校验，可路径穿越；不建目录；直接覆盖写入</td>
+<td><code>runId</code> 必须匹配 <code>/^[a-zA-Z0-9_-]{1,80}$/</code>；递归建目录；临时文件 + <code>fsync</code> + <code>rename</code> 原子替换</td>
+</tr>
+</tbody>
+</table>
+<h3 id="结构整理">结构整理</h3>
+<ul>
+<li><code>scheduler.mjs</code> 拆出 <code>runWithTimeout</code>（超时保护）、<code>executeTask</code>（重试与结果归一化）、<code>settle</code>（结算与失败传播）、<code>pump</code>（按优先级填充空闲槽位）四部分，职责单一。</li>
+<li><code>dag.mjs</code> 新增 <code>buildDependents</code> 反向依赖索引，供失败传播使用。</li>
+<li>每次 <code>run()</code> 创建独立的并发闸门与状态，同一调度器实例可安全地并发执行多个任务图。</li>
+</ul>
+<h3 id="复盘">复盘</h3>
+<ul>
+<li>开发中由自带测试与黑盒套件发现并修正的问题：防死锁兜底逻辑最初用 <code>queue.running === 0</code> 判断&quot;没有任务在跑&quot;，但任务执行完、槽位已释放后，结算回调可能仍在微任务队列中排队，导致菱形图中的下游被误判为&quot;永远无法完成&quot;而跳过。改为用&quot;已启动未结算&quot;的独立计数判断。</li>
+<li>超时按不可重试处理：任务&quot;尽快&quot;以 <code>timed_out</code> 结束，配置了重试也不会在超时后继续等待。</li>
+</ul>
+<h3 id="黑盒套件未通过项说明">黑盒套件未通过项说明</h3>
+<p><code>timeout-status-and-cleanup</code> 报告 <code>Fast task leaked 1 long-lived timeout handle(s)</code>。经排查，这是套件自身的计时方式所致，而非实现泄漏：</p>
+<ul>
+<li>该用例在函数体内同步替换 <code>globalThis.setTimeout</code> / <code>clearTimeout</code>，记录延迟不小于 1000ms 且未被清理的句柄。</li>
+<li>套件的 <code>runCase</code> 以 <code>withTimeout(fn(), 3000, id)</code> 包裹用例。<code>fn()</code> 先同步安装替换，随后 <code>run()</code> 挂起并返回，<code>withTimeout</code> 才创建它自己的 3000ms 看门狗定时器——此时替换已生效，看门狗被计入 <code>leaked</code>。</li>
+<li>断言发生在用例函数内部，早于 <code>withTimeout</code> 的 <code>finally</code> 清理看门狗，因此计数恒为 1。</li>
+</ul>
+<p>对照实验（不修改套件）：用同一套替换逻辑包裹一次<strong>不创建任何定时器</strong>的调度（两个任务都不配置 <code>timeoutMs</code>），<code>leaked.size</code> 仍为 1；去掉 <code>withTimeout</code> 包装后，用例中的三个任务（5000ms 超时的快速任务、60ms 超时的慢任务、其下游）得到的 <code>leaked.size</code> 为 0。实现侧的定时器清理另由自带测试验证：子进程在快速任务完成、慢任务超时后立即退出，不等待 5000ms 定时器。</p>
+<p>本实验未改动 <code>harness/</code> 下的任何文件；如需让该用例可通过，建议套件在安装替换之前创建看门狗，或只统计调度器运行期间创建的句柄。</p>
+<h2 id="当前归档信息自动生成">当前归档信息（自动生成）</h2>
+<ul>
+<li>实验 ID：<code>scheduler-debug-refactor--minimax-m4-max-r01</code></li>
+<li>模型：MiniMax-M4；推理档位：max</li>
+<li>类型：refactor；预览：report；网络：offline</li>
+<li><a href="../../../../../../../demos/scheduler-debug-refactor/runs/minimax-m4-max-r01/prompt.md">完整原始输入快照</a> · <a href="../../../../../../../topic.html?id=scheduler-debug-refactor">主题与其他版本</a></li>
+<li>输入记录：完整输入 = 用户批量指令 + 任务正文 v1（助手从 demos/scheduler-debug-refactor/prompts/v1/prompt.md 原文读取，未改动）；无图片、附件或多轮追加输入。种子仓库由 new:demo 从主题 harness.starter 复制到本目录 workspace/，作为任务上下文。</li>
+<li>工具：Claude Code v2.1.329。用户指定在当前会话直接执行，未使用独立克隆或子代理；模型名称与档位由用户口述提供（MiniMax-M4 / max）。验证环境：Windows 11、Node.js v22.16.0、Playwright Chromium（无头）。主题黑盒套件由 npm run eval:demo 在本机运行（Node.js v22.16.0，win32）。 归档来源为 model-test-base 工作区中基于 cccaa39a 的未提交实验；接入供应商与工具版本据用户提供。</li>
+<li>运行方式：非纯前端工程产物，按主题测试套件在本地运行验证；静态预览入口展示自动化验证报告。</li>
+<li>费用记录：MiniMax 批次合计 金额未记录（10 个案例；原始消耗 68 M token，换算比例未记录；批次 minimax-m4-max-claude-code-2026-12-04；未记录单案例费用）</li>
+<li><a href="../../../../../../../demos/scheduler-debug-refactor/runs/minimax-m4-max-r01/report.html">工程验证报告</a></li>
+</ul>
+<h3 id="部署适配记录">部署适配记录</h3>
+<ul>
+<li>维护者为工程报告接入公共统计，去掉 HTML 空行的行尾缩进，并登记源黑盒实测证据。</li>
+</ul>
+</article><p class="document-copy-status" role="status"></p><a class="document-toc-return" href="#document-toc">本页目录 ↑</a></div></main><footer><div class="container">AI CODING DEMO / 实验记录与技术说明。</div></footer></body></html>

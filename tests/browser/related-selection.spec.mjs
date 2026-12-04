@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 test("first selection finds the same task beyond the current model filter", async ({
   page,
 }) => {
-  await page.goto("./?group=runs");
+  await page.goto("./?group=runs&track=visual");
   const selected = page
     .locator(".run-card:has([data-screenshot-run]) [data-compare]")
     .first();
