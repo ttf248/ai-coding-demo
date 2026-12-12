@@ -74,7 +74,7 @@
           b,
           href:
             "compare.html?" +
-            new URLSearchParams({ left: a.id, right: b.id, tab: "snapshot" }),
+            new URLSearchParams({ left: a.id, right: b.id, tab: "preview" }),
         },
       ];
     });

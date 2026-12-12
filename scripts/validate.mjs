@@ -112,7 +112,10 @@ for (const model of catalog.models) {
         ? model.version.length === 0
         : model.version.length > 0) &&
       model.version.every((part) => Number.isInteger(part) && part >= 0) &&
-      typeof model.variant === "string",
+      typeof model.variant === "string" &&
+      (model.id === "unknown"
+        ? model.series == null
+        : typeof model.series === "string" && model.series.trim().length > 0),
     `Invalid model display metadata: ${model.id}`,
   );
 }

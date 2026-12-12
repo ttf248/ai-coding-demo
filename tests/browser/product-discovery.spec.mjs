@@ -41,7 +41,9 @@ test("recommended pairs have evidence, respect their comparison question and ope
   }
   await page.locator("#open-recommendations").click();
   await page.locator("[data-recommendation]").first().click();
-  await expect(page).toHaveURL(/tab=snapshot/);
+  await expect(page).toHaveURL(/tab=preview/);
+  await expect(page.locator(".compare-panel iframe")).toHaveCount(2);
+  await page.locator('[data-tab="snapshot"]').click();
   await expect(page.locator("#comparison-summary")).toBeVisible();
   await expect
     .poll(() =>

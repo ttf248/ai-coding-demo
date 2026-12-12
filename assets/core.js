@@ -754,6 +754,115 @@
       )?.href || null
     );
   }
+  // 仅为同一任务版本的可操作作品配对。报告与未登记系列仍可手动选择。
+  const liveModes = { cross: "跨系列", series: "同系列", model: "同型号" };
+  const seriesFor = (data, run) =>
+    dataIndex(data).models.get(run?.modelId)?.series;
+  function liveEligible(data, run) {
+    return Boolean(
+      run?.status === "ready" &&
+      run.preview.embed &&
+      ["static", "build", "external"].includes(run.preview.kind) &&
+      previewURL(run) &&
+      seriesFor(data, run) &&
+      promptFor(data, run)?.hash,
+    );
+  }
+  function liveChoices(data, anchor, excluded = []) {
+    const groups = { cross: [], series: [], model: [] };
+    if (!liveEligible(data, anchor)) return groups;
+    for (const run of data.runs) {
+      if (
+        run.topicId !== anchor.topicId ||
+        run.promptId !== anchor.promptId ||
+        run.id === anchor.id ||
+        excluded.includes(run.id) ||
+        !liveEligible(data, run)
+      )
+        continue;
+      const mode =
+        run.modelId === anchor.modelId
+          ? "model"
+          : seriesFor(data, run) === seriesFor(data, anchor)
+            ? "series"
+            : "cross";
+      groups[mode].push(run);
+    }
+    for (const runs of Object.values(groups))
+      runs.sort((a, b) => compareModelRuns(data, a, b));
+    return groups;
+  }
+  // 优先保留已记录的相同输入与档位。同型号优先看不同档位。
+  function livePartner(anchor, runs) {
+    const priority = (run) =>
+      Number(
+        hasRecordedInput(anchor) &&
+          hasRecordedInput(run) &&
+          Boolean(anchor.rawHash) &&
+          anchor.rawHash === run.rawHash,
+      ) *
+        2 +
+      Number(
+        anchor.effort !== "unknown" &&
+          run.effort !== "unknown" &&
+          (anchor.modelId === run.modelId
+            ? anchor.effort !== run.effort
+            : anchor.effort === run.effort),
+      );
+    return runs.reduce(
+      (best, run) => (!best || priority(run) > priority(best) ? run : best),
+      null,
+    );
+  }
+  function liveURL(data, anchor, partner) {
+    if (!partner) {
+      const groups = liveChoices(data, anchor);
+      const runs = Object.values(groups).find((items) => items.length);
+      if (!runs) return "";
+      partner = livePartner(anchor, runs);
+    }
+    return (
+      "compare.html?" +
+      new URLSearchParams({
+        left: anchor.id,
+        right: partner.id,
+        tab: "preview",
+      })
+    );
+  }
+  function liveOptions(data, runs) {
+    return groupedOptions(
+      runs,
+      (r) => modelProvider(data, r),
+      (r) =>
+        `<option value="${escape(r.id)}">${escape(modelLabel(data, r) + " · " + (r.effort === "unknown" ? "档位未记录" : r.effort) + " · " + roundLabel(r) + " · " + r.promptId)}</option>`,
+    );
+  }
+  function liveModeButtons() {
+    return Object.entries(liveModes)
+      .map(
+        ([mode, label]) =>
+          `<button data-live-mode="${mode}" aria-pressed="false">${label}</button>`,
+      )
+      .join("");
+  }
+  function showLiveModes(container, groups, active, series) {
+    for (const button of container.querySelectorAll("[data-live-mode]")) {
+      const mode = button.dataset.liveMode;
+      const count = groups[mode].length;
+      button.disabled = !count;
+      button.setAttribute("aria-pressed", String(mode === active));
+      button.title =
+        {
+          cross: "其他系列",
+          series: series + " 系列的其他型号",
+          model: "同型号的其他档位或轮次",
+        }[mode] +
+        " · " +
+        count +
+        " 条可预览实验";
+    }
+  }
   function screenshotURL(run) {
     return run?.screenshot ? `${run.directory}/${run.screenshot}` : null;
   }
@@ -1344,6 +1453,14 @@
     complexityBadge,
     filterRuns,
     diff,
+    liveEligible,
+    liveChoices,
+    livePartner,
+    liveURL,
+    liveOptions,
+    liveModeButtons,
+    showLiveModes,
+    seriesFor,
     previewURL,
     screenshotURL,
     screenshotFigure,

@@ -21,8 +21,12 @@
     if (
       !sides.some((side) => state[side] || state[side + "Model"]) &&
       groupPrompt()
-    )
+    ) {
       fillGroup();
+      // 直接分享初次配对时也固定实验 ID，避免目录新增后改变组合。
+      if (state.tab === "preview" && state.left && state.right)
+        history.replaceState(null, "", "?" + stateParams() + location.hash);
+    }
   }
   function groupPrompt() {
     return data.prompts.find((p) => p.topicId + "/" + p.id === state.group);
@@ -49,7 +53,7 @@
   }
   function fillGroup(preserveModels = false) {
     state.scope = "task";
-    const runs = groupPrompt() ? pool() : [];
+    let runs = groupPrompt() ? pool() : [];
     const keep =
       preserveModels &&
       groupPrompt() &&
@@ -75,6 +79,19 @@
             used.add(run.id);
           }
         }
+      }
+    }
+    if (!keep && state.tab === "preview") {
+      const anchor = runs.find((r) => U.liveEligible(data, r));
+      const groups = U.liveChoices(data, anchor);
+      const choices = Object.values(groups).find((items) => items.length);
+      if (choices) {
+        const partner = U.livePartner(anchor, choices);
+        runs = [
+          anchor,
+          partner,
+          ...runs.filter((r) => r !== anchor && r !== partner),
+        ];
       }
     }
     sides.forEach((side, i) => {
@@ -186,6 +203,89 @@
         state.layout !== "quad" && ["third", "fourth"].includes(option.value);
   }
   const getRun = (side) => data.runs.find((r) => r.id === state[side]);
+  const switcher = $("live-switch");
+  switcher.querySelector(".live-modes").innerHTML = U.liveModeButtons();
+  function switchChoices() {
+    return U.liveChoices(
+      data,
+      getRun("left"),
+      slots()
+        .slice(2)
+        .map((side) => state[side]),
+    );
+  }
+  function expandLive(expanded) {
+    document.body.classList.toggle("live-expanded", expanded);
+    $("live-expand").setAttribute("aria-pressed", String(expanded));
+    $("live-expand").textContent = expanded ? "退出专注" : "专注预览";
+    $("live-expand").title = expanded
+      ? "恢复工具栏"
+      : "收起工具栏，保留切换实验";
+  }
+  function renderLiveSwitch() {
+    const groups =
+      state.tab === "preview" && !state.focus ? switchChoices() : {};
+    const modes = Object.keys(groups).filter((key) => groups[key].length);
+    switcher.hidden = !modes.length;
+    if (switcher.hidden) {
+      expandLive(false);
+      return;
+    }
+    const active = modes.find((key) =>
+      groups[key].some((r) => r.id === state.right),
+    );
+    const candidates = groups[active || modes[0]];
+    const series = U.seriesFor(data, getRun("left"));
+    U.showLiveModes(switcher, groups, active, series);
+    const select = $("live-candidate");
+    select.innerHTML =
+      (active ? "" : '<option value="">选择同任务实验…</option>') +
+      U.liveOptions(data, candidates);
+    select.value = active ? state.right : "";
+    // 跨型号轮看跳过相邻的同型号档位。手动选择保留每条记录。
+    const current = getRun("right");
+    const index = candidates.indexOf(current);
+    const following = candidates
+      .slice(index + 1)
+      .concat(candidates.slice(0, index + 1));
+    const nextModel = following.find((r) => r.modelId !== current?.modelId);
+    const next = nextModel
+      ? U.livePartner(
+          getRun("left"),
+          candidates.filter((r) => r.modelId === nextModel.modelId),
+        )
+      : following[0];
+    const button = $("live-next");
+    button.disabled = next === current;
+    button.dataset.next = next.id;
+    button.title = button.disabled
+      ? "没有更多实验"
+      : "切换 B 到 " + U.runSummary(data, next);
+  }
+  function switchPartner(id) {
+    if (!id) return;
+    const single = narrow.matches || state.layout === "single";
+    if (id === state.right && (!single || state.mobile === "right")) return;
+    if (id !== state.right) choose("right", id);
+    if (single) state.mobile = "right";
+    updateURL();
+    render();
+  }
+  switcher.addEventListener("click", (event) => {
+    const mode = event.target.closest("[data-live-mode]")?.dataset.liveMode;
+    if (mode) {
+      const runs = switchChoices()[mode];
+      const current = runs.find((r) => r.id === state.right);
+      switchPartner((current || U.livePartner(getRun("left"), runs))?.id);
+    } else if (event.target.id === "live-next") {
+      switchPartner(event.target.dataset.next);
+    } else if (event.target.id === "live-expand") {
+      expandLive(!document.body.classList.contains("live-expanded"));
+    }
+  });
+  $("live-candidate").addEventListener("change", (event) =>
+    switchPartner(event.target.value),
+  );
   function selectedCapture(side) {
     const run = getRun(side),
       frames = U.captureFrames(run);
@@ -308,6 +408,7 @@
     document.body.dataset.contentMode = state.tab;
     document.body.classList.toggle("comparison-empty", empty);
     $("compare-start").hidden = !empty;
+    renderLiveSwitch();
     $("pick-models").textContent = empty
       ? "选择对比实验"
       : narrow.matches
@@ -355,6 +456,7 @@
       state.left && state.left === state.right
         ? "不能选择同一条实验，请更换一侧。"
         : U.relation(data, a, b);
+    $("relation").title = $("relation").textContent;
     $("relation").dataset.evidence =
       a &&
       b &&
@@ -602,7 +704,7 @@
           (model && !state[side]
             ? e(U.modelLabel(data, { modelId: model })) +
               " · 已保留模型选择，可切换主题或手动更换实验。"
-            : "先选择主题，系统会按现有模型排序填入实验；也可以分别选择 A / B。候选中的同正文版本会单独标注。") +
+            : "先选择主题，系统会优先配对可实时预览的不同模型；也可以分别选择 A / B。候选中的同正文版本会单独标注。") +
           "</p><button data-start-comparison>选择主题开始 →</button></div>";
         continue;
       }
@@ -1189,5 +1291,4 @@
   );
   fromURL();
   render();
-  U.initNavMore();
 })();

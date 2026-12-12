@@ -22,7 +22,7 @@
     window.ArchiveDiscovery.recommendations(data)
       .map(
         (pair) =>
-          `<article class="recommended-pair"><h3>${e(pair.title)}</h3><p>${e(data.topics.find((topic) => topic.id === pair.a.topicId).title)} · ${e(U.runSummary(data, pair.a))} / ${e(U.runSummary(data, pair.b))}</p><small>${e(U.relation(data, pair.a, pair.b))}；两条均有已评分截图，其他运行条件仍需核对。</small><a data-recommendation="${pair.kind}" href="${e(pair.href)}">打开这组对比 →</a></article>`,
+          `<article class="recommended-pair"><h3>${e(pair.title)}</h3><p>${e(data.topics.find((topic) => topic.id === pair.a.topicId).title)} · ${e(U.runSummary(data, pair.a))} / ${e(U.runSummary(data, pair.b))}</p><small>${e(U.relation(data, pair.a, pair.b))}；两条均有已评分截图，其他运行条件仍需核对。</small><a data-recommendation="${pair.kind}" href="${e(pair.href)}">实时对比 →</a></article>`,
       )
       .join("") || "<p>暂时没有满足证据要求的推荐组合，请从目录挑选。</p>";
   const mobileDisplay = matchMedia("(max-width: 700px)");
@@ -170,6 +170,9 @@
     ] || COVER_SIZES.compact;
   function galleryFigure(run, className, source = U.screenshotURL(run)) {
     if (!source) return "";
+    const live =
+      className === "topic-cover" && run.preview.embed && U.previewURL(run);
+    const compare = live ? U.liveURL(data, run) : "";
     const isShot = source === U.screenshotURL(run);
     // 竖版整页截图用派生的 16:10 顶部裁剪封面，原始长图仍可放大查看。
     const covers = isShot ? U.screenshotCoverVariants(run) : [];
@@ -220,6 +223,9 @@
       dims.height +
       '">' +
       '<span class="cover-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><path d="m8 8-5-5m13 5 5-5M8 16l-5 5m13-5 5 5"/></svg></span></button>' +
+      (live
+        ? `<div class="cover-live"><button data-preview="${e(run.id)}" data-live aria-haspopup="dialog">▶ 实时预览</button>${compare ? `<a href="${e(compare)}" title="以封面作品为 A，打开同任务的实时对比">模型对比 →</a>` : ""}</div>`
+        : "") +
       '<div class="image-feedback"><span>截图加载中…</span><button data-retry-image hidden>重试</button></div>' +
       "<figcaption><span>" +
       (covers.length ? "实际截图 · 首屏" : "实际截图") +
@@ -1231,6 +1237,9 @@
       encodeURIComponent(run.topicId) +
       "&view=list#run-" +
       encodeURIComponent(run.id);
+    const compare = U.liveURL(data, run);
+    $("preview-compare").hidden = !compare;
+    $("preview-compare").href = compare;
     $("preview-open").hidden = !href;
     if (href) $("preview-open").href = href;
     else $("preview-open").removeAttribute("href");
@@ -1316,7 +1325,8 @@
       (item) => item.id === trigger.dataset.preview,
     );
     previewMode =
-      clickedRun?.preview?.kind === "report" && !U.screenshotURL(clickedRun)
+      trigger.hasAttribute("data-live") ||
+      (clickedRun?.preview?.kind === "report" && !U.screenshotURL(clickedRun))
         ? "live"
         : "image";
     $("preview-version").innerHTML = U.groupedOptions(

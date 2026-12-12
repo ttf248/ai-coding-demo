@@ -93,6 +93,12 @@
     "</h1><p>" +
     e(topic.description) +
     "</p></div>" +
+    `<section class="topic-live" aria-label="同任务实时对比" hidden>
+      <div class="live-modes" role="group" aria-label="对比范围">${U.liveModeButtons()}</div>
+      <label>A<select id="live-left" aria-label="基准 A · 当前筛选"></select></label>
+      <label>B<select id="live-right" aria-label="对照 B · 同任务版本"></select></label>
+      <a id="live-start" class="button primary">实时对比 →</a>
+    </section>` +
     '<div class="topic-toolbar"><label' +
     (prompts.length === 1 ? " hidden" : "") +
     '>提示词版本<select id="topic-prompt"><option value="">全部版本</option>' +
@@ -106,8 +112,8 @@
           "</option>",
       )
       .join("") +
-    '</select></label><div class="segments" aria-label="主题内容"><button data-topic-view="list">全部记录</button><button data-topic-view="models">按模型</button><button data-topic-view="matrix">档位覆盖</button></div></div>' +
-    '<section class="topic-context" aria-label="当前任务范围"><h2 id="topic-context-title"></h2><button data-read-task>阅读任务正文 →</button></section>' +
+    '</select></label><div class="segments" aria-label="主题内容"><button data-topic-view="list">全部记录</button><button data-topic-view="models">按模型</button><button data-topic-view="matrix">档位覆盖</button></div>' +
+    '<section class="topic-context" aria-label="当前任务范围"><h2 id="topic-context-title"></h2><button data-read-task>阅读任务正文 →</button></section></div>' +
     '<details class="pricing-context" id="pricing-context" aria-label="供应商与费用口径"><summary>费用口径 <span>厂商、接入供应商与计费说明</span></summary><h2>模型厂商、接入供应商与费用</h2><p>实验行分别标出模型厂商与实际接入/计费供应商。订阅展示套餐额度，API 按实际 token 和工具用量计费；批次金额不会拆算成单案例费用。</p><details><summary>公开价格示例（美元，查阅于 2026-10-14）</summary><div class="pricing-examples"><p><strong>OpenAI：</strong>ChatGPT Plus 为 $20/月，Codex 使用包含在计划额度内且受使用限制；GPT-6 Astra 标准 API 为输入 $10、输出 $50 / 百万 token。假设一次任务恰好使用 100 万输入 + 100 万输出 token，API 约 $60，是 Plus 月费的 3 倍。</p><p><strong>Anthropic：</strong>Claude Pro 为 $20/月，Max 5x / 20x 为 $100 / $200 每月；Claude Opus 5.5 标准 API 为输入 $4、输出 $20 / 百万 token。同样假设 100 万输入 + 100 万输出，API 约 $24，是 Pro 月费的 1.2 倍。</p><p>这些是不同产品的公开标价量级示例，不代表本项目任一案例的 token 用量或真实账单。订阅有额度与速率限制，和 API token 账单不是等价服务；第三方价格也由实际平台决定，不能套用统一加价倍数。例如 OpenCode 当前把 Nemotron 3 Ultra Free 列为免费模型。</p><ul><li><a href="https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus" target="_blank" rel="noopener">ChatGPT Plus 月费与 API 单独计费</a> · <a href="https://openai.com/codex/" target="_blank" rel="noopener">OpenAI Codex 计划说明</a> · <a href="https://developers.openai.com/api/docs/models/gpt-6-astra" target="_blank" rel="noopener">GPT-6 Astra API 价格</a></li><li><a href="https://support.anthropic.com/en/articles/11049762-choosing-a-claude-ai-plan" target="_blank" rel="noopener">Claude 计划价格</a> · <a href="https://www.anthropic.com/claude/opus" target="_blank" rel="noopener">Opus 5.5 API 价格</a></li><li><a href="https://opencode.ai/v2/docs/console/models/" target="_blank" rel="noopener">OpenCode 模型及免费档位</a></li></ul></div></details></details>' +
     '<div class="topic-filters" id="topic-filters"><label class="topic-search">搜索实验<input id="topic-search" type="search" placeholder="模型、档位或实验描述" autocomplete="off"></label><label>模型 / 厂商<select id="topic-model"><option value="">全部模型</option>' +
     U.modelFilterOptions(models) +
@@ -126,6 +132,81 @@
     '<div class="topic-results-heading"><p id="topic-count" role="status"></p><p id="topic-results-help"></p></div><section id="topic-matrix" aria-label="模型与档位实验矩阵" hidden></section><section id="topic-models" aria-label="按模型浏览实验"></section><section id="topic-list" hidden><div class="topic-run-groups"></div></section><section id="topic-prompts" class="prompt-library" hidden><h2>任务与版本</h2><div></div></section>';
   root.append(document.getElementById("pricing-context"));
   const refreshSelection = U.setupSelection(data);
+  const liveLinks = new Map(runs.map((r) => [r.id, U.liveURL(data, r)]));
+  const launcher = root.querySelector(".topic-live");
+  const left = document.getElementById("live-left");
+  const right = document.getElementById("live-right");
+  const start = document.getElementById("live-start");
+  let liveMode = "cross";
+  function updatePair(preferredId) {
+    const anchor = runs.find((run) => run.id === left.value);
+    const groups = U.liveChoices(data, anchor);
+    const preferredMode = Object.keys(groups).find((key) =>
+      groups[key].some((r) => r.id === preferredId),
+    );
+    if (preferredMode) liveMode = preferredMode;
+    if (!groups[liveMode].length)
+      liveMode =
+        Object.keys(groups).find((key) => groups[key].length) || "cross";
+    const choices = groups[liveMode];
+    launcher.hidden = !choices.length;
+    if (!choices.length) return;
+    U.showLiveModes(launcher, groups, liveMode, U.seriesFor(data, anchor));
+    const partner =
+      choices.find((run) => run.id === preferredId) ||
+      U.livePartner(anchor, choices);
+    right.innerHTML = U.liveOptions(data, choices);
+    right.value = partner.id;
+    left.title = left.selectedOptions[0].textContent;
+    right.title = right.selectedOptions[0].textContent;
+    start.href = U.liveURL(data, anchor, partner);
+    start.title =
+      left.title +
+      " / " +
+      right.title +
+      " · " +
+      U.relation(data, anchor, partner);
+  }
+  function renderLauncher(matched) {
+    const anchors = matched.filter((run) => liveLinks.get(run.id));
+    const previous = history.state?.liveLeft || left.value;
+    const first =
+      anchors.find((r) => r.id === previous) ||
+      prompts
+        .slice()
+        .reverse()
+        .map((p) => anchors.find((r) => r.promptId === p.id))
+        .find(Boolean);
+    if (!first || view === "prompt") {
+      launcher.hidden = true;
+      return;
+    }
+    left.innerHTML = U.liveOptions(
+      data,
+      anchors.sort((a, b) => U.compareModelRuns(data, a, b)),
+    );
+    left.value = first.id;
+    updatePair(
+      previous === first.id ? history.state?.liveRight || right.value : "",
+    );
+  }
+  function selectPair(preferredId) {
+    updatePair(preferredId);
+    // 从对比工作区返回时恢复选择，调整组合时不新增历史条目。
+    history.replaceState(
+      { ...history.state, liveLeft: left.value, liveRight: right.value },
+      "",
+    );
+  }
+  launcher.addEventListener("change", (event) =>
+    selectPair(event.target === right ? right.value : ""),
+  );
+  launcher.addEventListener("click", (event) => {
+    const mode = event.target.closest("[data-live-mode]")?.dataset.liveMode;
+    if (!mode || mode === liveMode) return;
+    liveMode = mode;
+    selectPair();
+  });
   function billingSummary(run) {
     const billing = run.billing;
     if (!billing) return "费用未记录";
@@ -531,6 +612,7 @@
               .includes(query.trim().toLowerCase())),
       )
       .sort((a, b) => U.compareRunsBySort(data, a, b, sort));
+    renderLauncher(matched);
     const visibleModels = models.filter((m) =>
       matched.some((r) => r.modelId === m.id),
     );
@@ -586,7 +668,12 @@
           runs.length +
           " 条实验 · " +
           visibleModels.length +
-          " 个模型";
+          " 个模型" +
+          (view === "list" &&
+          !launcher.hidden &&
+          (promptId || prompts.length === 1)
+            ? " · " + (promptId || prompts[0].id)
+            : "");
     document.getElementById("topic-results-help").textContent =
       view === "matrix"
         ? "查看模型与档位覆盖缺口；空白表示未归档实验，不代表能力评价。"
@@ -709,8 +796,12 @@
                 e(p.title) +
                 '</h2><span class="topic-group-count">' +
                 items.length +
-                ' 条实验</span></div><a href="compare.html?group=' +
-                encodeURIComponent(topic.id + "/" + p.id) +
+                ' 条实验</span></div><a href="' +
+                e(
+                  items.map((run) => liveLinks.get(run.id)).find(Boolean) ||
+                    "compare.html?group=" +
+                      encodeURIComponent(topic.id + "/" + p.id),
+                ) +
                 '">比较此版本 →</a></header><div class="topic-table-scroll" tabindex="0" aria-label="实验记录表，包含作品、模型、实验日期、截图评分、费用与耗时"><table class="topic-runs-table"><caption class="sr-only">' +
                 e(p.title) +
                 '的实验记录</caption><thead><tr><th scope="col">' +
@@ -721,6 +812,7 @@
                 items
                   .map((r) => {
                     const href = U.previewURL(r),
+                      live = liveLinks.get(r.id),
                       cover = U.screenshotCoverVariants(r),
                       image =
                         (cover.length
@@ -752,8 +844,9 @@
                     <td class="topic-run-duration">${durationMarkup(r)}</td>`
                     }
                     <td class="topic-run-actions"><div class="topic-row-actions">
-                      <button data-compare="${e(r.id)}" aria-pressed="false">加入对比</button>
                       ${href ? `<a href="${e(href)}" target="_blank" rel="noopener">${r.preview.kind === "external" ? "外部预览 ↗" : r.preview.kind === "report" ? "验证报告 ↗" : "预览 ↗"}</a>` : '<span class="missing-record">无预览</span>'}
+                      ${live ? `<a class="row-live" href="${e(live)}" aria-label="以 ${e(U.runSummary(data, r))} 为基准实时对比">对比 →</a>` : ""}
+                      <button data-compare="${e(r.id)}" aria-pressed="false">加入对比</button>
                       <a href="${e(U.documentURL(r))}">记录</a>
                     </div></td></tr>`;
                   })

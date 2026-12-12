@@ -267,6 +267,18 @@ BASELINE["compare@390"][".panel-identity"] = {
 BASELINE["topic@390"][".run-context > summary"] = { "min-height": "44px" };
 
 for (const width of [1440, 390]) {
+  BASELINE[`home@${width}`][".cover-live button"] = {
+    "min-height": width === 1440 ? "36px" : "44px",
+    "background-color": "rgb(55, 88, 217)",
+  };
+  BASELINE[`topic@${width}`][".topic-live"] = { display: "grid" };
+  BASELINE[`topic@${width}`]["#live-start"] = {
+    "min-height": width === 1440 ? "40px" : "44px",
+  };
+  BASELINE[`compare@${width}`]["#live-next"] = {
+    "min-height": width === 1440 ? "32px" : "44px",
+    "background-color": "rgb(55, 88, 217)",
+  };
   BASELINE[`library@${width}`] = { "#update-kind": { "min-height": "44px" } };
   BASELINE[`compare@${width}`]["#save-comparison"] = {
     "min-height": width === 1440 ? "32px" : "44px",
