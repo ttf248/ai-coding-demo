@@ -14,5 +14,6 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [高并发票务预订与幂等账本服务](../../demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](../../demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](../../demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [高并发票务预订与幂等账本服务](../../demos/ticket-ledger-api/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](../../demos/ticket-ledger-api/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](../../demos/ticket-ledger-api/runs/gpt-astra-6-3-xhigh-r01/report.html) |
 | [高并发票务预订与幂等账本服务 · MiniMax-M4 high](../../demos/ticket-ledger-api/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](../../demos/ticket-ledger-api/runs/minimax-m4-high-r01/prompt.md) | [打开](../../demos/ticket-ledger-api/runs/minimax-m4-high-r01/report.html) |
 | [MiniMax M4 · 高并发票务预订与幂等账本服务](../../demos/ticket-ledger-api/runs/minimax-m4-max-r01/Readme.md) | MiniMax-M4 / max | 2026-12-04 | [v1](../../demos/ticket-ledger-api/runs/minimax-m4-max-r01/prompt.md) | [打开](../../demos/ticket-ledger-api/runs/minimax-m4-max-r01/report.html) |

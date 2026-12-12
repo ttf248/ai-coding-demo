@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" />
+<script src="../../../../assets/analytics.js" defer></script><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>方寸工场 · 体素工地沙盘</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #191d23;
+      color: #fff;
+      font: 14px system-ui;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    header,
+    footer {
+      position: fixed;
+      z-index: 2;
+      left: 22px;
+      right: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 9px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+    header {
+      top: 20px;
+    }
+    footer {
+      bottom: 20px;
+    }
+    header div,
+    nav,
+    small {
+      border: 1px solid #ffffff26;
+      background: #17191de0;
+      border-radius: 14px;
+      padding: 12px 16px;
+      backdrop-filter: blur(15px);
+    }
+    strong {
+      font-size: 20px;
+    }
+    #time {
+      color: #ffd375;
+      font: 12px monospace;
+      display: block;
+      margin-top: 5px;
+    }
+    button {
+      font: inherit;
+      background: none;
+      color: inherit;
+      border: 0;
+      cursor: pointer;
+      pointer-events: auto;
+      padding: 9px 12px;
+      border-radius: 9px;
+    }
+    button:hover,
+    button.on {
+      background: #ffbf47;
+      color: #202121;
+    }
+    nav {
+      padding: 4px;
+    }
+    small {
+      font-size: 12px;
+      color: #ebe3d5;
+    }
+    #warn {
+      position: absolute;
+      top: 43%;
+      width: 100%;
+      text-align: center;
+      padding: 20px;
+    }
+    @media (max-width: 750px) {
+      header,
+      footer {
+        left: 9px;
+        right: 9px;
+        justify-content: center;
+      }
+      strong {
+        font-size: 17px;
+      }
+      header {
+        top: 10px;
+      }
+      footer {
+        bottom: 10px;
+      }
+      small {
+        padding: 7px;
+      }
+      button {
+        font-size: 12px;
+        padding: 9px;
+      }
+      header div {
+        text-align: center;
+        padding: 7px 10px;
+      }
+    }
+  </style>
+  <header>
+    <div><strong>方寸工场</strong><span id="time">正在搭建沙盘</span></div>
+    <nav>
+      <button class="on" id="city">高层工地</button
+      ><button id="bridge">桥梁工程</button><button id="home">复位视角</button>
+    </nav>
+  </header>
+  <div id="warn">正在载入 Three.js r160 …</div>
+  <footer>
+    <small>拖动环视 · 滚轮缩放 · 点击桌面旋钮 · 空格切换暴雨</small>
+    <nav id="controls">
+      <button></button><button></button><button></button><button></button>
+    </nav>
+  </footer>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    try {
+      start();
+    } catch (e) {
+      $("warn").hidden = false;
+      $("warn").textContent = "请检查 WebGL 与 CDN 连接。" + e.message;
+    }
+    function start() {
+      const T = THREE,
+        scene = new T.Scene(),
+        camera = new T.PerspectiveCamera(38, 1, 0.1, 220),
+        renderer = new T.WebGLRenderer({
+          antialias: true,
+          powerPreference: "high-performance",
+        }),
+        canvas = renderer.domElement;
+      document.body.append(canvas);
+      $("warn").hidden = true;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = T.PCFShadowMap;
+      const sun = new T.DirectionalLight(0xffeed0, 2.4),
+        sky = new T.HemisphereLight(0xe4efff, 0xc49273, 1.7);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1536, 1536);
+      Object.assign(sun.shadow.camera, {
+        left: -24,
+        right: 24,
+        top: 24,
+        bottom: -24,
+        far: 85,
+      });
+      sun.shadow.normalBias = 0.035;
+      sun.shadow.bias = -0.00012;
+      scene.add(sun, sky);
+      scene.background = new T.Color(0x34313b);
+      scene.fog = new T.FogExp2(0x433832, 0.009);
+      const pi = Math.PI,
+        tau = pi * 2,
+        { sin, cos } = Math;
+      let seed = 19;
+      const rand = () =>
+        ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) /
+        4294967296;
+      const black = 0x252d35,
+        steel = 0x58646c,
+        white = 0xf2e9d5,
+        red = 0xe84d31,
+        yellow = 0xffb416,
+        orange = 0xf77b21,
+        glass = 0x234756,
+        aqua = 0x268c9b,
+        blue = 0x2861ad,
+        earth = 0xb5824e,
+        cement = 0xb3aea4;
+      const world = new T.Group(),
+        rig = new T.Group(),
+        groups = new Map(),
+        motion = [],
+        cube = new T.BoxGeometry(),
+        lamps = [],
+        handles = [];
+      scene.add(world);
+      function node(parent, x, y, z) {
+        const p = new T.Group();
+        parent.add(p);
+        p.position.set(x, y, z);
+        return p;
+      }
+      const city = node(world, 0, 0, 0),
+        bridge = node(world, 0, 0, 0);
+      const matte = new T.MeshLambertMaterial(),
+        road = new T.MeshPhongMaterial({ shininess: 30 }),
+        water = new T.MeshPhongMaterial({ shininess: 70 }),
+        lit = new T.MeshBasicMaterial();
+      function box(parent, x, y, z, w, h, d, c, angle = 0, material = matte) {
+        const unit = new T.Object3D();
+        unit.position.set(x, y, z);
+        unit.scale.set(w, h, d);
+        unit.rotation.z = angle;
+        unit.updateMatrix();
+        const moving = parent !== world && parent !== city && parent !== bridge;
+        const group = moving ? rig : parent;
+        if (!groups.has(group)) groups.set(group, new Map());
+        const batches = groups.get(group);
+        if (!batches.has(material)) batches.set(material, []);
+        batches
+          .get(material)
+          .push({ m: unit.matrix, c: new T.Color(c), parent });
+      }
+      const B = (...a) => box(world, ...a);
+      function bake() {
+        for (const [group, batches] of groups)
+          for (const [mat, items] of batches) {
+            const inst = new T.InstancedMesh(cube, mat, items.length);
+            inst.receiveShadow = true;
+            inst.castShadow = mat === matte;
+            inst.frustumCulled = false;
+            items.forEach(({ m, c }, i) => {
+              inst.setMatrixAt(i, m);
+              inst.setColorAt(i, c);
+            });
+            if (group === rig) {
+              world.add(inst);
+              inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
+              motion.push({ inst, items });
+            } else group.add(inst);
+          }
+      }
+      const animations = [];
+      function lamp(x, y, z) {
+        lamps.push(x, y, z);
+        B(x, y, z, 0.44, 0.25, 0.38, 0xffe3a0, 0, lit);
+      }
+      // Walnut worktop, drawing, measuring tools and helmet.
+      B(0, -2.8, 0, 49, 1.4, 35, 0x4a3028);
+      for (let i = 0; i < 35; i++)
+        B(
+          0,
+          -2.055,
+          i - 17,
+          49,
+          0.09,
+          0.992,
+          [0x664134, 0x623e32, 0x5c392f, 0x59352c][i % 4],
+        );
+      for (let i = 0; i < 1150; i++)
+        B(
+          rand() * 46 - 23,
+          -2.007,
+          rand() * 34 - 17,
+          rand() * 2 + 0.4,
+          0.005,
+          0.013,
+          rand() < 0.5 ? 0x482d26 : 0x775043,
+        );
+      B(-18.3, -1.97, 6, 5.8, 0.07, 9, 0x21598b);
+      for (let i = -5; i <= 5; i++) {
+        B(-18.3 + i * 0.48, -1.925, 6, 0.019, 0.018, 8, 0x6794ba);
+        B(-18.3, -1.925, 6 + i * 0.75, 5, 0.018, 0.02, 0x6794ba);
+      }
+      for (let i = 0; i < 4; i++)
+        for (let s of [-1, 1]) {
+          B(-18.3 + s * 1.85, -1.91, 3 + i * 1.8, 0.07, 0.04, 1.6, white);
+          B(-18.3, -1.91, 3 + i * 1.8 + s * 0.8, 3.7, 0.04, 0.045, white);
+        }
+      B(18, -1.45, -2, 1.3, 1.1, 10, 0x9aa9ac);
+      B(18, -0.88, -2, 0.8, 0.07, 9.7, yellow);
+      for (let j of [-5, -2, 1]) B(18, -0.82, j, 0.6, 0.08, 0.9, 0x81bd49);
+      B(-18, -1.15, -4, 2.3, 1.7, 2.4, black);
+      B(-18, -0.99, -4, 2.4, 1.48, 2, yellow);
+      B(-18, -1.97, -8, 1, 0.08, 5.6, 0xffcf56);
+      for (let j = 0; j < 24; j++)
+        B(
+          -17.63,
+          -1.922,
+          -5.4 - j * 0.21,
+          j % 4 ? 0.24 : 0.49,
+          0.02,
+          0.032,
+          black,
+        );
+      for (let i = 0; i < 5; i++)
+        B(18, -1.84 + i * 0.37, 8, 4 - i * 0.48, 0.35, 4.4 - i * 0.55, yellow);
+      B(18, -0.22, 8, 0.44, 0.35, 3, orange);
+      B(0, -1.73, 0, 30.6, 0.55, 20.6, black);
+      B(0, -1.39, 0, 30.35, 0.18, 20.35, yellow);
+      // Terrain cutaway, including the open excavation at left.
+      B(0, -1.2, 0, 30, 0.2, 20, 0x674129);
+      for (let i = -15; i < 15; i++)
+        for (let j = -10; j < 10; j++) {
+          const pit = i >= -13 && i < -4 && j >= -6 && j < 1;
+          const h = pit ? 0.12 + rand() * 0.18 : 1.1;
+          B(
+            i + 0.5,
+            -1.1 + h / 2,
+            j + 0.5,
+            1,
+            h,
+            1,
+            [0xc99960, 0xc38f56, 0xd6a767, 0xd3a56b][Math.floor(rand() * 4)],
+          );
+        }
+      for (let j = -6; j < 1; j++)
+        for (let x of [-12.85, -4.15])
+          B(x, -0.35, j + 0.5, 0.28, 1.3, 0.86, 0x976446);
+      for (let x = -15; x < 15; x++) {
+        B(x + 0.5, 0.015, 3.15, 0.999, 0.03, 2.8, 0x535257, 0, road);
+        for (let z of [1.88, 4.42])
+          B(x + 0.5, 0.04, z, 0.95, 0.017, 0.055, white);
+        if (x % 2 === 0) B(x, 0.04, 3.15, 0.82, 0.02, 0.045, 0xf2d9a1);
+      }
+      function fence(x, z, side, i) {
+        B(
+          x,
+          0.53,
+          z,
+          side ? 0.12 : 0.96,
+          1.06,
+          side ? 0.96 : 0.12,
+          i % 4 ? 0x267681 : 0x3c9da3,
+        );
+        B(x, 1.09, z, side ? 0.17 : 1, 0.08, side ? 1 : 0.17, white);
+        if (i % 4 === 0) {
+          B(x, 1.35, z, 0.065, 0.66, 0.065, black);
+          B(x + 0.23, 1.56, z, 0.45, 0.24, 0.06, red);
+        }
+      }
+      for (let i = -15; i < 15; i++) {
+        fence(i + 0.5, -9.83, false, i);
+        if (Math.abs(i + 0.5) > 2) fence(i + 0.5, 9.83, false, i);
+      }
+      for (let j = -10; j < 10; j++)
+        for (const x of [-14.83, 14.83]) fence(x, j + 0.5, true, j);
+      for (const x of [-2, 2]) {
+        B(x, 1.55, 9.75, 0.36, 3.1, 0.42, blue);
+        for (let y = 0.2; y < 1.4; y += 0.44)
+          B(x, y, 9.75, 0.4, 0.2, 0.46, yellow);
+        lamp(x, 3.25, 9.75);
+      }
+      B(0, 2.9, 9.75, 4.4, 0.45, 0.4, blue);
+      for (let x = -1.6; x <= 1.6; x += 0.45)
+        B(x, 2.9, 9.97, 0.24, 0.25, 0.05, white);
+      for (const [x, z] of [
+        [-13.8, -8],
+        [-3, 1],
+        [13.7, 5.6],
+        [0.25, -9],
+        [-13, 8.9],
+      ]) {
+        B(x, 2, z, 0.13, 4, 0.13, steel);
+        B(x, 4, z, 1.15, 0.12, 0.15, black);
+        lamp(x - 0.39, 4.14, z);
+        lamp(x + 0.39, 4.14, z);
+      }
+      for (let j = 0; j < 22; j++) {
+        const x = j - 11;
+        B(
+          x,
+          4.2 - Math.cos(x * 0.14) * 0.8,
+          -9.2,
+          1.04,
+          0.045,
+          0.045,
+          black,
+          Math.sin(x * 0.14) * 0.11,
+        );
+        if (j % 7 === 0) B(x, 2, -9.2, 0.14, 4, 0.14, 0x875543);
+      }
+      // Offices, storage yard and steel fabrication canopy.
+      for (let i = 0; i < 2; i++) {
+        const y = i * 1.7;
+        B(-9, y + 0.79, 7, 7.4, 1.58, 2.6, white);
+        B(-9, y + 1.63, 7, 7.65, 0.14, 2.85, blue);
+        for (let j = -12; j <= -6; j++) {
+          B(j, y + 0.94, 8.32, 0.66, 0.66, 0.05, glass);
+          B(j, y + 0.94, 8.36, 0.55, 0.54, 0.04, 0xffdd8a, 0, lit);
+          B(j, y + 0.94, 8.39, 0.05, 0.6, 0.04, white);
+        }
+      }
+      B(-5.25, 0.82, 7, 0.14, 1.6, 1.1, blue);
+      for (let x of [6, 12.4])
+        for (let z of [5.6, 8.7]) B(x, 1.23, z, 0.13, 2.46, 0.13, red);
+      for (let j = 0; j < 16; j++)
+        B(
+          5.98 + j * 0.43,
+          2.55,
+          7.15,
+          0.41,
+          0.17,
+          3.6,
+          j % 2 ? 0x367caa : 0x4289b9,
+        );
+      for (let j = 0; j < 8; j++)
+        for (let k = 0; k < 4; k++)
+          B(9, 0.12 + k * 0.2, 6.35 + j * 0.18, 5, 0.16, 0.14, steel);
+      for (let j = 0; j < 5; j++)
+        for (let k = 0; k < 4; k++)
+          B(3.45, 0.15 + k * 0.3, 6 + j * 0.49, 0.96, 0.28, 0.45, white);
+      for (let i = 0; i < 160; i++) {
+        const a = rand() * tau,
+          r = rand() * 1.7,
+          h = 1.8 - r;
+        B(
+          12 + r * cos(a),
+          h / 2,
+          -0.22 + r * sin(a),
+          0.35,
+          h,
+          0.35,
+          rand() < 0.5 ? 0x9a6139 : earth,
+        );
+      }
+      for (let x = -13; x <= -5; x += 1.5) {
+        B(x, 0.28, 1.34, 0.45, 0.56, 0.28, orange);
+        B(x, 0.34, 1.34, 0.46, 0.115, 0.29, white);
+      }
+      // Independent construction stages.
+      for (let k = 0; k < 4; k++) {
+        const h = k * 1.76;
+        box(city, 4.8, h + 0.12, -4.8, 7.3, 0.24, 6.4, cement);
+        for (let x of [1.55, 4.8, 8.05])
+          for (let z of [-7.55, -4.8, -2.05]) {
+            box(city, x, h + 0.94, z, 0.43, 1.46, 0.43, 0xc4b9a3);
+            if (k === 3)
+              for (let dx of [-0.13, 0.13])
+                box(city, x + dx, h + 2, z, 0.065, 0.65, 0.07, steel);
+          }
+        for (let j = 0; j <= 8; j++) {
+          const x = 1 + j * 0.95;
+          box(city, x, h + 0.88, -1.35, 0.07, 1.76, 0.07, orange);
+          if (j < 8)
+            box(
+              city,
+              x + 0.47,
+              h + 0.88,
+              -1.35,
+              0.057,
+              1.95,
+              0.06,
+              steel,
+              j % 2 ? 0.49 : -0.49,
+            );
+        }
+        for (const y of [0.24, 1.6])
+          box(city, 4.8, h + y, -1.35, 7.75, 0.08, 0.09, orange);
+      }
+      box(bridge, 5, 0.04, -4.95, 10, 0.08, 8.1, 0x238ca1, 0, water);
+      for (let j = 0; j < 140; j++)
+        box(
+          bridge,
+          0.3 + rand() * 9.3,
+          0.09,
+          -8.7 + rand() * 7.4,
+          0.5,
+          0.014,
+          0.05,
+          0x6ecdd0,
+        );
+      for (const x of [2, 8]) {
+        for (let z of [-6.4, -4.1]) box(bridge, x, 3.1, z, 0.5, 6.2, 0.55, red);
+        box(bridge, x, 5.9, -5.25, 0.6, 0.44, 3, red);
+        for (let j = 1; j <= 5; j++)
+          for (const z of [-6.4, -4.1]) {
+            const dx = (x === 2 ? 1 : -1) * j * 0.53;
+            box(
+              bridge,
+              x + dx / 2,
+              4,
+              z,
+              0.045,
+              Math.hypot(3.5, dx),
+              0.055,
+              white,
+              Math.atan(dx / 3.5),
+            );
+          }
+      }
+      box(bridge, 5, 2.18, -5.25, 10, 0.34, 2.8, cement);
+      for (let j = 0; j < 15; j++)
+        box(bridge, 0.3 + j * 0.65, 2.37, -5.25, 0.36, 0.04, 0.065, white);
+      // Crane cabs rotate above the building, with separate lifting envelopes.
+      for (const [cx, cz, h, sign] of [
+        [-0.78, -5.2, 11.6, 1],
+        [10.9, -5.6, 9.6, -1],
+      ]) {
+        B(cx, 0.25, cz, 1.85, 0.5, 1.85, cement);
+        for (let a of [-0.43, 0.43])
+          for (let b of [-0.43, 0.43])
+            B(cx + a, h / 2, cz + b, 0.125, h, 0.125, yellow);
+        for (let y = 0.6; y < h - 0.5; y += 0.88) {
+          for (let s of [-0.43, 0.43]) {
+            B(cx, y, cz + s, 0.98, 0.1, 0.1, orange);
+            B(cx + s, y, cz, 0.1, 0.1, 0.98, orange);
+            B(
+              cx,
+              y + 0.44,
+              cz + s,
+              0.08,
+              1.2,
+              0.08,
+              yellow,
+              (Math.PI / 4) * (Math.round(y / 0.88) % 2 ? 1 : -1),
+            );
+          }
+        }
+        const top = node(rig, cx, h, cz);
+        box(top, 0, 0, 0, 1.7, 0.45, 1.65, orange);
+        box(top, 0.48, -0.4, 0.73, 0.82, 1.1, 0.73, glass);
+        box(top, 0.48, 0.22, 0.73, 0.95, 0.16, 0.85, yellow);
+        box(top, -1.97, 0.22, 0, 1.18, 0.92, 1.12, cement);
+        box(top, 0, 1.1, 0, 0.2, 2.2, 0.2, yellow);
+        for (const z of [-0.31, 0.31]) {
+          for (const y of [0.36, 0.93])
+            box(top, 2, y, z, 9.1, 0.12, 0.12, yellow);
+          for (let j = 0; j < 15; j++)
+            box(
+              top,
+              -2.21 + j * 0.6,
+              0.64,
+              z,
+              0.08,
+              0.82,
+              0.08,
+              orange,
+              j % 2 ? 0.8 : -0.8,
+            );
+        }
+        box(top, 2.7, 1.55, 0, 5.65, 0.05, 0.06, steel, -0.24);
+        box(top, -1, 1.55, 0, 2.36, 0.05, 0.06, steel, 0.54);
+        box(top, 0, 2.27, 0, 0.2, 0.2, 0.2, 0xff5624, 0, lit);
+        lamp(cx, h - 0.7, cz);
+        const load = node(top, 4, 0, 0),
+          payload = node(load, 0, 0, 0),
+          rope = node(load, 0, 0, 0);
+        box(rope, 0, -0.5, 0, 0.048, 1, 0.048, black);
+        box(payload, 0, 0, 0, 0.28, 0.4, 0.26, orange);
+        if (sign > 0)
+          for (let j = 0; j < 5; j++)
+            box(payload, 0, -0.32, j * 0.13 - 0.26, 2.4, 0.15, 0.11, steel);
+        else {
+          box(payload, 0, -0.38, 0, 0.72, 0.56, 0.72, orange);
+          box(payload, 0, -0.74, 0, 0.46, 0.2, 0.46, yellow);
+        }
+        animations.push((t) => {
+          const phase = t * 0.42 + sign,
+            a = (1 + sin(phase)) * 0.5;
+          top.rotation.y = (sign === 1 ? 0 : pi) + sign * (-0.98 + 1.51 * a);
+          load.position.x = 3.55 + 0.72 * sin(t * 0.6);
+          const len =
+            0.66 + (sign > 0 ? 1.42 : 0.36) * (0.5 + 0.5 * cos(phase * 2));
+          payload.position.y = -len;
+          rope.scale.y = len;
+        });
+      }
+      function wheel(p, x, z) {
+        box(p, x, 0.35, z, 0.61, 0.64, 0.28, black);
+        box(p, x, 0.35, z + Math.sign(z) * 0.15, 0.35, 0.34, 0.08, steel);
+      }
+      function vehicle(x, z, c) {
+        const p = node(rig, x, 0.05, z);
+        box(p, 0, 0.6, 0, 3.2, 0.38, 1.36, c);
+        box(p, 1.06, 1.12, 0, 0.96, 1, 1.38, c);
+        box(p, 1.11, 1.32, 0, 0.925, 0.43, 1.41, glass);
+        box(p, 1.1, 1.62, 0, 1.05, 0.13, 1.51, c);
+        for (let s of [-1, 1]) {
+          for (let a of [-1.08, -0.36, 1.09]) wheel(p, a, s * 0.69);
+          box(p, 1.62, 0.72, s * 0.5, 0.085, 0.16, 0.28, white, 0, lit);
+        }
+        return p;
+      }
+      const truck = vehicle(0, 3.15, orange),
+        bed = node(truck, -1.5, 0.83, 0),
+        soil = node(bed, 1, 0.48, 0);
+      box(bed, 1, 0, 0, 2.1, 0.17, 1.52, yellow);
+      for (let s of [-1, 1]) {
+        box(bed, 1, 0.35, 0.72 * s, 2.1, 0.62, 0.13, yellow);
+        for (let i = 0; i < 4; i++)
+          box(bed, 0.2 + i * 0.48, 0.33, 0.795 * s, 0.11, 0.62, 0.06, orange);
+      }
+      for (let i = 0; i < 32; i++)
+        box(
+          soil,
+          rand() * 1.45 - 0.77,
+          0.14 * rand(),
+          rand() - 0.5,
+          0.35,
+          0.38,
+          0.33,
+          earth,
+        );
+      const mix = vehicle(0, 5.65, white),
+        drum = node(mix, -0.54, 1.86, 0);
+      for (let i = 0; i < 7; i++) {
+        const d = 1.45 - 0.17 * Math.abs(i - 3);
+        box(drum, -0.9 + i * 0.3, 0, 0, 0.3, d, d, i % 3 ? white : aqua);
+      }
+      const loader = node(rig, 0, 0, 0);
+      box(loader, 0, 0.68, 0, 1.68, 0.74, 1.3, yellow);
+      box(loader, -0.27, 1.33, 0, 0.86, 0.7, 1.1, glass);
+      box(loader, -0.27, 1.74, 0, 0.96, 0.13, 1.2, yellow);
+      for (let s of [-1, 1])
+        for (let a of [-0.54, 0.54]) wheel(loader, a, s * 0.64);
+      const blade = node(loader, 1.1, 0.2, 0);
+      box(blade, 0, 0, 0, 0.32, 0.39, 1.6, steel);
+      function ease(n) {
+        n = Math.min(1, Math.max(n, 0));
+        return n * n * (3 - 2 * n);
+      }
+      function trip(t) {
+        return t < 4
+          ? -6
+          : t < 10
+            ? -6 + 16 * ease((t - 4) / 6)
+            : t < 13
+              ? 10
+              : 10 - 16 * ease((t - 13) / 7);
+      }
+      animations.push((t) => {
+        const p = t % 20;
+        truck.position.x = trip(p);
+        bed.rotation.z = 0.71 * sin(pi * ease((p - 10) / 3));
+        soil.scale.y =
+          0.001 + 0.99 * (ease((p - 2) / 1.2) - ease((p - 11) / 0.8));
+        mix.position.x = -1.6 + 1.6 * sin(t * 0.45);
+        drum.rotation.x = t * 0.8;
+        loader.position.set(-9.7 + 1.45 * sin(t * 0.55), 0, -7.65);
+        blade.position.y = 0.32 + 0.115 * sin(t * 1.1);
+      });
+      // Two-link excavator arms on separate benches. Inverse kinematics targets pit floor and truck bed.
+      for (let k = 0; k < 2; k++) {
+        const px = k ? -11.08 : -6.5,
+          pz = k ? -2.9 : -0.3;
+        B(px, -0.42, pz, 2.9, 0.89, 2.46, earth);
+        for (let s of [-0.82, 0.82]) {
+          B(px, 0.35, pz + s, 2.63, 0.6, 0.55, black);
+          for (let j = -2; j <= 2; j++)
+            B(
+              px + j * 0.48,
+              0.36,
+              pz + s + Math.sign(s) * 0.28,
+              0.32,
+              0.29,
+              0.05,
+              steel,
+            );
+        }
+        const cab = node(rig, px, 0.76, pz);
+        box(cab, -0.36, 0.4, 0, 2.2, 0.91, 1.86, yellow);
+        box(cab, -0.26, 1.14, 0.48, 1.27, 1.24, 0.9, glass);
+        box(cab, -0.26, 1.82, 0.48, 1.42, 0.12, 1.02, yellow);
+        box(cab, -1.36, 0.46, -0.1, 0.4, 0.72, 1.72, orange);
+        const parcel = node(rig, 0, 0, 0);
+        for (let i = 0; i < 8; i++)
+          box(
+            parcel,
+            ((i % 2) - 0.5) * 0.26,
+            (i >> 2) * 0.2,
+            (((i >> 1) % 2) - 0.5) * 0.26,
+            0.26,
+            0.21,
+            0.26,
+            earth,
+          );
+        const boom = node(cab, 0.42, 0.75, -0.35),
+          arm = node(boom, 2.46, 0, 0),
+          bucket = node(arm, 2.41, 0, 0);
+        box(boom, 1.23, 0, 0, 2.46, 0.37, 0.42, yellow);
+        box(boom, 1.15, 0.3, 0, 2, 0.12, 0.16, steel);
+        box(arm, 1.21, 0, 0, 2.45, 0.29, 0.34, orange);
+        box(arm, 1.19, 0.21, 0, 1.9, 0.11, 0.13, white);
+        box(bucket, 0, -0.19, 0, 0.69, 0.55, 0.79, steel);
+        box(bucket, 0.23, -0.46, 0, 0.8, 0.14, 0.85, black);
+        for (let j = -1; j <= 1; j++)
+          box(bucket, 0.68, -0.46, j * 0.29, 0.25, 0.11, 0.12, steel);
+        animations.push((t) => {
+          const p = (t + (k ? 2.5 : 0)) % 20;
+          const cycle = k ? p % 5 : Math.min(5, p),
+            a = ease(cycle / 2) - ease((cycle - 3) / 2);
+          const lift = sin(a * pi),
+            dig = k
+              ? 0.5 + 0.5 * cos(t * 2)
+              : p > 5
+                ? 0.5 + 0.5 * cos(t * 1.75)
+                : 0;
+          cab.rotation.y = k ? -0.7 + a * 1.56 : 1.57 - a * pi;
+          const u = k ? 1.83 + dig * 0.14 : 2.6 + 0.53 * a - 0.32 * dig;
+          const v = k
+            ? -1.01 + 1.21 * lift - 0.5 * dig
+            : -1.57 + 2.98 * a + 1.65 * lift + dig * 0.55;
+          const elbow = -Math.acos(
+            Math.min(
+              1,
+              (u * u + v * v - 2.46 ** 2 - 2.41 ** 2) / (2 * 2.46 * 2.41),
+            ),
+          );
+          arm.rotation.z = elbow;
+          boom.rotation.z =
+            Math.atan2(v, u) -
+            Math.atan2(2.41 * sin(elbow), 2.46 + 2.41 * cos(elbow));
+          bucket.rotation.z = -boom.rotation.z - elbow - 0.56 * a;
+          // Carry soil in the bucket, then release it above the open bed.
+          const drop = ease((cycle - 2) / 0.64);
+          const offset = 0.42 + u;
+          parcel.position.set(
+            px + offset * cos(cab.rotation.y) - 0.35 * sin(cab.rotation.y),
+            1.51 + v + 0.12 - drop * (k ? 0.32 : 1.69),
+            pz - offset * sin(cab.rotation.y) - 0.35 * cos(cab.rotation.y),
+          );
+          parcel.scale.setScalar(
+            Math.max(
+              0.001,
+              ease(cycle / 0.6) * (1 - ease((cycle - 2.54) / 0.18)),
+            ),
+          );
+        });
+      }
+      function worker(x, y, z, i) {
+        const p = node(rig, x, y, z),
+          guard = i === 0;
+        for (let s of [-1, 1])
+          box(p, s * 0.105, 0.21, 0, 0.155, 0.42, 0.21, black);
+        box(
+          p,
+          0,
+          0.59,
+          0,
+          0.41,
+          0.44,
+          0.27,
+          guard ? blue : i % 2 ? orange : yellow,
+        );
+        box(p, 0, 0.54, 0, 0.43, 0.073, 0.29, white);
+        box(p, 0, 0.956, 0, 0.315, 0.29, 0.31, 0xde9564);
+        box(p, 0, 1.14, 0, 0.44, 0.16, 0.43, i % 3 ? yellow : white);
+        const hand = node(p, 0.25, 0.75, 0);
+        box(hand, 0.09, -0.13, 0, 0.15, 0.43, 0.16, 0xf3b888);
+        if (i % 4 === 1) box(hand, 0.19, -0.3, 0, 0.11, 0.42, 0.15, steel);
+        if (i % 4 === 2) box(p, 0, 0.76, 0.27, 0.97, 0.22, 0.25, earth);
+        animations.push((t) => {
+          hand.rotation.z =
+            0.35 + (i % 3 === 0 ? 1.7 : 0.65) * (0.5 + 0.5 * sin(t * 2 + i));
+          if (guard) p.position.x = 1.1 * sin(t * 0.63);
+          if (i === 6 || i === 7) p.position.x = x + 0.44 * sin(t);
+        });
+      }
+      [
+        [0, 0, 8.6],
+        [-3, 0, -3.3],
+        [-2.3, 0, -1.9],
+        [-3.2, 0, -6],
+        [4.8, 0, 8.1],
+        [7, 0, 7.3],
+        [9.2, 0, 8.3],
+        [-3.3, 0, 7.94],
+        [-7, 0, 9.1],
+        [-11, 0, 9.1],
+        [12.5, 0, -5.3],
+        [13.5, 0, -6.5],
+        [1, 0, 0.3],
+        [3.3, 0, 0.24],
+        [7.2, 0, -0.3],
+        [8.8, 0, 0.3],
+        [-13.9, 0, -2],
+        [-13.8, 0, -4],
+        [11.7, 0, 8.5],
+        [5.6, 0, -9.2],
+      ].forEach((a, i) => worker(...a, i));
+      // Physical controls on the near edge.
+      B(0, -1.68, 12.5, 12, 0.63, 3.1, black);
+      for (let i = 0; i < 3; i++) {
+        const mesh = new T.Mesh(
+          new T.CylinderGeometry(0.93, 1.03, 0.77, 24),
+          new T.MeshStandardMaterial({ color: [yellow, white, aqua][i] }),
+        );
+        mesh.position.set((i - 1) * 3.5, -0.95, 12.5);
+        world.add(mesh);
+        handles.push(mesh);
+        const line = new T.Mesh(
+          cube,
+          new T.MeshBasicMaterial({ color: black }),
+        );
+        line.scale.set(0.11, 0.06, 0.65);
+        line.position.set(0, 0.398, -0.49);
+        mesh.add(line);
+      }
+      bake();
+
+      // World-space shader sprites for fine dust, falling rain and light halos.
+      function particles(mode, count) {
+        const geo = new T.BufferGeometry(),
+          p = mode === 2 ? lamps : [];
+        if (mode !== 2)
+          for (let i = 0; i < count; i++)
+            p.push(rand() * 28 - 14, rand() * 12, rand() * 18 - 9);
+        geo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+        const mat = new T.ShaderMaterial({
+          uniforms: { time: { value: 0 }, amount: { value: 1 } },
+          vertexShader: `uniform float time;varying float fade;
+ void main(){
+ vec3 p=position;
+ fade=1.;
+ ${mode === 0 ? "p.y=mod(position.y+time*.32,3.8);p.x+=sin(time+position.z)*.75;fade=sin(3.14159*p.y/3.8);" : mode === 1 ? "p.y=mod(p.y-time*12.,12.);p.x+=p.y*.056;" : ""}
+ vec4 q=modelViewMatrix*vec4(p,1.);
+ gl_Position=projectionMatrix*q;
+ gl_PointSize=${[200, 505, 2600][mode]}. / -q.z;
+ }`,
+          fragmentShader: `uniform float amount;varying float fade;
+ void main(){vec2 p=gl_PointCoord-.5;
+ ${mode === 1 ? "p.x=p.x*10.+p.y*.55;" : ""}
+ float f=max(0.,1.-length(p)*2.);
+ gl_FragColor=vec4(${["1.,.79,.45", ".71,.85,1.", "1.,.69,.2"][mode]},amount*fade*f*f);
+ }`,
+          transparent: true,
+          depthWrite: false,
+          blending: mode === 2 ? T.AdditiveBlending : T.NormalBlending,
+        });
+        const obj = new T.Points(geo, mat);
+        obj.frustumCulled = false;
+        scene.add(obj);
+        return mat.uniforms;
+      }
+      const dust = particles(0, 800),
+        rain = particles(1, 4300),
+        halo = particles(2);
+      const bulbs = [
+        [-5, 3, 7],
+        [2, 4, 0],
+        [10, 3, -6],
+        [-9, 3, -2],
+      ].map((a) => {
+        const light = new T.PointLight(0xffbd6a, 0, 10);
+        light.position.set(...a);
+        scene.add(light);
+        return light;
+      });
+      let angle,
+        tilt,
+        distance,
+        idle = 0,
+        last = 0,
+        sim = 0,
+        clock = 10,
+        factor = 1,
+        cycle = true,
+        amount = 1,
+        storm = false;
+      const speeds = [0, 1, 2, 4],
+        buttons = [...$("controls").children];
+      function resize() {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+        renderer.setSize(innerWidth, innerHeight);
+      }
+      function reset() {
+        angle = 0.46;
+        tilt = 0.52;
+        distance = 46;
+        idle = performance.now() + 6500;
+      }
+      function ui() {
+        const labels = [
+          "速度 ×" + speeds[factor],
+          "昼夜 " + (cycle ? "自动" : "固定"),
+          "尘土 " + ["关", "轻", "浓"][amount],
+          storm ? "停止暴雨" : "暴雨",
+        ];
+        buttons.forEach((b, i) => (b.textContent = labels[i]));
+        handles.forEach(
+          (h, i) =>
+            (h.rotation.y = [factor * 1.34, cycle ? 1.6 : 0, amount * 1.8][i]),
+        );
+        buttons[3].classList.toggle("on", storm);
+      }
+      function turn(i) {
+        if (i === 0) factor = (factor + 1) % 4;
+        if (i === 1) cycle = !cycle;
+        if (i === 2) amount = (amount + 1) % 3;
+        if (i === 3) storm = !storm;
+        ui();
+      }
+      buttons.forEach((b, i) => (b.onclick = () => turn(i)));
+      function setScene(next) {
+        city.visible = !next;
+        bridge.visible = next;
+        $("bridge").classList.toggle("on", next);
+        $("city").classList.toggle("on", !next);
+        reset();
+      }
+      $("city").onclick = () => setScene(false);
+      $("bridge").onclick = () => setScene(true);
+      $("home").onclick = reset;
+      onkeydown = (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          if (!e.repeat) turn(3);
+        }
+      };
+      let drag = null;
+      const ray = new T.Raycaster();
+      canvas.onpointerdown = (e) => {
+        drag = { x: e.clientX, y: e.clientY, moved: 0 };
+        canvas.setPointerCapture(e.pointerId);
+      };
+      canvas.onpointermove = (e) => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x,
+          dy = e.clientY - drag.y;
+        drag.moved += Math.abs(dx) + Math.abs(dy);
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+        angle -= dx * 0.006;
+        tilt = Math.max(0.14, Math.min(1.38, tilt + dy * 0.006));
+        idle = performance.now() + 6000;
+      };
+      canvas.onpointerup = (e) => {
+        if (drag && drag.moved < 6) {
+          ray.setFromCamera(
+            new T.Vector2(
+              (e.clientX / innerWidth) * 2 - 1,
+              1 - (e.clientY / innerHeight) * 2,
+            ),
+            camera,
+          );
+          const hit = ray.intersectObjects(handles, false)[0];
+          if (hit) turn(handles.indexOf(hit.object));
+        }
+        drag = null;
+      };
+      canvas.onpointercancel = () => (drag = null);
+      canvas.onwheel = (e) => {
+        e.preventDefault();
+        distance = Math.max(
+          23,
+          Math.min(78, distance * Math.exp(e.deltaY * 0.001)),
+        );
+        idle = performance.now() + 6000;
+      };
+      const matrix = new T.Matrix4(),
+        dayTint = new T.Color(0xfff4db),
+        dawnTint = new T.Color(0xff8a47);
+      function tick(now) {
+        const dt = Math.min(0.08, (now - last) / 1000);
+        last = now;
+        sim += dt * speeds[factor];
+        if (cycle) clock = (clock + dt * 0.33) % 24;
+        if (!drag && now > idle) angle += dt * 0.048;
+        const hour = clock | 0,
+          stage =
+            hour < 5 || hour >= 20
+              ? "夜晚"
+              : hour < 8
+                ? "黎明"
+                : hour < 17
+                  ? "白昼"
+                  : "黄昏";
+        $("time").textContent =
+          stage +
+          "  " +
+          String(hour).padStart(2, "0") +
+          ":" +
+          String(Math.floor((clock % 1) * 60)).padStart(2, "0") +
+          (storm ? "  / 暴雨" : "  / 晴");
+        const phase = ((clock - 6) * pi) / 12,
+          day = ease((sin(phase) + 0.19) * 1.25),
+          light = Math.min(1, 1 - day + (storm ? 0.68 : 0));
+        sun.position.set(23 * cos(phase), 10 + 23 * day, 12);
+        sun.intensity = (storm ? 0.9 : 2.45) * day;
+        sun.color.copy(dawnTint).lerp(dayTint, day);
+        sky.intensity = 0.56 + 1.45 * day - (storm ? 0.27 : 0);
+        sky.color.set(storm ? 0x9caaca : day > 0.2 ? 0xecf6ff : 0x738cce);
+        scene.background
+          .set(storm ? 0x2a384c : 0x30232a)
+          .multiplyScalar(0.38 + day);
+        scene.fog.color.copy(scene.background);
+        lit.color.setScalar(0.16 + light * 1.1);
+        bulbs.forEach((b) => (b.intensity = light * 32));
+        road.specular.setScalar(storm ? 0.94 : 0.025);
+        road.shininess = storm ? 14 : 50;
+        road.color.setScalar(storm ? 0.64 : 1);
+        dust.amount.value = storm ? 0 : [0, 0.28, 0.72][amount];
+        dust.time.value = sim;
+        rain.amount.value = storm ? 0.82 : 0;
+        rain.time.value = now * 0.001;
+        halo.amount.value = light * 0.78;
+        for (const update of animations) update(sim);
+        rig.updateMatrixWorld(true);
+        for (const { inst, items } of motion) {
+          items.forEach(({ parent, m }, i) =>
+            inst.setMatrixAt(i, matrix.multiplyMatrices(parent.matrixWorld, m)),
+          );
+          inst.instanceMatrix.needsUpdate = true;
+        }
+        const d = distance * Math.max(1, 1.29 / camera.aspect);
+        camera.position.set(
+          d * cos(tilt) * sin(angle),
+          3 + d * sin(tilt),
+          d * cos(tilt) * cos(angle),
+        );
+        camera.lookAt(0, 2.6, 0);
+        renderer.render(scene, camera);
+        requestAnimationFrame(tick);
+      }
+      onresize = resize;
+      resize();
+      reset();
+      setScene(false);
+      ui();
+      tick(performance.now());
+    }
+  </script>
+</html>

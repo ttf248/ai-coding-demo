@@ -52,6 +52,7 @@ test("registered models follow curated official release evidence instead of vers
       .sort(compareModels)
       .map((m) => m.id);
   assert.deepEqual(ids("OpenAI"), [
+    "gpt-astra-6-3",
     "gpt-6-2-astra",
     "gpt-6-astra",
     "gpt-6-2-sol",

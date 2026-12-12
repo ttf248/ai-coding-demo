@@ -4,6 +4,7 @@ import { loadCatalog } from "../../scripts/lib.mjs";
 const data = loadCatalog();
 const expected = {
   OpenAI: [
+    "gpt-astra-6-3",
     "gpt-6-2-astra",
     "gpt-6-astra",
     "gpt-6-2-sol",

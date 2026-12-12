@@ -31,8 +31,8 @@
 ## 项目统计
 
 - 实验主题：16
-- 实验记录：550
-- 可预览记录：538
+- 实验记录：560
+- 可预览记录：548
 - 技术主题：14
 
 ## 实验目录
@@ -75,6 +75,7 @@
 | [小蓝书 · 瀑布流社区](demos/bluebook/runs/gpt-6-luna-max-r01/Readme.md) | GPT-6 Luna / max | 2026-10-27 | [v2](demos/bluebook/runs/gpt-6-luna-max-r01/prompt.md) | [打开](previews/bluebook/gpt-6-luna-max-r01/index.html) |
 | [小蓝书瀑布流社区 v2](demos/bluebook/runs/gpt-6-luna-max-r02/Readme.md) | GPT-6 Luna / max | 2026-09-29 | [v2](demos/bluebook/runs/gpt-6-luna-max-r02/prompt.md) | [打开](previews/bluebook/gpt-6-luna-max-r02/index.html) |
 | [小蓝书瀑布流](demos/bluebook/runs/gpt-6-sol-medium-r01/Readme.md) | GPT-6 Sol / medium | 2026-09-30 | [v2](demos/bluebook/runs/gpt-6-sol-medium-r01/prompt.md) | [打开](previews/bluebook/gpt-6-sol-medium-r01/index.html) |
+| [小蓝书 · 瀑布流社区](demos/bluebook/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v2](demos/bluebook/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](previews/bluebook/gpt-astra-6-3-xhigh-r01/index.html) |
 | [小蓝书 · 瀑布流社区](demos/bluebook/runs/hy4-default-r01/Readme.md) | Hy4 / default | 2026-11-06 | [v2](demos/bluebook/runs/hy4-default-r01/prompt.md) | [打开](previews/bluebook/hy4-default-r01/index.html) |
 | [小蓝书 · 瀑布流社区](demos/bluebook/runs/kimi-k3-high-r01/Readme.md) | Kimi K3 / high | 2026-10-09 | [v2](demos/bluebook/runs/kimi-k3-high-r01/prompt.md) | [打开](previews/bluebook/kimi-k3-high-r01/index.html) |
 | [Bluebook LongCat 2.5 Preview Free](demos/bluebook/runs/longcat-25-preview-free-default-r01/Readme.md) | LongCat 2.5 Preview Free / default | 2026-10-13 | [v1](demos/bluebook/runs/longcat-25-preview-free-default-r01/prompt.md) | [打开](demos/bluebook/runs/longcat-25-preview-free-default-r01/index.html) |
@@ -135,6 +136,7 @@
 | [简化电路实验台 · GPT 6 Astra Max](demos/circuit-lab/runs/gpt-6-astra-max-r02/Readme.md) | GPT-6 Astra / max | 2026-10-22 | [v1](demos/circuit-lab/runs/gpt-6-astra-max-r02/prompt.md) | [打开](demos/circuit-lab/runs/gpt-6-astra-max-r02/index.html) |
 | [简化电路实验台 · GPT 6 Astra xhigh](demos/circuit-lab/runs/gpt-6-astra-xhigh-r01/Readme.md) | GPT-6 Astra / xhigh | 2026-10-08 | [v1](demos/circuit-lab/runs/gpt-6-astra-xhigh-r01/prompt.md) | [打开](demos/circuit-lab/runs/gpt-6-astra-xhigh-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/gpt-6-luna-max-r01/Readme.md) | GPT-6 Luna / max | 2026-10-27 | [v1](demos/circuit-lab/runs/gpt-6-luna-max-r01/prompt.md) | [打开](demos/circuit-lab/runs/gpt-6-luna-max-r01/index.html) |
+| [简化电路实验台](demos/circuit-lab/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/circuit-lab/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/circuit-lab/runs/gpt-astra-6-3-xhigh-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/hy4-default-r01/Readme.md) | Hy4 / default | 2026-11-06 | [v1](demos/circuit-lab/runs/hy4-default-r01/prompt.md) | [打开](demos/circuit-lab/runs/hy4-default-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/kimi-k3-high-r01/Readme.md) | Kimi K3 / high | 2026-10-09 | [v1](demos/circuit-lab/runs/kimi-k3-high-r01/prompt.md) | [打开](demos/circuit-lab/runs/kimi-k3-high-r01/index.html) |
 | [Circuit Lab LongCat 2.5 Preview Free](demos/circuit-lab/runs/longcat-25-preview-free-default-r01/Readme.md) | LongCat 2.5 Preview Free / default | 2026-10-13 | [v1](demos/circuit-lab/runs/longcat-25-preview-free-default-r01/prompt.md) | [打开](demos/circuit-lab/runs/longcat-25-preview-free-default-r01/index.html) |
@@ -159,6 +161,7 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [增量目录同步与三路冲突合并 CLI](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [增量目录同步与三路冲突合并 CLI](demos/dir-sync-cli/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/dir-sync-cli/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/gpt-astra-6-3-xhigh-r01/report.html) |
 | [增量目录同步与三路冲突合并 CLI · MiniMax-M4 high](demos/dir-sync-cli/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/dir-sync-cli/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/minimax-m4-high-r01/report.html) |
 | [MiniMax M4 · 增量目录同步与三路冲突合并 CLI](demos/dir-sync-cli/runs/minimax-m4-max-r01/Readme.md) | MiniMax-M4 / max | 2026-12-04 | [v1](demos/dir-sync-cli/runs/minimax-m4-max-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/minimax-m4-max-r01/report.html) |
 
@@ -198,6 +201,7 @@
 | [奇幻地图生成器 · GPT 6 Astra Max](demos/fantasy-map-generator/runs/gpt-6-astra-max-r02/Readme.md) | GPT-6 Astra / max | 2026-10-22 | [v1](demos/fantasy-map-generator/runs/gpt-6-astra-max-r02/prompt.md) | [打开](demos/fantasy-map-generator/runs/gpt-6-astra-max-r02/index.html) |
 | [奇幻地图生成器 · GPT 6 Astra xhigh](demos/fantasy-map-generator/runs/gpt-6-astra-xhigh-r01/Readme.md) | GPT-6 Astra / xhigh | 2026-10-08 | [v1](demos/fantasy-map-generator/runs/gpt-6-astra-xhigh-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/gpt-6-astra-xhigh-r01/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/gpt-6-luna-max-r01/Readme.md) | GPT-6 Luna / max | 2026-10-27 | [v1](demos/fantasy-map-generator/runs/gpt-6-luna-max-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/gpt-6-luna-max-r01/index.html) |
+| [奇幻地图生成器](demos/fantasy-map-generator/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/fantasy-map-generator/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/gpt-astra-6-3-xhigh-r01/index.html) |
 | [奇幻岛屿地图生成器](demos/fantasy-map-generator/runs/hy4-default-r01/Readme.md) | Hy4 / default | 2026-11-06 | [v1](demos/fantasy-map-generator/runs/hy4-default-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/hy4-default-r01/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/kimi-k3-high-r01/Readme.md) | Kimi K3 / high | 2026-10-09 | [v1](demos/fantasy-map-generator/runs/kimi-k3-high-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/kimi-k3-high-r01/index.html) |
 | [Fantasy Map Generator LongCat 2.5 Preview Free](demos/fantasy-map-generator/runs/longcat-25-preview-free-default-r01/Readme.md) | LongCat 2.5 Preview Free / default | 2026-10-13 | [v1](demos/fantasy-map-generator/runs/longcat-25-preview-free-default-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/longcat-25-preview-free-default-r01/index.html) |
@@ -251,6 +255,7 @@
 | [彩色流体实验台 · GPT 6 Astra Max](demos/fluid-simulation/runs/gpt-6-astra-max-r02/Readme.md) | GPT-6 Astra / max | 2026-10-22 | [v1](demos/fluid-simulation/runs/gpt-6-astra-max-r02/prompt.md) | [打开](demos/fluid-simulation/runs/gpt-6-astra-max-r02/index.html) |
 | [彩色流体实验台 · GPT 6 Astra xhigh](demos/fluid-simulation/runs/gpt-6-astra-xhigh-r01/Readme.md) | GPT-6 Astra / xhigh | 2026-10-08 | [v1](demos/fluid-simulation/runs/gpt-6-astra-xhigh-r01/prompt.md) | [打开](demos/fluid-simulation/runs/gpt-6-astra-xhigh-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/gpt-6-luna-max-r01/Readme.md) | GPT-6 Luna / max | 2026-10-27 | [v1](demos/fluid-simulation/runs/gpt-6-luna-max-r01/prompt.md) | [打开](demos/fluid-simulation/runs/gpt-6-luna-max-r01/index.html) |
+| [彩色流体实验台](demos/fluid-simulation/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/fluid-simulation/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/fluid-simulation/runs/gpt-astra-6-3-xhigh-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/hy4-default-r01/Readme.md) | Hy4 / default | 2026-11-06 | [v1](demos/fluid-simulation/runs/hy4-default-r01/prompt.md) | [打开](demos/fluid-simulation/runs/hy4-default-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/kimi-k3-high-r01/Readme.md) | Kimi K3 / high | 2026-10-09 | [v1](demos/fluid-simulation/runs/kimi-k3-high-r01/prompt.md) | [打开](demos/fluid-simulation/runs/kimi-k3-high-r01/index.html) |
 | [Fluid Simulation LongCat 2.5 Preview Free](demos/fluid-simulation/runs/longcat-25-preview-free-default-r01/Readme.md) | LongCat 2.5 Preview Free / default | 2026-10-13 | [v1](demos/fluid-simulation/runs/longcat-25-preview-free-default-r01/prompt.md) | [打开](demos/fluid-simulation/runs/longcat-25-preview-free-default-r01/index.html) |
@@ -384,6 +389,7 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [迷你关系型 SQL 查询引擎](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [迷你关系型 SQL 查询引擎](demos/mini-sql-engine/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/mini-sql-engine/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/gpt-astra-6-3-xhigh-r01/report.html) |
 | [迷你关系型 SQL 查询引擎 · MiniMax-M4 high](demos/mini-sql-engine/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/mini-sql-engine/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/minimax-m4-high-r01/report.html) |
 | [MiniMax M4 · 迷你关系型 SQL 查询引擎](demos/mini-sql-engine/runs/minimax-m4-max-r01/Readme.md) | MiniMax-M4 / max | 2026-12-04 | [v1](demos/mini-sql-engine/runs/minimax-m4-max-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/minimax-m4-max-r01/report.html) |
 
@@ -554,6 +560,7 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [多模块任务调度器缺陷排查与重构](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [多模块任务调度器缺陷排查与重构](demos/scheduler-debug-refactor/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/scheduler-debug-refactor/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/gpt-astra-6-3-xhigh-r01/report.html) |
 | [多模块任务调度器缺陷排查与重构 · MiniMax-M4 high](demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/report.html) |
 | [MiniMax M4 · 多模块任务调度器缺陷排查与重构](demos/scheduler-debug-refactor/runs/minimax-m4-max-r01/Readme.md) | MiniMax-M4 / max | 2026-12-04 | [v1](demos/scheduler-debug-refactor/runs/minimax-m4-max-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/minimax-m4-max-r01/report.html) |
 
@@ -580,6 +587,7 @@
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
 | [高并发票务预订与幂等账本服务](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/report.html) |
+| [高并发票务预订与幂等账本服务](demos/ticket-ledger-api/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/ticket-ledger-api/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/gpt-astra-6-3-xhigh-r01/report.html) |
 | [高并发票务预订与幂等账本服务 · MiniMax-M4 high](demos/ticket-ledger-api/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/ticket-ledger-api/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/minimax-m4-high-r01/report.html) |
 | [MiniMax M4 · 高并发票务预订与幂等账本服务](demos/ticket-ledger-api/runs/minimax-m4-max-r01/Readme.md) | MiniMax-M4 / max | 2026-12-04 | [v1](demos/ticket-ledger-api/runs/minimax-m4-max-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/minimax-m4-max-r01/report.html) |
 
@@ -624,6 +632,7 @@
 | [体素微缩建筑工地](demos/voxel-construction-site/runs/gpt-6-luna-max-r01/Readme.md) | GPT-6 Luna / max | 2026-10-27 | [v1](demos/voxel-construction-site/runs/gpt-6-luna-max-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/gpt-6-luna-max-r01/index.html) |
 | [体素工地 WebGL2 沙盘](demos/voxel-construction-site/runs/gpt-6-luna-max-r02/Readme.md) | GPT-6 Luna / max | 2026-09-29 | [v1](demos/voxel-construction-site/runs/gpt-6-luna-max-r02/prompt.md) | [打开](demos/voxel-construction-site/runs/gpt-6-luna-max-r02/index.html) |
 | [体素微缩建筑工地](demos/voxel-construction-site/runs/gpt-6-sol-medium-r01/Readme.md) | GPT-6 Sol / medium | 2026-09-30 | [v1](demos/voxel-construction-site/runs/gpt-6-sol-medium-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/gpt-6-sol-medium-r01/index.html) |
+| [体素微缩建筑工地](demos/voxel-construction-site/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/voxel-construction-site/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/gpt-astra-6-3-xhigh-r01/index.html) |
 | [体素微缩建筑工地沙盘](demos/voxel-construction-site/runs/hy4-default-r01/Readme.md) | Hy4 / default | 2026-11-06 | [v1](demos/voxel-construction-site/runs/hy4-default-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/hy4-default-r01/index.html) |
 | [体素微缩建筑工地](demos/voxel-construction-site/runs/kimi-k3-high-r01/Readme.md) | Kimi K3 / high | 2026-10-09 | [v1](demos/voxel-construction-site/runs/kimi-k3-high-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/kimi-k3-high-r01/index.html) |
 | [Voxel Construction Site LongCat 2.5 Preview Free](demos/voxel-construction-site/runs/longcat-25-preview-free-default-r01/Readme.md) | LongCat 2.5 Preview Free / default | 2026-10-13 | [v1](demos/voxel-construction-site/runs/longcat-25-preview-free-default-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/longcat-25-preview-free-default-r01/index.html) |
@@ -679,6 +688,7 @@
 | [YouTube UI 模块](demos/youtube-ui/runs/gpt-6-luna-max-r01/Readme.md) | GPT-6 Luna / max | 2026-10-27 | [v1](demos/youtube-ui/runs/gpt-6-luna-max-r01/prompt.md) | [打开](demos/youtube-ui/runs/gpt-6-luna-max-r01/index.html) |
 | [YouTube UI 五模块原型](demos/youtube-ui/runs/gpt-6-luna-max-r02/Readme.md) | GPT-6 Luna / max | 2026-09-29 | [v1](demos/youtube-ui/runs/gpt-6-luna-max-r02/prompt.md) | [打开](demos/youtube-ui/runs/gpt-6-luna-max-r02/index.html) |
 | [YouTube UI 模块原型](demos/youtube-ui/runs/gpt-6-sol-medium-r01/Readme.md) | GPT-6 Sol / medium | 2026-09-30 | [v1](demos/youtube-ui/runs/gpt-6-sol-medium-r01/prompt.md) | [打开](demos/youtube-ui/runs/gpt-6-sol-medium-r01/index.html) |
+| [YouTube UI 模块](demos/youtube-ui/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/youtube-ui/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/youtube-ui/runs/gpt-astra-6-3-xhigh-r01/index.html) |
 | [YouTube UI 模块原型](demos/youtube-ui/runs/hy4-default-r01/Readme.md) | Hy4 / default | 2026-11-06 | [v1](demos/youtube-ui/runs/hy4-default-r01/prompt.md) | [打开](demos/youtube-ui/runs/hy4-default-r01/index.html) |
 | [YouTube UI 模块](demos/youtube-ui/runs/kimi-k3-high-r01/Readme.md) | Kimi K3 / high | 2026-10-09 | [v1](demos/youtube-ui/runs/kimi-k3-high-r01/prompt.md) | [打开](demos/youtube-ui/runs/kimi-k3-high-r01/index.html) |
 | [YouTube UI LongCat 2.5 Preview Free](demos/youtube-ui/runs/longcat-25-preview-free-default-r01/Readme.md) | LongCat 2.5 Preview Free / default | 2026-10-13 | [v1](demos/youtube-ui/runs/longcat-25-preview-free-default-r01/prompt.md) | [打开](demos/youtube-ui/runs/longcat-25-preview-free-default-r01/index.html) |
