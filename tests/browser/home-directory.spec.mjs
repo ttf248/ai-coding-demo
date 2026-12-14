@@ -890,3 +890,41 @@ test("dual-track homepage separates visual gallery and engineering benchmark car
   await expect(page.locator(".topic-engineering-tile").first()).toBeVisible();
   await expect(page.locator(".topic-run-art .missing-record")).toHaveCount(0);
 });
+
+test("home topic cards display Top 3 cross-provider podium and switch previews in place", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const card = page.locator('.topic-card[data-item="voxel-construction-site"]');
+  const podiumRows = card.locator(".podium-row");
+  await expect(podiumRows).toHaveCount(3);
+  await expect(podiumRows.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(card.locator(".podium-compare")).toHaveAttribute(
+    "href",
+    /^compare\.html\?/,
+  );
+
+  // 点击榜单第 2 名，卡片内封面、预览链接与对比目标同步切换为第 2 名。
+  const firstRunId = await podiumRows.nth(0).getAttribute("data-podium-run");
+  const secondRunId = await podiumRows.nth(1).getAttribute("data-podium-run");
+  expect(secondRunId).not.toBe(firstRunId);
+  await podiumRows.nth(1).click();
+  await expect(
+    card.locator(`[data-podium-run="${secondRunId}"]`),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(card.locator("figure[data-screenshot-run]")).toHaveAttribute(
+    "data-screenshot-run",
+    secondRunId,
+  );
+  await expect(card.locator("[data-compare]")).toHaveAttribute(
+    "data-compare",
+    secondRunId,
+  );
+
+  // 首屏第一排卡片在 1440x960 桌面视口内尽早露出完整内容。
+  const firstCardBox = await page
+    .locator(".topic-card")
+    .first()
+    .boundingBox();
+  expect(firstCardBox.y).toBeLessThan(420);
+});

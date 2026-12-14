@@ -19,9 +19,9 @@ const BASELINE = {
   "home@1440": {
     "#open-recommendations": { padding: "0px", "min-height": "44px" },
     ".hero h1": {
-      "font-size": "46px",
-      "line-height": "55.2px",
-      "letter-spacing": "-1.15px",
+      "font-size": "36px",
+      "line-height": "43.2px",
+      "letter-spacing": "-0.9px",
     },
     ".stats strong": {
       "font-size": "30px",
@@ -271,6 +271,14 @@ for (const width of [1440, 390]) {
   BASELINE[`home@${width}`][".cover-live button"] = {
     "min-height": width === 1440 ? "36px" : "44px",
     "background-color": "rgb(55, 88, 217)",
+  };
+  BASELINE[`home@${width}`][".card-actions .preview-link"] = {
+    "background-color": "rgb(238, 242, 255)",
+    color: "rgb(55, 88, 217)",
+    "font-weight": "600",
+  };
+  BASELINE[`home@${width}`][".topic-podium"] = {
+    "background-color": "rgb(246, 247, 249)",
   };
   BASELINE[`topic@${width}`][".topic-live"] = { display: "grid" };
   BASELINE[`topic@${width}`]["#live-start"] = {

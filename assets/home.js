@@ -154,6 +154,40 @@
   );
   const selection = U.setupSelection(data);
   const previewScopes = new Map();
+  const cardSelectedRuns = new Map();
+  let lastTopicRenderers = new Map();
+  function podiumRuns(runs, activeRun, isEngineering) {
+    const basePrompt = activeRun?.promptId;
+    const pool = [...runs]
+      .filter((r) =>
+        isEngineering
+          ? Boolean(r.engineeringReport)
+          : Boolean(U.screenshotURL(r)) && (!basePrompt || r.promptId === basePrompt),
+      )
+      .sort(U.compareRunScores);
+    const chosen = [];
+    const seenProviders = new Set();
+    const seenModels = new Set();
+    for (const r of pool) {
+      const prov = U.modelProviderId(data, r);
+      if (!seenProviders.has(prov) && !seenModels.has(r.modelId)) {
+        chosen.push(r);
+        seenProviders.add(prov);
+        seenModels.add(r.modelId);
+      }
+      if (chosen.length === 3) break;
+    }
+    if (chosen.length < 3) {
+      for (const r of pool) {
+        if (!seenModels.has(r.modelId)) {
+          chosen.push(r);
+          seenModels.add(r.modelId);
+        }
+        if (chosen.length === 3) break;
+      }
+    }
+    return chosen.length >= 2 ? chosen : [];
+  }
   // 封面实际显示宽度随视图变化，按视图声明 sizes，浏览器才不会多取大图。
   // 封面槽位宽度必须与实际渲染宽度一致：声明偏小会让浏览器取到过窄的变体。
   // 主题列表与实验账本是两套不同的槽位，不能共用一份声明。
@@ -434,6 +468,7 @@
       }
       topics.sort((a, b) => U.compareTopics(a, b, matched, sort));
       totalItems = topics.length;
+      lastTopicRenderers = new Map();
       const renderTopicCard = (t) => {
         const runs = matched.filter((r) => r.topicId === t.id),
           all = data.runs.filter((r) => r.topicId === t.id),
@@ -450,12 +485,6 @@
               .filter((r) => r.engineeringReport)
               .sort(U.compareRunScores)[0]
           : null;
-        let previewRun =
-          (topEngineering && U.previewURL(topEngineering)
-            ? topEngineering
-            : null) ||
-          (latest && U.previewURL(latest) ? latest : null) ||
-          runs.find((r) => U.previewURL(r));
         const screenshotRun =
           U.bestScoredRun(runs.filter((r) => U.screenshotURL(r))) ||
           [...runs]
@@ -464,25 +493,55 @@
         const coverRun =
           t.thumbnail &&
           data.runs.find((r) => r.id === t.thumbnail.sourceRunId);
-        const displayedRun =
+        const defaultDisplayed =
           screenshotRun ||
           (coverRun && runs.some((r) => r.id === coverRun.id)
             ? coverRun
             : null);
-        const source = screenshotRun
-          ? U.screenshotURL(screenshotRun)
-          : displayedRun
-            ? t.thumbnail.path
-            : null;
+        const podium = podiumRuns(
+          runs,
+          defaultDisplayed || topEngineering || latest,
+          isEngineering,
+        );
+        const pickedId = cardSelectedRuns.get(t.id);
+        const pickedRun = pickedId && runs.find((r) => r.id === pickedId);
+        const displayedRun =
+          !isEngineering && pickedRun && U.screenshotURL(pickedRun)
+            ? pickedRun
+            : defaultDisplayed;
+        const activeEngineering =
+          isEngineering && pickedRun?.engineeringReport
+            ? pickedRun
+            : topEngineering;
+        let previewRun =
+          (activeEngineering && U.previewURL(activeEngineering)
+            ? activeEngineering
+            : null) ||
+          (latest && U.previewURL(latest) ? latest : null) ||
+          runs.find((r) => U.previewURL(r));
+        const source =
+          displayedRun && U.screenshotURL(displayedRun)
+            ? U.screenshotURL(displayedRun)
+            : displayedRun
+              ? t.thumbnail?.path || null
+              : null;
         const cover = displayedRun
           ? galleryFigure(displayedRun, "topic-cover", source)
           : "";
         // The direct entry and the cover must refer to the same experiment.
         if (displayedRun)
           previewRun = U.previewURL(displayedRun) ? displayedRun : null;
-        const inspectRun = displayedRun || topEngineering || previewRun || first;
+        const inspectRun =
+          displayedRun || activeEngineering || previewRun || first;
         if (inspectRun) previewScopes.set(inspectRun.id, { runs, source });
-        const summaryRun = displayedRun || topEngineering || topRated || latest;
+        for (const pr of podium) {
+          previewScopes.set(pr.id, {
+            runs,
+            source: U.screenshotURL(pr) || source,
+          });
+        }
+        const summaryRun =
+          displayedRun || activeEngineering || topRated || latest;
         const summaryLabel = displayedRun
           ? U.scoreValue(displayedRun) !== null
             ? "封面优先选用当前筛选内截图评分最高的实验；分数仅对应本次实验，不代表主题总分或模型排名。"
@@ -490,6 +549,55 @@
           : isEngineering && summaryRun?.engineeringReport
             ? "工程实测看板优先展示当前筛选内黑盒测试通过率最高的实验；结果对应本次套件实测。"
             : "当前筛选内暂无截图；可查看实验记录与输入。";
+        const podiumCompare =
+          podium.length >= 2 &&
+          U.liveEligible(data, podium[0]) &&
+          U.liveEligible(data, podium[1]) &&
+          podium[0].promptId === podium[1].promptId
+            ? U.liveURL(data, podium[0], podium[1])
+            : "";
+        const podiumMarkup = podium.length
+          ? '<div class="topic-podium" aria-label="本案例头部跨厂模型"><div class="podium-head"><span>头部跨厂模型</span>' +
+            (podiumCompare
+              ? '<a class="podium-compare" href="' +
+                e(podiumCompare) +
+                '">对比 Top 2 →</a>'
+              : "") +
+            '</div><div class="podium-list">' +
+            podium
+              .map((pr, idx) => {
+                const active = pr.id === (displayedRun || activeEngineering)?.id;
+                const scoreVal = U.scoreValue(pr);
+                const scoreLabel =
+                  scoreVal !== null
+                    ? String(scoreVal)
+                    : pr.engineeringReport
+                      ? pr.engineeringReport.passRate + "%"
+                      : "—";
+                return (
+                  '<button class="podium-row" type="button" data-podium-topic="' +
+                  e(t.id) +
+                  '" data-podium-run="' +
+                  e(pr.id) +
+                  '" aria-pressed="' +
+                  String(active) +
+                  '" title="点击在卡片内切换预览：' +
+                  e(U.runSummary(data, pr)) +
+                  '"><span class="podium-rank">' +
+                  (idx + 1) +
+                  '</span><strong class="podium-model">' +
+                  e(U.modelLabel(data, pr)) +
+                  '</strong><span class="podium-provider">' +
+                  e(U.modelProvider(data, pr)) +
+                  '</span><span class="podium-score">' +
+                  e(scoreLabel) +
+                  "</span></button>"
+                );
+              })
+              .join("") +
+            "</div></div>"
+          : "";
+        lastTopicRenderers.set(t.id, () => renderTopicCard(t));
 
         return (
           '<article class="card topic-card' +
@@ -500,7 +608,7 @@
           '">' +
           (cover ||
             (isEngineering
-              ? engineeringPanel(t, topEngineering || latest)
+              ? engineeringPanel(t, activeEngineering || latest)
               : placeholder(t.title, t))) +
           '<div class="topic-body"><div class="card-top"><span class="eyebrow">' +
           (isEngineering ? "非前端工程" : "实验主题") +
@@ -511,8 +619,8 @@
           U.complexityBadge(t) +
           (displayedRun
             ? U.scoreBadge(displayedRun).replace(">评分 ", ">本次实验截图评分 ")
-            : topEngineering?.engineeringReport
-              ? U.scoreBadge(topEngineering)
+            : activeEngineering?.engineeringReport
+              ? U.scoreBadge(activeEngineering)
               : latest?.engineeringReport
                 ? U.scoreBadge(latest)
                 : "") +
@@ -522,7 +630,9 @@
           e(t.title) +
           "</a></h3><p>" +
           e(t.description) +
-          '</p><div class="topic-metadata"><button class="topic-metrics" data-pick-topic="' +
+          "</p>" +
+          podiumMarkup +
+          '<div class="topic-metadata"><button class="topic-metrics" data-pick-topic="' +
           e(t.id) +
           '" aria-haspopup="dialog" title="快速挑选同主题实验">挑选模型 · ' +
           new Set(runs.map((r) => r.modelId)).size +
@@ -568,7 +678,7 @@
               '">' +
               (previewRun.preview.kind === "report"
                 ? "验证报告 ↗"
-                : "运行体验 ↗") +
+                : "实时预览 ↗") +
               "</a>"
             : '<span class="no-preview">' +
               (isEngineering ? "待运行套件" : "仅档案") +
@@ -1311,6 +1421,28 @@
     stage.append(frame);
   }
   $("project-grid").addEventListener("click", (event) => {
+    const podiumBtn = event.target.closest("[data-podium-run]");
+    if (podiumBtn) {
+      const topicId = podiumBtn.dataset.podiumTopic;
+      const runId = podiumBtn.dataset.podiumRun;
+      const card = podiumBtn.closest(".topic-card");
+      const rerender = lastTopicRenderers.get(topicId);
+      if (!card || !rerender) return;
+      cardSelectedRuns.set(topicId, runId);
+      const wrap = document.createElement("div");
+      wrap.innerHTML = rerender();
+      const nextCard = wrap.firstElementChild;
+      if (nextCard) {
+        card.replaceWith(nextCard);
+        markVisited();
+        setupGalleryImages();
+        selection();
+        nextCard
+          .querySelector(`[data-podium-run="${CSS.escape(runId)}"]`)
+          ?.focus({ preventScroll: true });
+      }
+      return;
+    }
     const trigger = event.target.closest("[data-preview]");
     if (!trigger) return;
     const scope = previewScopes.get(trigger.dataset.preview);
