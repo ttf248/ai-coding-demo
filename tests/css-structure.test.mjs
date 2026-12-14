@@ -16,6 +16,9 @@ const files = [
   "assets/document.css",
   "assets/guide.css",
   "assets/topic-lifecycle.css",
+  "assets/model.css",
+  "assets/matrix.css",
+  "assets/library.css",
 ].map((file) => path.join(root, file));
 
 test("css duplication stays within the recorded baseline", () => {

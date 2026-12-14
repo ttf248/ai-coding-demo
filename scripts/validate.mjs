@@ -482,6 +482,7 @@ for (const file of [
   "compare.html",
   "screenshots.html",
   "model.html",
+  "matrix.html",
   "library.html",
   "404.html",
   ...catalog.guides.map((guide) => guide.example),
@@ -545,6 +546,9 @@ for (const file of [
   "model.html",
   "assets/model.js",
   "assets/model.css",
+  "matrix.html",
+  "assets/matrix.js",
+  "assets/matrix.css",
   "library.html",
   "assets/library.js",
   "assets/notebook.js",
@@ -568,6 +572,7 @@ const cssFiles = [
   "assets/guide.css",
   "assets/topic-lifecycle.css",
   "assets/model.css",
+  "assets/matrix.css",
   "assets/library.css",
 ].filter(exists);
 const css = cssReport(cssFiles);

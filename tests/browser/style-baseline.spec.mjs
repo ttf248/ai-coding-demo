@@ -7,6 +7,7 @@ const PAGES = {
   topic: "topic.html?id=bluebook&view=list",
   topicGallery: "topic.html?id=voxel-construction-site",
   model: "model.html?id=minimax-m3-1-flash",
+  matrix: "matrix.html",
   library: "library.html",
   captures: "screenshots.html?run=circuit-lab--claude-opus-5-5-max-r01",
   snapshot:
@@ -299,6 +300,15 @@ for (const width of [1440, 390]) {
   BASELINE[`model@${width}`] = {
     ".model-topic": { padding: "12px 16px", "border-radius": "12px" },
     "#overview-model": { "min-height": "44px" },
+  };
+  BASELINE[`matrix@${width}`] = {
+    ".cross-controls": { padding: "14px 16px", "border-radius": "12px" },
+    ".cross-pickers": {
+      display: "grid",
+    },
+    ".cross-summary": {
+      display: "grid",
+    },
   };
   BASELINE[`topic@${width}`][".score-split"] = {
     display: "block",
