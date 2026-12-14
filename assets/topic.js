@@ -303,6 +303,11 @@
     );
   }
   const visibleConditionRecords = 3;
+  function previewActionLabel(run, compact = false) {
+    if (run.preview.kind === "external") return "外部预览 ↗";
+    if (run.preview.kind === "report") return "验证报告 ↗";
+    return compact ? "▶ 实时预览" : "实时预览 ↗";
+  }
   function modelRecord(run, latest, historical = false) {
     const href = U.previewURL(run);
     const mode =
@@ -343,23 +348,21 @@
           e(U.relation(data, latest, run)) +
           "</small>"
         : "") +
-      '</td><td class="model-record-operation">' +
+      '<td class="model-record-operation">' +
       '<div class="model-record-actions">' +
       (href
-        ? '<a class="model-preview" href="' +
+        ? '<a class="button primary model-preview" href="' +
           e(href) +
           '" target="_blank" rel="noopener">' +
-          (run.preview.kind === "external"
-            ? "外部预览 ↗"
-            : run.preview.kind === "report"
-              ? "验证报告 ↗"
-              : "预览 ↗") +
+          e(previewActionLabel(run)) +
           "</a>"
         : '<span class="missing-record">无预览</span>') +
       (U.screenshotURL(run)
         ? '<a class="model-record-screenshot" href="' +
           e(U.captureURL(run)) +
-          '" target="_blank" rel="noopener">截图 ↗</a>'
+          '">截图 (' +
+          U.captureCount(run) +
+          ")</a>"
         : "") +
       '<button data-compare="' +
       e(run.id) +
@@ -425,7 +428,13 @@
                     U.executionModeText(preview),
                 ) +
                 '">' +
-                (preview.date ? "最近可用预览 ↗" : "可用预览 ↗") +
+                (preview.preview.kind === "external"
+                  ? "最近外部预览 ↗"
+                  : preview.preview.kind === "report"
+                    ? "最近验证报告 ↗"
+                    : preview.date
+                      ? "最近实时预览 ↗"
+                      : "实时预览 ↗") +
                 "<small>" +
                 e(preview.effort + " · " + U.roundLabel(preview)) +
                 U.executionModeBadge(preview) +
@@ -546,21 +555,26 @@
           "</small>" +
           billingMarkup(r) +
           '<div class="card-actions">' +
-          (U.screenshotURL(r)
-            ? '<a href="' +
-              e(U.captureURL(r)) +
-              '" target="_blank" rel="noopener">截图 ↗</a>'
-            : "") +
           (href
-            ? '<a href="' +
+            ? '<a class="button primary matrix-preview-link" href="' +
               e(href) +
-              '" target="_blank" rel="noopener">打开预览 ↗</a>'
+              '" target="_blank" rel="noopener">' +
+              e(previewActionLabel(r)) +
+              "</a>"
             : "") +
-          '<a href="' +
-          e(U.documentURL(r)) +
-          '">记录</a><button data-compare="' +
+          '<button data-compare="' +
           e(r.id) +
-          '">加入对比</button></div></div>'
+          '">加入对比</button><a href="' +
+          e(U.documentURL(r)) +
+          '">记录</a>' +
+          (U.screenshotURL(r)
+            ? '<a class="matrix-capture-link" href="' +
+              e(U.captureURL(r)) +
+              '">截图 (' +
+              U.captureCount(r) +
+              ")</a>"
+            : "") +
+          "</div></div>"
         );
       })
       .join("");
@@ -821,9 +835,14 @@
                         U.screenshotURL(r),
                       srcset = cover.length
                         ? U.screenshotCoverSrcset(r)
-                        : U.screenshotSrcset(r);
+                        : U.screenshotSrcset(r),
+                      previewLabel = previewActionLabel(r),
+                      captureCount = U.captureCount(r),
+                      hasShot = Boolean(U.screenshotURL(r));
                     const artCell = image
-                      ? `<a class="topic-capture-link" href="${e(U.captureURL(r))}" aria-label="查看 ${e(U.runSummary(data, r))} 全部 ${U.captureCount(r)} 张截图"><img loading="lazy" decoding="async" src="${e(image)}"${srcset} sizes="(max-width: 700px) 88px, (min-width: 1288px) 118px, calc(11vw - 23.5px)" alt="${e(r.title)} 实际截图"><span class="topic-capture-count">${U.captureCount(r)} 张</span></a>`
+                      ? href
+                        ? `<a class="topic-art-preview" href="${e(href)}" target="_blank" rel="noopener" aria-label="打开 ${e(U.runSummary(data, r))} ${e(previewLabel)}"><img loading="lazy" decoding="async" src="${e(image)}"${srcset} sizes="(max-width: 700px) 88px, (min-width: 1288px) 118px, calc(11vw - 23.5px)" alt="${e(r.title)} 实际截图"><span class="topic-live-badge" aria-hidden="true">${e(previewActionLabel(r, true))}</span></a>`
+                        : `<a class="topic-capture-link" href="${e(U.captureURL(r))}" aria-label="查看 ${e(U.runSummary(data, r))} 全部 ${captureCount} 张截图"><img loading="lazy" decoding="async" src="${e(image)}"${srcset} sizes="(max-width: 700px) 88px, (min-width: 1288px) 118px, calc(11vw - 23.5px)" alt="${e(r.title)} 实际截图"><span class="topic-capture-count">${captureCount} 张</span></a>`
                       : r.engineeringReport
                         ? `<a class="topic-engineering-tile ${r.engineeringReport.passed === r.engineeringReport.total ? "eng-tone-pass" : "eng-tone-warn"}" href="${e(href || U.documentURL(r))}" target="_blank" rel="noopener" aria-label="打开 ${e(U.runSummary(data, r))} 工程验证报告"><strong>${r.engineeringReport.passed}/${r.engineeringReport.total}</strong><span>${r.engineeringReport.passRate}%</span>${U.engineeringCaseStrip(r)}</a>`
                         : '<span class="missing-record">无截图</span>';
@@ -844,10 +863,11 @@
                     <td class="topic-run-duration">${durationMarkup(r)}</td>`
                     }
                     <td class="topic-run-actions"><div class="topic-row-actions">
-                      ${href ? `<a href="${e(href)}" target="_blank" rel="noopener">${r.preview.kind === "external" ? "外部预览 ↗" : r.preview.kind === "report" ? "验证报告 ↗" : "预览 ↗"}</a>` : '<span class="missing-record">无预览</span>'}
-                      ${live ? `<a class="row-live" href="${e(live)}" aria-label="以 ${e(U.runSummary(data, r))} 为基准实时对比">对比 →</a>` : ""}
+                      ${href ? `<a class="button primary topic-preview-link" href="${e(href)}" target="_blank" rel="noopener">${e(previewLabel)}</a>` : '<span class="missing-record">无预览</span>'}
                       <button data-compare="${e(r.id)}" aria-pressed="false">加入对比</button>
-                      <a href="${e(U.documentURL(r))}">记录</a>
+                      ${live ? `<a class="row-live" href="${e(live)}" aria-label="以 ${e(U.runSummary(data, r))} 为基准实时对比">对比 →</a>` : ""}
+                      <a class="topic-record-link" href="${e(U.documentURL(r))}">记录</a>
+                      ${href && hasShot ? `<a class="topic-capture-link" href="${e(U.captureURL(r))}" aria-label="查看 ${e(U.runSummary(data, r))} 全部 ${captureCount} 张截图">截图 (${captureCount})</a>` : ""}
                     </div></td></tr>`;
                   })
                   .join("") +

@@ -295,11 +295,25 @@ for (const width of [1440, 390]) {
     display: "block",
     "font-size": "12px",
   };
-  BASELINE[`topic@${width}`][".topic-capture-link"] = {
+  BASELINE[`topic@${width}`][".topic-art-preview"] = {
     "min-height": "44px",
     position: "relative",
   };
-  BASELINE[`topic@${width}`][".topic-capture-count"] = { "font-size": "12px" };
+  BASELINE[`topic@${width}`][".topic-live-badge"] = {
+    "font-size": width === 1440 ? "11px" : "10px",
+    "background-color": "rgb(55, 88, 217)",
+    color: "rgb(255, 255, 255)",
+  };
+  BASELINE[`topic@${width}`][".topic-preview-link"] = {
+    "background-color": "rgb(55, 88, 217)",
+    color: "rgb(255, 255, 255)",
+    "font-weight": "600",
+  };
+  BASELINE[`topic@${width}`][".topic-capture-link"] = {
+    "min-height": width === 1440 ? "0px" : "44px",
+    position: "static",
+    color: "rgb(96, 107, 125)",
+  };
   BASELINE[`captures@${width}`] = {
     ".captures-heading h1": { "font-size": width === 1440 ? "28px" : "22px" },
     ".captures-controls select": { "min-height": "44px" },

@@ -242,3 +242,68 @@ test("default ranking orders every rated record by screenshot score", async ({
     .map((run) => run.id);
   expect(rows).toEqual(expected);
 });
+
+test("topic prioritizes live preview over screenshot preview on thumbnails and actions", async ({
+  page,
+}) => {
+  const voxelRuns = data.runs.filter(
+    (run) => run.topicId === "voxel-construction-site",
+  );
+  const topVoxel = [...voxelRuns].sort(
+    (a, b) =>
+      (b.score?.total ?? -1) - (a.score?.total ?? -1) ||
+      (b.date || "").localeCompare(a.date || "") ||
+      a.id.localeCompare(b.id, "en"),
+  )[0];
+  const expectedPreviewHref =
+    topVoxel.preview.pages.find((p) => p.id === topVoxel.preview.defaultPage)
+      ?.href || topVoxel.preview.pages[0]?.href;
+
+  await page.goto("topic.html?id=voxel-construction-site");
+  const row = page.locator("#run-" + topVoxel.id);
+  const thumbLink = row.locator(".topic-run-art a");
+  await expect(thumbLink).toHaveClass(/topic-art-preview/);
+  await expect(thumbLink).toHaveAttribute("href", expectedPreviewHref);
+  await expect(thumbLink).toHaveAttribute("target", "_blank");
+  await expect(row.locator(".topic-live-badge")).toHaveText("▶ 实时预览");
+
+  const primaryBtn = row.locator(".topic-row-actions .topic-preview-link");
+  await expect(primaryBtn).toHaveText("实时预览 ↗");
+  await expect(primaryBtn).toHaveAttribute("href", expectedPreviewHref);
+  await expect(primaryBtn).toHaveAttribute("target", "_blank");
+  const btnStyle = await primaryBtn.evaluate((el) => ({
+    bg: getComputedStyle(el).backgroundColor,
+    color: getComputedStyle(el).color,
+  }));
+  expect(btnStyle.bg).toBe("rgb(55, 88, 217)");
+  expect(btnStyle.color).toBe("rgb(255, 255, 255)");
+
+  const shotLink = row.locator(".topic-row-actions .topic-capture-link");
+  await expect(shotLink).toHaveAttribute(
+    "href",
+    "screenshots.html?run=" + topVoxel.id,
+  );
+  await expect(shotLink).toHaveCSS("color", "rgb(96, 107, 125)");
+
+  // 390px 手机端主操作保持可见且不引起整页水平溢出。
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(primaryBtn).toBeVisible();
+  await expect(primaryBtn).toHaveCSS("color", "rgb(255, 255, 255)");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+
+  // 按模型与档位覆盖视图也突出实时预览并把截图排在次要位置。
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.locator('[data-topic-view="models"]').click();
+  await page.locator(".model-group-toggle").first().click();
+  await expect(page.locator(".model-preview.primary").first()).toContainText(
+    "实时预览 ↗",
+  );
+  await page.locator('[data-topic-view="matrix"]').click();
+  await page.locator(".matrix-desktop details summary").first().click();
+  const matrixLinks = page
+    .locator(".matrix-desktop details[open] .card-actions > *")
+    .first();
+  await expect(matrixLinks).toHaveClass(/matrix-preview-link/);
+});
