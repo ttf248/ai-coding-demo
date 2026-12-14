@@ -7,7 +7,7 @@ const runs = data.runs.filter((run) => run.topicId === "circuit-lab");
 test("topic opens the complete compact list with recorded batch durations", async ({
   page,
 }) => {
-  await page.goto("topic.html?id=circuit-lab");
+  await page.goto("topic.html?id=circuit-lab&view=list");
   await expect(page.locator('[data-topic-view="list"]')).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -141,7 +141,7 @@ test("390px list keeps works compact and expands recorded facts without page ove
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("topic.html?id=circuit-lab");
+  await page.goto("topic.html?id=circuit-lab&view=list");
   const firstAction = await page
     .locator(".topic-row-actions")
     .first()
@@ -154,7 +154,7 @@ test("390px list keeps works compact and expands recorded facts without page ove
   expect(firstRow.height).toBeLessThan(270);
   await expect(page.locator(".topic-run-billing").first()).toBeHidden();
   await page.goto(
-    "topic.html?id=circuit-lab&model=deepseek-v4-pro-0813&effort=high",
+    "topic.html?id=circuit-lab&view=list&model=deepseek-v4-pro-0813&effort=high",
   );
   const row = page.locator(".topic-run-row");
   await expect(row).toHaveCount(1);
@@ -200,14 +200,14 @@ test("screenshot ranking restores from URL and expands real evidence", async ({
   const expected = [...runs]
     .filter((r) => r.score.status === "rated")
     .sort((a, b) => b.score.total - a.score.total)[0];
-  await page.goto("topic.html?id=circuit-lab");
+  await page.goto("topic.html?id=circuit-lab&view=list");
   await expect(page.locator("#topic-sort")).toHaveValue("score");
   expect(new URL(page.url()).searchParams.has("sort")).toBe(false);
   const first = page.locator(".topic-run-row").first();
   await expect(first.locator(".score-details > summary")).toContainText(
     `${expected.score.total}/100`,
   );
-  await page.goto("topic.html?id=circuit-lab&sort=score");
+  await page.goto("topic.html?id=circuit-lab&view=list&sort=score");
   await expect(first.locator(".score-details > summary")).toContainText(
     `${expected.score.total}/100`,
   );
@@ -221,7 +221,7 @@ test("screenshot ranking restores from URL and expands real evidence", async ({
 test("default ranking orders every rated record by screenshot score", async ({
   page,
 }) => {
-  await page.goto("topic.html?id=circuit-lab");
+  await page.goto("topic.html?id=circuit-lab&view=list");
   const scored = await page
     .locator(".topic-run-score .score-chip")
     .allTextContents();
@@ -259,13 +259,13 @@ test("topic prioritizes live preview over screenshot preview on thumbnails and a
     topVoxel.preview.pages.find((p) => p.id === topVoxel.preview.defaultPage)
       ?.href || topVoxel.preview.pages[0]?.href;
 
-  await page.goto("topic.html?id=voxel-construction-site");
+  await page.goto("topic.html?id=voxel-construction-site&view=list");
   const row = page.locator("#run-" + topVoxel.id);
   const thumbLink = row.locator(".topic-run-art a");
   await expect(thumbLink).toHaveClass(/topic-art-preview/);
   await expect(thumbLink).toHaveAttribute("href", expectedPreviewHref);
   await expect(thumbLink).toHaveAttribute("target", "_blank");
-  await expect(row.locator(".topic-live-badge")).toHaveText("▶ 实时预览");
+  await expect(row.locator(".topic-live-badge")).toHaveText("▶ 实时");
 
   const primaryBtn = row.locator(".topic-row-actions .topic-preview-link");
   await expect(primaryBtn).toHaveText("实时预览 ↗");
@@ -275,8 +275,8 @@ test("topic prioritizes live preview over screenshot preview on thumbnails and a
     bg: getComputedStyle(el).backgroundColor,
     color: getComputedStyle(el).color,
   }));
-  expect(btnStyle.bg).toBe("rgb(55, 88, 217)");
-  expect(btnStyle.color).toBe("rgb(255, 255, 255)");
+  expect(btnStyle.bg).toBe("rgb(238, 242, 255)");
+  expect(btnStyle.color).toBe("rgb(55, 88, 217)");
 
   const shotLink = row.locator(".topic-row-actions .topic-capture-link");
   await expect(shotLink).toHaveAttribute(
@@ -285,10 +285,16 @@ test("topic prioritizes live preview over screenshot preview on thumbnails and a
   );
   await expect(shotLink).toHaveCSS("color", "rgb(96, 107, 125)");
 
+  // 精简列按钮可在桌面端一键隐藏费用与耗时列。
+  await page.locator("[data-toggle-costs]").first().click();
+  await expect(row.locator(".topic-run-billing")).toBeHidden();
+  await expect(row.locator(".topic-run-duration")).toBeHidden();
+  await page.locator("[data-toggle-costs]").first().click();
+  await expect(row.locator(".topic-run-billing")).toBeVisible();
+
   // 390px 手机端主操作保持可见且不引起整页水平溢出。
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(primaryBtn).toBeVisible();
-  await expect(primaryBtn).toHaveCSS("color", "rgb(255, 255, 255)");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
@@ -306,4 +312,57 @@ test("topic prioritizes live preview over screenshot preview on thumbnails and a
     .locator(".matrix-desktop details[open] .card-actions > *")
     .first();
   await expect(matrixLinks).toHaveClass(/matrix-preview-link/);
+});
+
+test("topic defaults to gallery showcase with model deduplication, provider pills and quick matchups", async ({
+  page,
+}) => {
+  const voxelRuns = data.runs.filter(
+    (run) => run.topicId === "voxel-construction-site",
+  );
+  const distinctModels = new Set(voxelRuns.map((run) => run.modelId)).size;
+  await page.goto("topic.html?id=voxel-construction-site");
+  await expect(page.locator('[data-topic-view="gallery"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("#topic-dedupe")).toBeChecked();
+  await expect(page.locator(".gallery-card")).toHaveCount(distinctModels);
+  await expect(page.locator(".live-shortcut-pill")).toHaveCount(2);
+
+  // 点击厂商胶囊筛选，与下拉框及 URL 保持同步。
+  await page.locator('[data-provider-pill="OpenAI"]').click();
+  await expect(page.locator("#topic-model")).toHaveValue("provider:OpenAI");
+  const openaiModels = new Set(
+    voxelRuns
+      .filter(
+        (r) =>
+          data.models.find((m) => m.id === r.modelId)?.provider === "OpenAI",
+      )
+      .map((r) => r.modelId),
+  ).size;
+  await expect(page.locator(".gallery-card")).toHaveCount(openaiModels);
+
+  // 多档位模型可在卡片内原地切换档位，不离开画廊。
+  const multiSelect = page.locator(".gallery-variant-select").first();
+  const options = await multiSelect
+    .locator("option")
+    .evaluateAll((nodes) => nodes.map((n) => n.value));
+  expect(options.length).toBeGreaterThan(1);
+  await multiSelect.selectOption(options[1]);
+  await expect(page.locator(`#run-${options[1]}`)).toBeVisible();
+
+  // 取消每模型仅展最佳后展开该厂商全部记录并写入 URL。
+  await page.locator('[data-provider-pill=""]').click();
+  await page.locator("#topic-dedupe").uncheck();
+  await expect(page.locator(".gallery-card")).toHaveCount(voxelRuns.length);
+  await page.reload();
+  await expect(page.locator("#topic-dedupe")).not.toBeChecked();
+  await expect(page.locator(".gallery-card")).toHaveCount(voxelRuns.length);
+
+  // 390px 手机端画廊无水平溢出。
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
 });

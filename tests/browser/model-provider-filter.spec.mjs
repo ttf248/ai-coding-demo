@@ -116,7 +116,7 @@ test("topic provider filters apply to records, model groups and matrix with hist
   const matches = topicRuns.filter((run) => providerOf(run) === "OpenAI");
   const modelCount = new Set(matches.map((run) => run.modelId)).size;
   await page.goto(
-    "topic.html?id=voxel-construction-site&model=claude-haiku-5-5",
+    "topic.html?id=voxel-construction-site&view=list&model=claude-haiku-5-5",
   );
   await page.locator("#topic-model").selectOption({ label: "OpenAI" });
   await expect(page.locator(".topic-run-row")).toHaveCount(matches.length);

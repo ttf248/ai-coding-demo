@@ -41,9 +41,11 @@
   let promptId = prompts.some((p) => p.id === params.get("prompt"))
     ? params.get("prompt")
     : "";
-  let view = ["models", "matrix", "list", "prompt"].includes(params.get("view"))
+  let view = ["gallery", "models", "matrix", "list", "prompt"].includes(
+    params.get("view"),
+  )
     ? params.get("view")
-    : "list";
+    : "gallery";
   let modelId = models.some((m) => m.id === params.get("model"))
     ? params.get("model")
     : "";
@@ -57,6 +59,10 @@
   let sort = ["model", "recent", "score"].includes(params.get("sort"))
     ? params.get("sort")
     : DEFAULT_SORT;
+  let dedupe = params.get("all") !== "1";
+  let compactLedger = false;
+  const gallerySelection = new Map();
+  const providers = [...new Set(models.map((m) => m.provider).filter(Boolean))];
   const allGroups = R.group(data, runs);
   const groupKeys = new Set(allGroups.map((group) => group.key));
   const conditionKeys = new Set(
@@ -98,6 +104,7 @@
       <label>A<select id="live-left" aria-label="基准 A · 当前筛选"></select></label>
       <label>B<select id="live-right" aria-label="对照 B · 同任务版本"></select></label>
       <a id="live-start" class="button primary">实时对比 →</a>
+      <div class="live-shortcuts" id="live-shortcuts" hidden></div>
     </section>` +
     '<div class="topic-toolbar"><label' +
     (prompts.length === 1 ? " hidden" : "") +
@@ -112,7 +119,7 @@
           "</option>",
       )
       .join("") +
-    '</select></label><div class="segments" aria-label="主题内容"><button data-topic-view="list">全部记录</button><button data-topic-view="models">按模型</button><button data-topic-view="matrix">档位覆盖</button></div>' +
+    '</select></label><div class="segments" aria-label="主题内容"><button data-topic-view="gallery">作品画廊</button><button data-topic-view="list">明细表</button><button data-topic-view="models">按模型</button><button data-topic-view="matrix">档位覆盖</button></div>' +
     '<section class="topic-context" aria-label="当前任务范围"><h2 id="topic-context-title"></h2><button data-read-task>阅读任务正文 →</button></section></div>' +
     '<details class="pricing-context" id="pricing-context" aria-label="供应商与费用口径"><summary>费用口径 <span>厂商、接入供应商与计费说明</span></summary><h2>模型厂商、接入供应商与费用</h2><p>实验行分别标出模型厂商与实际接入/计费供应商。订阅展示套餐额度，API 按实际 token 和工具用量计费；批次金额不会拆算成单案例费用。</p><details><summary>公开价格示例（美元，查阅于 2026-10-14）</summary><div class="pricing-examples"><p><strong>OpenAI：</strong>ChatGPT Plus 为 $20/月，Codex 使用包含在计划额度内且受使用限制；GPT-6 Astra 标准 API 为输入 $10、输出 $50 / 百万 token。假设一次任务恰好使用 100 万输入 + 100 万输出 token，API 约 $60，是 Plus 月费的 3 倍。</p><p><strong>Anthropic：</strong>Claude Pro 为 $20/月，Max 5x / 20x 为 $100 / $200 每月；Claude Opus 5.5 标准 API 为输入 $4、输出 $20 / 百万 token。同样假设 100 万输入 + 100 万输出，API 约 $24，是 Pro 月费的 1.2 倍。</p><p>这些是不同产品的公开标价量级示例，不代表本项目任一案例的 token 用量或真实账单。订阅有额度与速率限制，和 API token 账单不是等价服务；第三方价格也由实际平台决定，不能套用统一加价倍数。例如 OpenCode 当前把 Nemotron 3 Ultra Free 列为免费模型。</p><ul><li><a href="https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus" target="_blank" rel="noopener">ChatGPT Plus 月费与 API 单独计费</a> · <a href="https://openai.com/codex/" target="_blank" rel="noopener">OpenAI Codex 计划说明</a> · <a href="https://developers.openai.com/api/docs/models/gpt-6-astra" target="_blank" rel="noopener">GPT-6 Astra API 价格</a></li><li><a href="https://support.anthropic.com/en/articles/11049762-choosing-a-claude-ai-plan" target="_blank" rel="noopener">Claude 计划价格</a> · <a href="https://www.anthropic.com/claude/opus" target="_blank" rel="noopener">Opus 5.5 API 价格</a></li><li><a href="https://opencode.ai/v2/docs/console/models/" target="_blank" rel="noopener">OpenCode 模型及免费档位</a></li></ul></div></details></details>' +
     '<div class="topic-filters" id="topic-filters"><label class="topic-search">搜索实验<input id="topic-search" type="search" placeholder="模型、档位或实验描述" autocomplete="off"></label><label>模型 / 厂商<select id="topic-model"><option value="">全部模型</option>' +
@@ -129,7 +136,25 @@
       ? "工程通过率（同任务内）"
       : "截图评分（同任务内）") +
     '</option><option value="model">模型代际 / 能力 / 发布日期</option><option value="recent">实验日期从新到旧</option></select></label></div></details><button id="topic-reset">清除筛选</button></div>' +
-    '<div class="topic-results-heading"><p id="topic-count" role="status"></p><p id="topic-results-help"></p></div><section id="topic-matrix" aria-label="模型与档位实验矩阵" hidden></section><section id="topic-models" aria-label="按模型浏览实验"></section><section id="topic-list" hidden><div class="topic-run-groups"></div></section><section id="topic-prompts" class="prompt-library" hidden><h2>任务与版本</h2><div></div></section>';
+    (providers.length > 1
+      ? '<div class="topic-provider-bar" id="topic-provider-bar" role="group" aria-label="按模型厂商筛选"><button data-provider-pill="" aria-pressed="true">全部 <span>' +
+        runs.length +
+        "</span></button>" +
+        providers
+          .map(
+            (name) =>
+              '<button data-provider-pill="' +
+              e(name) +
+              '" aria-pressed="false">' +
+              e(name) +
+              " <span>" +
+              runs.filter((r) => U.modelProviderId(data, r) === name).length +
+              "</span></button>",
+          )
+          .join("") +
+        "</div>"
+      : "") +
+    '<div class="topic-results-heading"><p id="topic-count" role="status"></p><div class="topic-results-controls"><label class="topic-dedupe-toggle" id="topic-dedupe-wrap"><input id="topic-dedupe" type="checkbox" checked><span>每模型仅展最佳 1 条</span></label><p id="topic-results-help"></p></div></div><section id="topic-gallery" aria-label="作品画廊"></section><section id="topic-matrix" aria-label="模型与档位实验矩阵" hidden></section><section id="topic-models" aria-label="按模型浏览实验" hidden></section><section id="topic-list" hidden><div class="topic-run-groups"></div></section><section id="topic-prompts" class="prompt-library" hidden><h2>任务与版本</h2><div></div></section>';
   root.append(document.getElementById("pricing-context"));
   const refreshSelection = U.setupSelection(data);
   const liveLinks = new Map(runs.map((r) => [r.id, U.liveURL(data, r)]));
@@ -167,6 +192,71 @@
       " · " +
       U.relation(data, anchor, partner);
   }
+  function renderShortcuts(matched, activePromptId) {
+    const shortcuts = document.getElementById("live-shortcuts");
+    if (!shortcuts) return;
+    const pool = matched.filter(
+      (run) => run.promptId === activePromptId && liveLinks.get(run.id),
+    );
+    const items = [];
+    if (pool.length >= 2) {
+      const topA = pool[0];
+      const topProvider = U.modelProviderId(data, topA);
+      const topCross =
+        pool.find((r) => U.modelProviderId(data, r) !== topProvider) ||
+        pool.find((r) => r.modelId !== topA.modelId);
+      if (topCross) {
+        items.push(
+          '<a class="live-shortcut-pill" href="' +
+            e(U.liveURL(data, topA, topCross)) +
+            '">榜首对决：' +
+            e(U.modelLabel(data, topA)) +
+            " vs " +
+            e(U.modelLabel(data, topCross)) +
+            " →</a>",
+        );
+      }
+      const distinct = [];
+      const seenModels = new Set();
+      const seenProviders = new Set();
+      for (const run of pool) {
+        const prov = U.modelProviderId(data, run);
+        if (!seenProviders.has(prov) && !seenModels.has(run.modelId)) {
+          distinct.push(run);
+          seenProviders.add(prov);
+          seenModels.add(run.modelId);
+        }
+        if (distinct.length === 4) break;
+      }
+      if (distinct.length < 4) {
+        for (const run of pool) {
+          if (!seenModels.has(run.modelId)) {
+            distinct.push(run);
+            seenModels.add(run.modelId);
+          }
+          if (distinct.length === 4) break;
+        }
+      }
+      if (distinct.length === 4) {
+        const qp = new URLSearchParams({
+          left: distinct[0].id,
+          right: distinct[1].id,
+          third: distinct[2].id,
+          fourth: distinct[3].id,
+          layout: "quad",
+        });
+        items.push(
+          '<a class="live-shortcut-pill" href="compare.html?' +
+            e(qp.toString()) +
+            '">跨厂 Top 4 四宫格对比 →</a>',
+        );
+      }
+    }
+    shortcuts.hidden = !items.length;
+    shortcuts.innerHTML = items.length
+      ? '<span class="live-shortcuts-label">快捷对决</span>' + items.join("")
+      : "";
+  }
   function renderLauncher(matched) {
     const anchors = matched.filter((run) => liveLinks.get(run.id));
     const previous = history.state?.liveLeft || left.value;
@@ -183,12 +273,13 @@
     }
     left.innerHTML = U.liveOptions(
       data,
-      anchors.sort((a, b) => U.compareModelRuns(data, a, b)),
+      [...anchors].sort((a, b) => U.compareModelRuns(data, a, b)),
     );
     left.value = first.id;
     updatePair(
       previous === first.id ? history.state?.liveRight || right.value : "",
     );
+    renderShortcuts(matched, first.promptId);
   }
   function selectPair(preferredId) {
     updatePair(preferredId);
@@ -306,7 +397,145 @@
   function previewActionLabel(run, compact = false) {
     if (run.preview.kind === "external") return "外部预览 ↗";
     if (run.preview.kind === "report") return "验证报告 ↗";
-    return compact ? "▶ 实时预览" : "实时预览 ↗";
+    return compact ? "▶ 实时" : "实时预览 ↗";
+  }
+  function galleryScoreMeter(run) {
+    const total = U.scoreValue(run);
+    if (total !== null && run.score?.dimensions) {
+      const task = run.score.dimensions.taskCoverage ?? 0;
+      const visual = Math.max(0, total - task);
+      return `<div class="gallery-meter" aria-hidden="true"><span class="gallery-meter-task" style="width:${Math.round((task / 100) * 100)}%"></span><span class="gallery-meter-visual" style="width:${Math.round((visual / 100) * 100)}%"></span></div>`;
+    }
+    if (run.engineeringReport) {
+      const rate = run.engineeringReport.passRate || 0;
+      return `<div class="gallery-meter" aria-hidden="true"><span class="gallery-meter-task" style="width:${rate}%"></span></div>`;
+    }
+    return "";
+  }
+  function galleryCard(run, variants, rank) {
+    const href = U.previewURL(run),
+      live = liveLinks.get(run.id),
+      cover = U.screenshotCoverVariants(run),
+      image =
+        (cover.length
+          ? U.screenshotCoverURL(run, 480)
+          : U.screenshotThumbnailURL(run, 480)) || U.screenshotURL(run),
+      srcset = cover.length
+        ? U.screenshotCoverSrcset(run)
+        : U.screenshotSrcset(run),
+      previewLabel = previewActionLabel(run),
+      captureCount = U.captureCount(run),
+      hasShot = Boolean(U.screenshotURL(run)),
+      scoreVal = U.scoreValue(run),
+      groupKey = run.promptId + "::" + run.modelId;
+    const rankBadge =
+      scoreVal !== null
+        ? `<span class="gallery-rank-badge">#${rank} · ${scoreVal}</span>`
+        : run.engineeringReport
+          ? `<span class="gallery-rank-badge">#${rank} · ${run.engineeringReport.passRate}%</span>`
+          : `<span class="gallery-rank-badge gallery-rank-muted">#${rank} · 未评分</span>`;
+    const media = image
+      ? href
+        ? `<a class="gallery-art-link" href="${e(href)}" target="_blank" rel="noopener" aria-label="打开 ${e(U.runSummary(data, run))} ${e(previewLabel)}"><img loading="lazy" decoding="async" src="${e(image)}"${srcset} sizes="(max-width: 700px) calc(100vw - 32px), (max-width: 1000px) calc(50vw - 36px), (max-width: 1280px) calc(33vw - 28px), 300px" alt="${e(run.title)} 实际截图"><span class="gallery-hover-cta" aria-hidden="true">${e(previewLabel)}</span></a>`
+        : `<a class="gallery-art-link topic-capture-link" href="${e(U.captureURL(run))}" aria-label="查看 ${e(U.runSummary(data, run))} 全部 ${captureCount} 张截图"><img loading="lazy" decoding="async" src="${e(image)}"${srcset} sizes="(max-width: 700px) calc(100vw - 32px), (max-width: 1000px) calc(50vw - 36px), (max-width: 1280px) calc(33vw - 28px), 300px" alt="${e(run.title)} 实际截图"></a>`
+      : run.engineeringReport
+        ? `<a class="topic-engineering-tile ${run.engineeringReport.passed === run.engineeringReport.total ? "eng-tone-pass" : "eng-tone-warn"}" href="${e(href || U.documentURL(run))}" target="_blank" rel="noopener" aria-label="打开 ${e(U.runSummary(data, run))} 工程验证报告"><strong>${run.engineeringReport.passed}/${run.engineeringReport.total}</strong><span>${run.engineeringReport.passRate}%</span>${U.engineeringCaseStrip(run)}</a>`
+        : '<div class="gallery-placeholder">暂无截图</div>';
+    const variantControl =
+      variants.length > 1
+        ? `<label class="gallery-variant-wrap"><span class="sr-only">切换档位与轮次</span><select class="gallery-variant-select" data-variant-group="${e(groupKey)}" aria-label="切换 ${e(U.modelLabel(data, run))} 的档位与轮次">${variants
+            .map((v) => {
+              const s = U.scoreValue(v);
+              const scoreText =
+                s !== null
+                  ? ` · ${s}分`
+                  : v.engineeringReport
+                    ? ` · ${v.engineeringReport.passRate}%`
+                    : "";
+              return `<option value="${e(v.id)}"${v.id === run.id ? " selected" : ""}>${e(U.effortLabel(v.effort))} · ${e(U.roundLabel(v))}${e(scoreText)}</option>`;
+            })
+            .join("")}</select></label>`
+        : `<span class="gallery-condition">${e(U.effortLabel(run.effort))} · ${e(U.roundLabel(run))}</span>`;
+    return `<article class="gallery-card" id="run-${e(run.id)}" data-run-card="${e(run.id)}">
+      <div class="gallery-media">${media}${rankBadge}</div>
+      <div class="gallery-body">
+        <div class="gallery-head">
+          <h3>${e(U.modelLabel(data, run))}</h3>
+          <span class="gallery-provider-tag">${e(U.modelProvider(data, run))}</span>
+        </div>
+        <div class="gallery-meta">
+          ${variantControl}
+          <time${run.date ? ` datetime="${e(run.date)}"` : ""}>${e(run.date || "日期未记录")}</time>
+        </div>
+        ${run.input?.executionMode === "design-enhanced" ? `<div class="gallery-mode-row">${U.executionModeBadge(run)}</div>` : ""}
+        <div class="gallery-score-row">
+          ${galleryScoreMeter(run)}
+          ${U.scoreDetails(run)}
+        </div>
+        <span class="topic-selection-relation" data-relation-run="${e(run.id)}" hidden></span>
+        <div class="gallery-actions">
+          ${href ? `<a class="gallery-preview-btn" href="${e(href)}" target="_blank" rel="noopener">${e(previewLabel)}</a>` : '<span class="missing-record">无预览</span>'}
+          ${live ? `<a class="row-live" href="${e(live)}" aria-label="以 ${e(U.runSummary(data, run))} 为基准实时对比">对比 →</a>` : ""}
+          <button data-compare="${e(run.id)}" aria-pressed="false">加入对比</button>
+        </div>
+        <div class="gallery-foot">
+          <a class="topic-record-link" href="${e(U.documentURL(run))}">完整记录 →</a>
+          ${href && hasShot ? `<a class="topic-capture-link" href="${e(U.captureURL(run))}" aria-label="查看 ${e(U.runSummary(data, run))} 全部 ${captureCount} 张截图">截图 (${captureCount})</a>` : ""}
+        </div>
+      </div>
+    </article>`;
+  }
+  function galleryMarkup(matched, effectiveDedupe) {
+    const groups = prompts
+      .slice()
+      .reverse()
+      .filter((p) => matched.some((r) => r.promptId === p.id))
+      .map((p) => {
+        const items = matched.filter((r) => r.promptId === p.id);
+        let cards;
+        if (effectiveDedupe) {
+          const byModel = new Map();
+          for (const item of items) {
+            if (!byModel.has(item.modelId)) byModel.set(item.modelId, []);
+            byModel.get(item.modelId).push(item);
+          }
+          cards = [...byModel.values()].map((variants, index) => {
+            const key = p.id + "::" + variants[0].modelId;
+            const chosenId = gallerySelection.get(key);
+            const active =
+              variants.find((v) => v.id === chosenId) || variants[0];
+            return galleryCard(active, variants, index + 1);
+          });
+        } else {
+          cards = items.map((item, index) => galleryCard(item, [item], index + 1));
+        }
+        const countLabel = effectiveDedupe
+          ? `${cards.length} 个模型 · 共 ${items.length} 条实验`
+          : `${items.length} 条实验`;
+        return (
+          '<section class="topic-run-group"><header><div><span class="version-badge">' +
+          e(p.id) +
+          "</span><h2>" +
+          e(p.title) +
+          '</h2><span class="topic-group-count">' +
+          countLabel +
+          '</span></div><a href="' +
+          e(
+            items.map((run) => liveLinks.get(run.id)).find(Boolean) ||
+              "compare.html?group=" + encodeURIComponent(topic.id + "/" + p.id),
+          ) +
+          '">比较此版本 →</a></header><div class="topic-gallery-grid">' +
+          cards.join("") +
+          "</div></section>"
+        );
+      })
+      .join("");
+    return (
+      groups ||
+      (runs.length
+        ? '<div class="topic-empty"><h2>没有符合条件的实验</h2><p>试试其他模型、档位或搜索词，也可以清除筛选。</p><button data-reset-filters>清除筛选</button></div>'
+        : `<div class="topic-empty"><h2>尚无模型实验记录</h2><p>${topic.harness ? `本主题为工程自动化测试轨道（${e(topic.harness.runtime)}），可使用 <code>npm run new:demo -- --topic ${e(topic.id)} ...</code> 创建实验并运行 <code>npm run eval:demo -- &lt;run-id&gt; --write-run</code> 生成验证报告。` : "该主题尚未登记模型实验，可先阅读上方任务正文。"}</p></div>`)
+    );
   }
   function modelRecord(run, latest, historical = false) {
     const href = U.previewURL(run);
@@ -644,12 +873,14 @@
     const anchor = anchorRun();
     if (anchor && matched.some((run) => run.id === anchor.id)) {
       openGroups.add(R.modelKey(anchor));
+      gallerySelection.set(anchor.promptId + "::" + anchor.modelId, anchor.id);
       const condition = visibleGroups
         .flatMap((group) => group.conditions)
         .find((item) => item.key === R.conditionKey(anchor));
       if (condition?.latest.id !== anchor.id)
         openHistory.add(R.conditionKey(anchor));
     }
+    const effectiveDedupe = dedupe && !modelId;
     document.getElementById("topic-prompt").value = promptId;
     document.getElementById("topic-model").value =
       modelId || (provider ? "provider:" + provider : "");
@@ -657,6 +888,24 @@
     document.getElementById("topic-sort").value = sort;
     document.getElementById("topic-search").value = query;
     document.getElementById("topic-filters").hidden = view === "prompt";
+    const providerBar = document.getElementById("topic-provider-bar");
+    if (providerBar) {
+      providerBar.hidden =
+        view === "prompt" || (mobileFilters.matches && view !== "gallery");
+      providerBar.querySelectorAll("[data-provider-pill]").forEach((btn) => {
+        const isAll = btn.dataset.providerPill === "";
+        const active = isAll
+          ? !provider && !modelId
+          : provider === btn.dataset.providerPill;
+        btn.setAttribute("aria-pressed", String(active));
+      });
+    }
+    const dedupeWrap = document.getElementById("topic-dedupe-wrap");
+    const dedupeInput = document.getElementById("topic-dedupe");
+    if (dedupeWrap && dedupeInput) {
+      dedupeWrap.hidden = view !== "gallery" || !!modelId;
+      dedupeInput.checked = dedupe;
+    }
     document.getElementById("pricing-context").hidden = view === "prompt";
     document.getElementById("topic-sort-field").hidden = view === "matrix";
     document.querySelector(".topic-context").hidden = view === "prompt";
@@ -683,20 +932,22 @@
           " 条实验 · " +
           visibleModels.length +
           " 个模型" +
-          (view === "list" &&
+          ((view === "list" || view === "gallery") &&
           !launcher.hidden &&
           (promptId || prompts.length === 1)
             ? " · " + (promptId || prompts[0].id)
             : "");
     document.getElementById("topic-results-help").textContent =
-      view === "matrix"
-        ? "查看模型与档位覆盖缺口；空白表示未归档实验，不代表能力评价。"
-        : view === "list"
-          ? "费用与耗时标明单次或批次口径；批次数据不拆算为单案例。"
-          : view === "models"
-            ? "按模型查看重跑历史，保留工具与执行模式差异；完整说明从明细入口查看。"
-            : "保留历史任务版本，完整原始输入在各条实验记录中。";
-    for (const key of ["models", "matrix", "list", "prompt"]) {
+      view === "gallery"
+        ? "点击作品直接实时预览；多档位模型可在卡片内切换，勾选即可跨模型对比。"
+        : view === "matrix"
+          ? "查看模型与档位覆盖缺口；空白表示未归档实验，不代表能力评价。"
+          : view === "list"
+            ? "费用与耗时标明单次或批次口径；批次数据不拆算为单案例。"
+            : view === "models"
+              ? "按模型查看重跑历史，保留工具与执行模式差异；完整说明从明细入口查看。"
+              : "保留历史任务版本，完整原始输入在各条实验记录中。";
+    for (const key of ["gallery", "models", "matrix", "list", "prompt"]) {
       document.getElementById(
         key === "prompt" ? "topic-prompts" : "topic-" + key,
       ).hidden = view !== key;
@@ -706,6 +957,8 @@
           button.setAttribute("aria-pressed", String(view === key)),
         );
     }
+    document.getElementById("topic-gallery").innerHTML =
+      view === "gallery" ? galleryMarkup(matched, effectiveDedupe) : "";
     document.getElementById("topic-models").innerHTML =
       view === "models"
         ? matched.length
@@ -810,13 +1063,19 @@
                 e(p.title) +
                 '</h2><span class="topic-group-count">' +
                 items.length +
-                ' 条实验</span></div><a href="' +
+                ' 条实验</span></div><div class="topic-group-actions"><button class="list-compact-toggle" data-toggle-costs aria-pressed="' +
+                String(compactLedger) +
+                '">' +
+                (compactLedger ? "显示费用与耗时" : "精简列") +
+                '</button><a href="' +
                 e(
                   items.map((run) => liveLinks.get(run.id)).find(Boolean) ||
                     "compare.html?group=" +
                       encodeURIComponent(topic.id + "/" + p.id),
                 ) +
-                '">比较此版本 →</a></header><div class="topic-table-scroll" tabindex="0" aria-label="实验记录表，包含作品、模型、实验日期、截图评分、费用与耗时"><table class="topic-runs-table"><caption class="sr-only">' +
+                '">比较此版本 →</a></div></header><div class="topic-table-scroll" tabindex="0" aria-label="实验记录表，包含作品、模型、实验日期、截图评分、费用与耗时"><table class="topic-runs-table' +
+                (compactLedger ? " compact-ledger" : "") +
+                '"><caption class="sr-only">' +
                 e(p.title) +
                 '的实验记录</caption><thead><tr><th scope="col">' +
                 (topic.evaluationTrack === "engineering" ? "实测概览" : "作品") +
@@ -863,11 +1122,10 @@
                     <td class="topic-run-duration">${durationMarkup(r)}</td>`
                     }
                     <td class="topic-run-actions"><div class="topic-row-actions">
-                      ${href ? `<a class="button primary topic-preview-link" href="${e(href)}" target="_blank" rel="noopener">${e(previewLabel)}</a>` : '<span class="missing-record">无预览</span>'}
-                      <button data-compare="${e(r.id)}" aria-pressed="false">加入对比</button>
+                      ${href ? `<a class="topic-preview-link" href="${e(href)}" target="_blank" rel="noopener">${e(previewLabel)}</a>` : '<span class="missing-record">无预览</span>'}
                       ${live ? `<a class="row-live" href="${e(live)}" aria-label="以 ${e(U.runSummary(data, r))} 为基准实时对比">对比 →</a>` : ""}
-                      <a class="topic-record-link" href="${e(U.documentURL(r))}">记录</a>
-                      ${href && hasShot ? `<a class="topic-capture-link" href="${e(U.captureURL(r))}" aria-label="查看 ${e(U.runSummary(data, r))} 全部 ${captureCount} 张截图">截图 (${captureCount})</a>` : ""}
+                      <button data-compare="${e(r.id)}" aria-pressed="false">加入对比</button>
+                      <span class="topic-row-secondary"><a class="topic-record-link" href="${e(U.documentURL(r))}">记录</a>${href && hasShot ? `<a class="topic-capture-link" href="${e(U.captureURL(r))}" aria-label="查看 ${e(U.runSummary(data, r))} 全部 ${captureCount} 张截图">截图 (${captureCount})</a>` : ""}</span>
                     </div></td></tr>`;
                   })
                   .join("") +
@@ -914,6 +1172,7 @@
     if (effort) p.set("effort", effort);
     if (query) p.set("q", query);
     if (sort !== DEFAULT_SORT) p.set("sort", sort);
+    if (!dedupe) p.set("all", "1");
     if (explicitExpansion) p.set("expanded", "1");
     for (const key of openGroups) p.append("open", key);
     for (const key of openHistory) p.append("history", key);
@@ -952,6 +1211,20 @@
     updateURL(false, true);
   }
   root.addEventListener("change", (event) => {
+    if (event.target.matches("[data-variant-group]")) {
+      gallerySelection.set(
+        event.target.dataset.variantGroup,
+        event.target.value,
+      );
+      render();
+      return;
+    }
+    if (event.target.id === "topic-dedupe") {
+      dedupe = event.target.checked;
+      updateURL(false, true);
+      render();
+      return;
+    }
     switch (event.target.id) {
       case "topic-prompt":
         promptId = event.target.value;
@@ -983,6 +1256,21 @@
     render();
   });
   root.addEventListener("click", (event) => {
+    const providerPill = event.target.closest("[data-provider-pill]");
+    if (providerPill) {
+      provider = providerPill.dataset.providerPill || "";
+      modelId = "";
+      resetExpansion();
+      syncAdvancedFilters();
+      updateURL(false, true);
+      render();
+      return;
+    }
+    if (event.target.closest("[data-toggle-costs]")) {
+      compactLedger = !compactLedger;
+      render();
+      return;
+    }
     const modelToggle = event.target.closest("[data-model-toggle]");
     if (modelToggle) {
       toggleGroup(modelToggle, openGroups, "");
@@ -1032,9 +1320,11 @@
     promptId = prompts.some((item) => item.id === p.get("prompt"))
       ? p.get("prompt")
       : "";
-    view = ["models", "matrix", "list", "prompt"].includes(p.get("view"))
+    view = ["gallery", "models", "matrix", "list", "prompt"].includes(
+      p.get("view"),
+    )
       ? p.get("view")
-      : "list";
+      : "gallery";
     modelId = models.some((m) => m.id === p.get("model")) ? p.get("model") : "";
     provider = models.some((m) => m.provider === p.get("provider"))
       ? p.get("provider") || ""
@@ -1044,6 +1334,7 @@
     sort = ["model", "recent", "score"].includes(p.get("sort"))
       ? p.get("sort")
       : DEFAULT_SORT;
+    dedupe = p.get("all") !== "1";
     openGroups = new Set(p.getAll("open").filter((key) => groupKeys.has(key)));
     openHistory = new Set(
       p.getAll("history").filter((key) => conditionKeys.has(key)),

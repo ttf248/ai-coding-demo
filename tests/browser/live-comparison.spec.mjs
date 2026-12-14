@@ -107,7 +107,7 @@ test("mobile B shortcuts show just the new side and reports stay outside live pa
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("topic.html?id=dir-sync-cli");
-  await expect(page.locator(".topic-run-row").first()).toBeVisible();
+  await expect(page.locator(".gallery-card").first()).toBeVisible();
   await expect(page.locator(".topic-live")).toBeHidden();
   await page.goto("compare.html?left=" + a + "&right=" + b);
   await page.locator('[data-live-mode="cross"]').click();

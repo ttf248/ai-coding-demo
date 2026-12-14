@@ -80,15 +80,15 @@ test("topic selection shows the relation to the selected baseline", async ({
   page,
 }) => {
   await page.goto("topic.html?id=bluebook&prompt=v2");
-  const row = page.locator(".topic-run-row").first();
-  await expect(row.locator("[data-relation-run]")).toBeHidden();
-  await row.locator("[data-compare]").click();
-  await expect(row.locator("[data-relation-run]")).toHaveText("当前比较基准");
+  const card = page.locator(".gallery-card").first();
+  await expect(card.locator("[data-relation-run]")).toBeHidden();
+  await card.locator("[data-compare]").click();
+  await expect(card.locator("[data-relation-run]")).toHaveText("当前比较基准");
   await expect(
-    page.locator(".topic-run-row").nth(1).locator("[data-relation-run]"),
+    page.locator(".gallery-card").nth(1).locator("[data-relation-run]"),
   ).toContainText("与已选基准");
-  await row.locator("[data-compare]").click();
-  await expect(row.locator("[data-relation-run]")).toBeHidden();
+  await card.locator("[data-compare]").click();
+  await expect(card.locator("[data-relation-run]")).toBeHidden();
 });
 
 test("reader summary precedes the historical text and returns to its mobile contents", async ({

@@ -5,6 +5,7 @@ import { test, expect } from "@playwright/test";
 const PAGES = {
   home: "index.html?testing=all",
   topic: "topic.html?id=bluebook&view=list",
+  topicGallery: "topic.html?id=voxel-construction-site",
   model: "model.html?id=minimax-m3-1-flash",
   library: "library.html",
   captures: "screenshots.html?run=circuit-lab--claude-opus-5-5-max-r01",
@@ -305,9 +306,23 @@ for (const width of [1440, 390]) {
     color: "rgb(255, 255, 255)",
   };
   BASELINE[`topic@${width}`][".topic-preview-link"] = {
-    "background-color": "rgb(55, 88, 217)",
-    color: "rgb(255, 255, 255)",
+    "background-color": "rgb(238, 242, 255)",
+    color: "rgb(55, 88, 217)",
     "font-weight": "600",
+  };
+  BASELINE[`topicGallery@${width}`] = {
+    ".topic-gallery-grid": {
+      display: "grid",
+      gap: width === 1440 ? "14px" : "12px",
+    },
+    ".gallery-preview-btn": {
+      "background-color": "rgb(238, 242, 255)",
+      color: "rgb(55, 88, 217)",
+      "font-weight": "600",
+    },
+    ".topic-provider-bar": {
+      display: "flex",
+    },
   };
   BASELINE[`topic@${width}`][".topic-capture-link"] = {
     "min-height": width === 1440 ? "0px" : "44px",

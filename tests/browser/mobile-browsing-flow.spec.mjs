@@ -86,7 +86,7 @@ test("mobile record details retain facts when switching to the desktop table", a
   page,
 }) => {
   await page.goto(
-    "topic.html?id=circuit-lab&model=deepseek-v4-pro-0813&effort=high",
+    "topic.html?id=circuit-lab&view=list&model=deepseek-v4-pro-0813&effort=high",
   );
   const row = page.locator(".topic-run-row");
   await expect(row.locator(".topic-run-billing")).toBeHidden();
