@@ -1399,7 +1399,55 @@
       }
     });
   }
+  function providerSlot(provider) {
+    if (!provider) return -1;
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < provider.length; i++)
+      hash = Math.imul(hash ^ provider.charCodeAt(i), 0x01000193);
+    return hash & 7;
+  }
+  function scoreTone(value, state) {
+    if (!Number.isFinite(value) || (state && state !== "rated")) return "none";
+    return value >= 92
+      ? "top"
+      : value >= 88
+        ? "high"
+        : value >= 82
+          ? "mid"
+          : value >= 75
+            ? "low"
+            : "poor";
+  }
+  function providerChip(provider, label = provider || "未记录 / 多轮混合") {
+    const slot = providerSlot(provider);
+    return (
+      '<i aria-hidden="true" class="provider-dot" style="--provider-color:var(--provider-' +
+      (slot < 0 ? "none" : slot) +
+      ')"></i>' +
+      escape(label)
+    );
+  }
+  function scoreChip({ value, kind, state }) {
+    const tone = scoreTone(value, state);
+    return (
+      '<span class="score-chip" data-tone="' +
+      tone +
+      '">' +
+      (tone === "none"
+        ? state === "insufficient"
+          ? "证据不足"
+          : state === "legacy"
+            ? "旧规则"
+            : "未评分"
+        : value + (kind === "passRate" ? "%" : "")) +
+      "</span>"
+    );
+  }
   global.ArchiveUI = {
+    providerSlot,
+    scoreTone,
+    providerChip,
+    scoreChip,
     initNavMore,
     scoreDetails,
     metric,

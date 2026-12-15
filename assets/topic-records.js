@@ -96,6 +96,7 @@
   }
   global.ArchiveTopicRecords = {
     group,
+    recent,
     modelKey,
     conditionKey,
     toolLabel,

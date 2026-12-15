@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { validateModelLineage } from "./model-lineage.mjs";
 import Ajv from "ajv";
 import { execFileSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
@@ -38,7 +39,7 @@ const unique = (list, label) =>
 const ajv = new Ajv({ allErrors: true });
 const schema = readJSON("catalog/schema.json");
 const schemas = Object.fromEntries(
-  ["topic", "prompt", "run", "modelOrdering"].map((k) => [
+  ["topic", "prompt", "run", "modelOrdering", "modelLineage"].map((k) => [
     k,
     ajv.compile({ ...schema, $ref: `#/$defs/${k}` }),
   ]),
@@ -94,7 +95,16 @@ for (const key of ["models", "categories"]) {
       `Invalid ${key} entry`,
     );
 }
+errors.push(...validateModelLineage(catalog.models));
 for (const model of catalog.models) {
+  if ("lineage" in model)
+    check(
+      schemas.modelLineage(model.lineage),
+      "Invalid lineage for " +
+        model.id +
+        ": " +
+        ajv.errorsText(schemas.modelLineage.errors),
+    );
   check(
     schemas.modelOrdering(model.ordering),
     `Invalid model ordering metadata: ${model.id}; run npm run models:pending: ${ajv.errorsText(schemas.modelOrdering.errors)}`,
