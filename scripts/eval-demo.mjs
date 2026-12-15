@@ -147,6 +147,7 @@ export async function runEngineeringEvaluation({
   run = null,
   version = null,
 }) {
+  if (topic?.evaluationLocation === "main") throw Error("This topic is evaluated on main after import. Keep the submission as a draft.");
   if (!topic?.harness)
     throw Error(`Topic ${topic?.id || "unknown"} has no harness configured.`);
   const { suite, hash, runner } = publicSuite(topic, version);

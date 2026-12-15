@@ -1,10 +1,19 @@
 # 测试案例清单（model-test-base 基线）
 
-本分支仅登记主题、任务正文与自动化测试套件，**不包含历史实验实现或预览**。每轮批量模型测试前，始终以 `npm run topics:active` 输出为准，跳过所有 `testingStatus: "archived"` 的主题。
+本分支登记主题与任务正文，保留归档主题的历史套件，**不包含历史实验实现或预览**。每轮批量模型测试前，始终以 `npm run topics:active` 输出为准，跳过所有 `testingStatus: "archived"` 的主题。
+
+## 2026-12-15 后端新题
+
+| 主题 ID | 任务正文 | 入口 |
+| --- | --- | --- |
+| `payment-relay` | [双通道支付中继与故障对账](../demos/payment-relay/prompts/v1/prompt.md) | `server.mjs` |
+| `resumable-upload` | [多实例断点续传与分片合并](../demos/resumable-upload/prompts/v1/prompt.md) | `server.mjs` |
+
+这两题标记为 `evaluationLocation: "main"`。基线只放题目与登记信息。按[测试流程](model-test-workflow.md)在独立实验分支保留首次产物和草稿，验收由主仓库执行。
 
 ## 2026-12 归档与扩充变更
 
-### 已归档主题（共 6 个，停止后续模型重跑）
+### 已归档的前端与全栈主题
 
 | 主题 ID | 标题 | 归档日期 | 归档原因 |
 | --- | --- | --- | --- |
@@ -15,9 +24,9 @@
 | `pixel-flow` | Pixel Flow | 2026-12-01 | 依赖真实摄像头视频流与 MediaPipe 手势，无头浏览器验收结构性不可测 |
 | `neo-gothic-tower-city` | 新哥特式塔楼城市 | 2026-12-01 | 与 `voxel-construction-site` 相关性 r=0.85，且原提示词约束松散导致高比例证据不足 |
 
-### 新增非纯前端工程测试案例（4 个，`evaluationTrack: "engineering"`）
+### 2026-12-15 因原公开套件区分度有限而归档的四个工程主题
 
-以下主题均配备 **Node.js 22+ 零外部服务依赖** 的本地黑盒测试套件（`demos/{topic}/harness/`），测试完成后使用 `npm run eval:demo -- <run-id> --write-run` 生成 `verification-report.json` 与 `report.html`：
+以下主题均配备 **Node.js 22+ 零外部服务依赖** 的本地黑盒测试套件（`demos/{topic}/harness/`），仅在明确要求复测归档题时使用 `npm run eval:demo -- <run-id> --write-run` 生成 `verification-report.json` 与 `report.html`：
 
 | 主题 ID | 标题 | 分类 / 复杂度 | 任务正文 | 套件与入口要求 |
 | --- | --- | --- | --- | --- |
@@ -41,4 +50,4 @@
 
 ## 同步约束
 
-两个本地仓库（`ai-coding-demo` 主仓库与 `ai-coding-demo-test` 基线仓库）同步主题状态、任务正文与工程测试套件；各自执行 `npm run generate` 与 `npm run validate`，不整体合并历史或覆盖测试基线的专用说明。
+两个本地仓库（`ai-coding-demo` 主仓库与 `ai-coding-demo-test` 基线仓库）同步主题状态与任务正文。新后端题的参考答案和验收套件仅保存在主仓库。各自执行 `npm run generate` 与 `npm run validate`，不整体合并历史或覆盖测试基线的专用说明。

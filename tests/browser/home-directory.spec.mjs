@@ -15,6 +15,8 @@ test("homepage exposes archived topics and keeps its directory compact", async (
   await expect(first).toBeVisible();
   expect((await first.boundingBox()).y).toBeLessThan(500);
   await page.locator('[data-testing="archived"]').click();
+  while (await page.locator("#load-more").isVisible())
+    await page.locator("#load-more").click();
   await expect(page.locator(".topic-card")).toHaveCount(
     data.topics.filter((t) => t.testingStatus === "archived").length,
   );

@@ -92,6 +92,15 @@ for (const t of catalog.topics) {
     catalog.categories.some((c) => c.id === t.category),
     `Unknown category ${t.id}`,
   );
+  if (t.evaluationLocation === "main") {
+    const dir = resolveLocal(t.directory);
+    check(t.evaluationTrack === "engineering" && !t.harness, "Expected question-only topic: " + t.id);
+    const allowed = new Set(["Readme.md","topic.json","prompts","runs"]);
+    check(fs.readdirSync(dir).every(name => allowed.has(name)), "Question-only topic contains extra files: " + t.id);
+    for (const version of fs.readdirSync(path.join(dir,"prompts"))) {
+      check(fs.readdirSync(path.join(dir,"prompts",version)).every(name=>["prompt.md","prompt.json"].includes(name)), "Unexpected prompt asset: " + t.id);
+    }
+  }
   if (t.harness) {
     check(exists(t.harness.suite), `Missing harness suite ${t.id}: ${t.harness.suite}`);
     check(exists(t.harness.runner), `Missing harness runner ${t.id}: ${t.harness.runner}`);
@@ -197,6 +206,8 @@ for (const r of catalog.runs) {
     `Invalid default page ${r.id}`,
   );
   const runTopic = catalog.topics.find((t) => t.id === r.topicId);
+  if (runTopic?.evaluationLocation === "main")
+    check(r.status === "draft" && !r.engineeringReport && r.preview.kind === "none", "Keep question-only submissions as drafts for main: " + r.id);
   if (r.preview.kind === "report") {
     check(
       ["engineering", "hybrid"].includes(runTopic?.evaluationTrack),

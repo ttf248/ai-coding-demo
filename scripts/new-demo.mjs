@@ -172,7 +172,9 @@ if (existingTopic?.harness?.starter) {
   }
 }
 console.log(
-  existingTopic?.evaluationTrack === "engineering"
+  existingTopic?.evaluationLocation === "main"
+    ? `Created ${dir}. Save the complete input and server.mjs as a draft, update the input hash, generate and validate. Evaluation runs only on main.`
+    : existingTopic?.evaluationTrack === "engineering"
     ? `Created ${dir} (engineering track). Fill prompt and implementation, then run npm run eval:demo -- ${id} --write-run, generate and validate.`
     : `Created ${dir}. Fill prompt and metadata, calculate input hash with node, then generate and validate. Drafts have no preview by default.`,
 );

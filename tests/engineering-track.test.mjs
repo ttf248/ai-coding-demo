@@ -13,6 +13,10 @@ const validateTopic = ajv.compile({ ...schema, $ref: "#/$defs/topic" });
 test("retired low-signal topics are archived and excluded from active list", () => {
   const archivedIds = [
     "stock-watching",
+    "dir-sync-cli",
+    "mini-sql-engine",
+    "scheduler-debug-refactor",
+    "ticket-ledger-api",
     "life-diary",
     "meditation",
     "pathfinding-lab",
@@ -32,12 +36,10 @@ test("retired low-signal topics are archived and excluded from active list", () 
   assert.deepEqual(activeIds, [
     "bluebook",
     "circuit-lab",
-    "dir-sync-cli",
     "fantasy-map-generator",
     "fluid-simulation",
-    "mini-sql-engine",
-    "scheduler-debug-refactor",
-    "ticket-ledger-api",
+    "payment-relay",
+    "resumable-upload",
     "voxel-construction-site",
     "youtube-ui",
   ]);
@@ -47,8 +49,13 @@ test("engineering topics provide valid harnesses and schema enforces harness req
   const engTopics = catalog.topics.filter(
     (t) => t.evaluationTrack === "engineering",
   );
-  assert.equal(engTopics.length, 4);
+  assert.equal(engTopics.length, 6);
   for (const topic of engTopics) {
+    if (topic.testingStatus !== "archived") {
+      assert.equal(topic.evaluationLocation,"main");
+      assert.ok(!topic.harness);
+      continue;
+    }
     assert.ok(fs.existsSync(resolveLocal(topic.harness.suite)));
     assert.ok(fs.existsSync(resolveLocal(topic.harness.runner)));
     assert.match(harnessHash(topic), /^[a-f0-9]{64}$/);

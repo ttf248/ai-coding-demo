@@ -3,13 +3,17 @@
 
 面向 CLI 工程与文件系统处理，考察命令行解析、基于基线清单的三路增量同步与删除传播、冲突策略、Dry-run、忽略规则与二进制/Unicode 保真。
 
-[打开主题目录](../../topic.html?id=dir-sync-cli) · 工程自动化测试轨道
+[打开主题目录](../../topic.html?id=dir-sync-cli) · 已归档，不再参与后续测试 · 工程自动化测试轨道
 
 ## 自动化验证套件
 
 - 测试套件：[demos/dir-sync-cli/harness/suite.json](../../demos/dir-sync-cli/harness/suite.json)
 - 运行入口：[demos/dir-sync-cli/harness/run.mjs](../../demos/dir-sync-cli/harness/run.mjs)（Node.js 22+ (零外部依赖 CLI)）
 - 执行命令：`npm run eval:demo -- <run-id>`
+
+## 测试状态记录
+
+- 2026-12-15：归档；按维护者要求，原公开套件在现有样本中区分度不足，停止常规重跑，保留历史资料。
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
