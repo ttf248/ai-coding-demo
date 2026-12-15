@@ -280,7 +280,7 @@
         e(categoryLabel) +
         '</span><span class="eng-runtime">' +
         e(topic?.harness?.runtime || "本地黑盒套件") +
-        '</span></div><div class="eng-panel-main"><strong class="eng-ratio">待实测</strong><p class="eng-subnote">已配备零外部依赖黑盒测试套件，等待首轮模型运行。</p></div></div>'
+        '</span></div><div class="eng-panel-main"><strong class="eng-ratio">待实测</strong><p class="eng-subnote">已有参考实现与本地验收套件，尚无模型实验。</p></div></div>'
       );
     }
     const allPass = er.passed === er.total;
@@ -450,6 +450,14 @@
           all = data.runs.filter((r) => r.topicId === t.id),
           first = runs[0];
         const isEngineering = t.evaluationTrack === "engineering";
+        if (!all.length && t.harness?.reference) {
+          return `<article class="card topic-card engineering-card" data-item="${e(t.id)}">
+            ${engineeringPanel(t, null)}
+            <div class="topic-body"><h3><a href="topic.html?id=${e(t.id)}">${e(t.title)}</a></h3>
+            <p class="topic-secondary">${e(t.description)}</p></div>
+            <div class="card-actions"><a class="enter-board link-button" href="topic.html?id=${e(t.id)}&amp;view=prompt">阅读题目 →</a>
+            <a class="preview-link" href="${e(t.harness.reference)}">参考实现 ↗</a></div></article>`;
+        }
         const latest = [...runs].sort(
           (a, b) =>
             (b.date || "").localeCompare(a.date || "") ||
@@ -619,7 +627,7 @@
         topicSections.push(
           '<div class="track-section-head" data-track-section="engineering"><div class="track-section-title"><strong>非前端工程基准</strong><span>' +
             totalEng +
-            " 个主题 · 后端 / 调试重构 / SQL 引擎 / CLI 黑盒自动化实测</span></div>" +
+            " 个主题 · 本地黑盒验收</span></div>" +
             (visualVisible.length
               ? '<button class="track-section-link" data-track-jump="engineering">只看工程 →</button>'
               : '<button class="track-section-link" data-track-jump="">查看全部轨道 →</button>') +

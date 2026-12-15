@@ -167,6 +167,7 @@ export async function runEngineeringEvaluation({
     targetDir: path.resolve(targetDir),
     suite,
     rootDir: ROOT,
+    support: suite.support ? await import(pathToFileURL(resolveLocal(suite.support.file)).href) : null,
   });
   const totalDuration = Math.max(0, Date.now() - startedAt);
   const byId = new Map(rawResults.map((item) => [item.id, item]));

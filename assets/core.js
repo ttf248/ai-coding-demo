@@ -372,6 +372,10 @@
       }),
     );
   }
+  async function ensurePrompt(prompt) {
+    if (prompt && typeof prompt.text !== "string" && prompt.textHref)
+      prompt.text = await fetchJSON(prompt.textHref);
+  }
   async function ensureTexts(data, runs, includeRaw = true) {
     await Promise.all(
       runs.filter(Boolean).flatMap((run) => {
@@ -382,11 +386,7 @@
                 run.raw = raw;
               })
             : null,
-          prompt && typeof prompt.text !== "string" && prompt.textHref
-            ? fetchJSON(prompt.textHref).then((text) => {
-                prompt.text = text;
-              })
-            : null,
+          ensurePrompt(prompt),
         ].filter(Boolean);
       }),
     );
@@ -1495,6 +1495,7 @@
     screenshotCoverSrcset,
     screenshotThumbnailURL,
     ensureDetails,
+    ensurePrompt,
     ensureTexts,
     toolLabel,
     escape,

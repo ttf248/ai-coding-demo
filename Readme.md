@@ -30,7 +30,7 @@
 <!-- catalog:start -->
 ## 项目统计
 
-- 实验主题：16
+- 实验主题：18
 - 实验记录：570
 - 可预览记录：558
 - 技术主题：14
@@ -158,7 +158,7 @@
 
 ### 增量目录同步与三路冲突合并 CLI
 
-[主题与版本对比](topic.html?id=dir-sync-cli) · [主题说明](demos/dir-sync-cli/Readme.md)
+[主题与版本对比](topic.html?id=dir-sync-cli) · [主题说明](demos/dir-sync-cli/Readme.md) · 已归档，不再参与后续测试
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -389,7 +389,7 @@
 
 ### 迷你关系型 SQL 查询引擎
 
-[主题与版本对比](topic.html?id=mini-sql-engine) · [主题说明](demos/mini-sql-engine/Readme.md)
+[主题与版本对比](topic.html?id=mini-sql-engine) · [主题说明](demos/mini-sql-engine/Readme.md) · 已归档，不再参与后续测试
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -505,6 +505,14 @@
 | [网格寻路算法实验室](demos/pathfinding-lab/runs/qwen3-8-max-xhigh-r01/Readme.md) | Qwen 3.8 Max / xhigh | 2026-10-14 | [v1](demos/pathfinding-lab/runs/qwen3-8-max-xhigh-r01/prompt.md) | [打开](demos/pathfinding-lab/runs/qwen3-8-max-xhigh-r01/index.html) |
 | [寻路算法实验室](demos/pathfinding-lab/runs/qwen4-max-preview-xhigh-r01/Readme.md) | Qwen4-Max-Preview / xhigh | 2026-11-13 | [v1](demos/pathfinding-lab/runs/qwen4-max-preview-xhigh-r01/prompt.md) | [打开](demos/pathfinding-lab/runs/qwen4-max-preview-xhigh-r01/index.html) |
 
+### 双通道支付中继与故障对账
+
+[主题与版本对比](topic.html?id=payment-relay) · [主题说明](demos/payment-relay/Readme.md)
+
+| 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
+|---|---|---|---|---|
+
+
 ### Pixel Flow
 
 [主题与版本对比](topic.html?id=pixel-flow) · [主题说明](demos/pixel-flow/Readme.md) · 已归档，不再参与后续测试
@@ -559,9 +567,17 @@
 | [Pixel Flow 粒子手势还原](demos/pixel-flow/runs/qwen4-max-preview-xhigh-r01/Readme.md) | Qwen4-Max-Preview / xhigh | 2026-11-13 | [v1](demos/pixel-flow/runs/qwen4-max-preview-xhigh-r01/prompt.md) | [打开](demos/pixel-flow/runs/qwen4-max-preview-xhigh-r01/index.html) |
 | [Pixel Flow](demos/pixel-flow/runs/unknown-unknown-r01/Readme.md) | 未记录 / 多轮混合 / unknown | 2025-12 | [v1](demos/pixel-flow/runs/unknown-unknown-r01/prompt.md) | 无静态预览 |
 
+### 多实例断点续传与分片合并
+
+[主题与版本对比](topic.html?id=resumable-upload) · [主题说明](demos/resumable-upload/Readme.md)
+
+| 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
+|---|---|---|---|---|
+
+
 ### 多模块任务调度器缺陷排查与重构
 
-[主题与版本对比](topic.html?id=scheduler-debug-refactor) · [主题说明](demos/scheduler-debug-refactor/Readme.md)
+[主题与版本对比](topic.html?id=scheduler-debug-refactor) · [主题说明](demos/scheduler-debug-refactor/Readme.md) · 已归档，不再参与后续测试
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -589,7 +605,7 @@
 
 ### 高并发票务预订与幂等账本服务
 
-[主题与版本对比](topic.html?id=ticket-ledger-api) · [主题说明](demos/ticket-ledger-api/Readme.md)
+[主题与版本对比](topic.html?id=ticket-ledger-api) · [主题说明](demos/ticket-ledger-api/Readme.md) · 已归档，不再参与后续测试
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|

@@ -31,6 +31,8 @@ test("archived topics are separately browsable and historical experiments remain
     page.locator('.topic-card h3 a[href="topic.html?id=bluebook"]'),
   ).toHaveCount(0);
   await page.locator('[data-testing="archived"]').click();
+  while (await page.locator("#load-more").isVisible())
+    await page.locator("#load-more").click();
   await expect(page.locator(".topic-card")).toHaveCount(
     fixture.topics.filter(
       (t) =>

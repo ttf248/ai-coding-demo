@@ -204,6 +204,7 @@ for (const t of catalog.topics) {
       exists(t.harness.runner),
       `Missing harness runner ${t.id}: ${t.harness.runner}`,
     );
+    if (t.harness.reference) check(exists(t.harness.reference), "Missing reference implementation: " + t.id);
     if (t.harness.starter) {
       let starterOk = false;
       try {

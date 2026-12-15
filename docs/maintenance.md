@@ -109,7 +109,7 @@
 | `npm run demo:sync -- <id>` | 按实际文件重算草稿的输入指纹与提示词指纹，在指纹尚未记录时补写评分指纹，并打印导入清单（占位文字、截图、预览入口、`embed`、评分状态、访问统计引用）。`--check` 只报告，`--finalize` 在清单全部通过后把 `status` 置为 `ready`。 | 填写真实输入、来源、运行信息、复盘和评分；把预览入口登记为可嵌入对比页。只处理 `status: "draft"` 的记录，已入库记录的输入不会被脚本改写。 |
 | `npm run build:demo -- <id>` | 仅对 `kind: "build"` 的实验安装其独立依赖、运行登记命令、复制预览并记录构建指纹。 | 确认默认入口、Pages 子路径和 iframe 中的真实页面表现。静态 HTML 与外部部署不走这个构建脚本。 |
 | `npm run eval:demo -- <id> [--write-run]` | 对配置了 `harness` 的工程轨道主题运行本地黑盒测试套件，计算套件指纹、生成 `verification-report.json` 与带公共统计引用的静态 `report.html`，并在草稿阶段写入 `engineeringReport`、`verification` 与 `preview.kind: "report"`。 | 审阅自动化测试失败明细，不将自动化套件结论夸大为未覆盖场景的线上质量保证；已入库记录不被覆盖。 |
-| `npm run verify:demo -- <id> [...]` | 在 main 执行[独立验收](independent-verification.md)，支持四个工程主题和电路、地图、流体。 | 可用 `--out-dir` 导出到新目录。按套件版本对照，不覆盖公开报告或截图评分。 |
+| `npm run verify:demo -- <id> [...]` | 在 main 执行[独立验收](independent-verification.md)，支持四个已归档工程主题和电路、地图、流体。[双实例后端新题](test-cases.md)使用主仓库的 `eval:demo`。 | 可用 `--out-dir` 导出到新目录。按套件版本对照，不覆盖公开报告或截图评分。 |
 | `npm run review:scores` | 按当前评分的完整采集清单生成本机临时匿名联系图；指定主题可用 `node scripts/review-captures.mjs --topic <topic-id>`，支持 `--batch` 查看历史批次。 | 按[案例评分规则](case-scoring.md)查看全部帧并独立记录二十项分数、五维观察与限制；工具不自动识图或打分，原始输入可能泄露模型信息，不宣称严格双盲。 |
 | `npm run generate` | 更新目录、阅读页、截图指纹和派生图片；生成文件按既定格式写入。 | 保留源数据和原始 PNG，检查生成 diff 并提交生成站点文件；不手改 `assets/generated/`。 |
 | `npm run validate` | 检查 schema、ID、路径、输入/评分指纹、构建产物、生成文件新鲜度、截图派生资源、阅读页标记，以及本站 CSS 重复闸门。 | 它不替代实际打开对比页确认主体可见、按截图规则人工评分或核实外部 HTTPS / iframe 状态。 |

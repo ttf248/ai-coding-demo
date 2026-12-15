@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readJSON, treeHash } from "./lib.mjs";
+import { hash, read, readJSON, treeHash } from "./lib.mjs";
 
 const registry = readJSON("catalog/engineering-suites.json");
 
@@ -22,6 +22,10 @@ export function publicSuite(topic, version = null) {
       assert.equal(topic.harness.starter, dir + "/starter");
   }
   const suite = readJSON(dir + "/suite.json");
+  if (suite.support) {
+    assert.match(suite.support.file, /^scripts\/dual-service-v[1-9]\d*\.mjs$/);
+    assert.equal(hash(read(suite.support.file)),suite.support.hash,"Backend harness support changed");
+  }
   assert.equal(suite.topicId, topic.id);
   assert.equal(suite.version, id);
   assert.equal(new Set(suite.cases.map((c) => c.id)).size, suite.cases.length);

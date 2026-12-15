@@ -453,6 +453,7 @@ test("homepage exposes archived topics and keeps its directory compact", async (
   await expect(first).toBeVisible();
   expect((await first.boundingBox()).y).toBeLessThan(500);
   await page.locator('[data-testing="archived"]').click();
+  while (await page.locator("#load-more").isVisible()) await page.locator("#load-more").click();
   await expect(page.locator(".topic-card")).toHaveCount(
     data.topics.filter((t) => t.testingStatus === "archived").length,
   );
@@ -733,7 +734,7 @@ test("complexity is the home default across pagination, views and shared sorting
         links.map((a) => new URL(a.href).searchParams.get("id")),
       );
   expect(await ids()).toEqual(expected.slice(0, 9));
-  await page.locator("#load-more").click();
+  while (await page.locator("#load-more").isVisible()) await page.locator("#load-more").click();
   expect(await ids()).toEqual(expected);
   await page.goto("./?sort=score&group=topics");
   await expect(page.locator("#sort")).toHaveValue("complexity");
@@ -873,6 +874,7 @@ test("dual-track homepage separates visual gallery and engineering benchmark car
   await expect(
     page.locator(".topic-card").first().locator(".topic-cover img"),
   ).toBeVisible();
+  await page.goto("./?testing=archived&track=engineering");
   const engCards = page.locator(".engineering-track-grid .engineering-card");
   expect(await engCards.count()).toBeGreaterThan(0);
   await expect(engCards.first().locator(".topic-placeholder")).toHaveCount(0);
@@ -883,6 +885,7 @@ test("dual-track homepage separates visual gallery and engineering benchmark car
   await expect(page.locator("#preview-dialog")).toBeVisible();
   await expect(page.locator("#preview-stage iframe")).toHaveCount(1);
   await page.locator("#preview-close").click();
+  await page.goto("./");
   await page.locator('[data-track="engineering"]').click();
   await expect(page.locator('[data-track="engineering"]')).toHaveAttribute(
     "aria-pressed",
@@ -936,4 +939,35 @@ test("home Top 3 links match the default board and open the selected attempt", a
     .locator(".board-row")
     .evaluateAll((rows) => rows.slice(0, 3).map((row) => row.dataset.runCard));
   expect(actual).toEqual(ids);
+});
+
+test("backend tasks without submissions expose prompts and separate reference code", async ({
+  page,
+}) => {
+  const ids = ["payment-relay", "resumable-upload"];
+  if (data.runs.some((r) => ids.includes(r.topicId))) {
+    const fixture = structuredClone(data);
+    fixture.runs = fixture.runs.filter((r) => !ids.includes(r.topicId));
+    await page.route("**/assets/generated/catalog.js", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: "window.ARCHIVE=" + JSON.stringify(fixture) + ";",
+      }),
+    );
+  }
+  await page.goto("./?track=engineering");
+  for (const id of ids) {
+    const card = page.locator(`[data-item="${id}"]`);
+    await expect(card).toBeVisible();
+    const reference = await card.getByRole("link", { name: /参考实现/ }).getAttribute("href");
+    expect(reference).toBe(`demos/${id}/reference/server.mjs`);
+    const response = await page.request.get(reference);
+    expect(response.ok()).toBe(true);
+    await card.getByRole("link", { name: /阅读题目/ }).click();
+    await expect(page.locator("#topic-prompts pre")).toContainText("node server.mjs");
+    await expect(page.locator("#topic-prompts a[href*='reference/']")).toHaveAttribute("href", reference);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.goBack();
+  }
 });

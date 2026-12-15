@@ -180,7 +180,7 @@ test("homepage loads thumbnails and separates vendors from tools", async ({
       textRequests.push(request.url());
   });
   await page.goto("./");
-  await expect(page.locator(".topic-card")).toHaveCount(9);
+  await expect(page.locator(".topic-card")).toHaveCount(Math.min(9, catalog.topics.filter(t=>t.testingStatus!=="archived").length));
   expect(textRequests).toEqual([]);
   const image = page.locator(".topic-cover img").first();
   await expect(image).toHaveAttribute("src", /\.webp$/);

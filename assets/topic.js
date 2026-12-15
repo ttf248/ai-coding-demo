@@ -644,7 +644,7 @@ ${sortControl}<label id="merge-wrap"><input type="checkbox" id="merge-lineage"> 
     else if (view === "prompt") {
       $("topic-count").textContent = "正在读取任务正文…";
       try {
-        await U.ensureTexts(data, scope, false);
+        await Promise.all(prompts.filter((p) => !promptId || p.id === promptId).map(U.ensurePrompt));
       } catch {
         if (token === generation)
           $("topic-count").textContent =
@@ -659,7 +659,7 @@ ${sortControl}<label id="merge-wrap"><input type="checkbox" id="merge-lineage"> 
               .filter((p) => !promptId || p.id === promptId)
               .map(
                 (p) =>
-                  "<details><summary>" +
+                  (runs.length ? "<details><summary>" : "<details open><summary>") +
                   e(p.title + " · " + p.id) +
                   " · " +
                   runs.filter((r) => r.promptId === p.id).length +
@@ -669,9 +669,11 @@ ${sortControl}<label id="merge-wrap"><input type="checkbox" id="merge-lineage"> 
                   e(p.text || "点击任务正文后加载内容。") +
                   '</pre><a href="' +
                   e(p.directory) +
-                  '/prompt.md">原始文件 ↗</a> · <a href="compare.html?group=' +
+                  '/prompt.md">原始文件 ↗</a>' +
+                  (topic.harness?.reference ? ' · <a href="' + e(topic.harness.reference) + '">参考实现（非模型实验） ↗</a>' : "") +
+                  (runs.some(r => r.promptId === p.id) ? ' · <a href="compare.html?group=' +
                   encodeURIComponent(topic.id + "/" + p.id) +
-                  '">比较此提示词的全部实验 →</a></details>',
+                  '">比较此提示词的全部实验 →</a>' : "") + "</details>",
               )
               .join("")
           : "";
