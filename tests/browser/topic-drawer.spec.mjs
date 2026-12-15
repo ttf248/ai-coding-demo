@@ -83,3 +83,48 @@ test("mobile bottom sheet respects reduced motion", async ({ page }) => {
   await expect(el).toHaveCSS("transition-duration", "0s");
   await expect(el).toHaveCSS("animation-name", "none");
 });
+
+test("confirmed snapshots merge per version and switch back to one model", async ({
+  page,
+}) => {
+  await page.goto(base);
+  const rows = page.locator(".board-row");
+  const before = await rows.count();
+  await page.locator("#merge-lineage").check();
+  await expect(rows).toHaveCount(before - 2);
+  await expect(page).toHaveURL(/lineage=merge/);
+  await page.reload();
+  await expect(page.locator("#merge-lineage")).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "DeepSeek-V4.1-Flash", exact: true }),
+  ).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "MiniMax M3.1 Flash", exact: true })
+    .click();
+  const dialog = page.locator("#model-drawer");
+  await expect(dialog.locator(".timeline")).toHaveCount(2);
+  const ids = await page.evaluate(() =>
+    window.ARCHIVE.runs
+      .filter(
+        (r) =>
+          r.topicId === "bluebook" &&
+          r.promptId === "v2" &&
+          ["minimax-m3-1-flash-preview", "minimax-m3-1-flash"].includes(
+            r.modelId,
+          ),
+      )
+      .map((r) => r.id),
+  );
+  await expect(dialog.locator(".attempt-card")).toHaveCount(ids.length);
+  for (const id of ids)
+    await expect(dialog.locator("#run-" + id)).toHaveCount(1);
+  const preview = "minimax-m3-1-flash-preview";
+  await dialog.locator('[data-snapshot="' + preview + '"]').click();
+  await expect(page.locator("#merge-lineage")).not.toBeChecked();
+  await expect(page).toHaveURL(/model=minimax-m3-1-flash-preview/);
+  await expect(dialog.locator(".timeline")).toHaveCount(1);
+  await expect(dialog.locator(".attempt-card")).toHaveCount(
+    ids.filter((id) => id.includes(preview)).length,
+  );
+  await expect(rows).toHaveCount(before);
+});
