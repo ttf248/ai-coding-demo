@@ -92,9 +92,10 @@
   }
   addEventListener("pageshow", markVisited);
   $("stats").innerHTML = [
-    [data.topics.length, "实验主题"],
-    [data.runs.length, "实验记录"],
-    [data.runs.filter((r) => r.preview.kind !== "none").length, "可预览"],
+    [data.topics.length, "案例"],
+    [data.models.filter((model) => model.id !== "unknown").length, "模型"],
+    [data.runs.length, "实验"],
+    [data.runs.reduce((n, run) => n + U.captureCount(run), 0), "截图"],
   ]
     .map(
       ([n, label]) =>
@@ -154,39 +155,10 @@
   );
   const selection = U.setupSelection(data);
   const previewScopes = new Map();
-  const cardSelectedRuns = new Map();
-  let lastTopicRenderers = new Map();
-  function podiumRuns(runs, activeRun, isEngineering) {
-    const basePrompt = activeRun?.promptId;
-    const pool = [...runs]
-      .filter((r) =>
-        isEngineering
-          ? Boolean(r.engineeringReport)
-          : Boolean(U.screenshotURL(r)) && (!basePrompt || r.promptId === basePrompt),
-      )
-      .sort(U.compareRunScores);
-    const chosen = [];
-    const seenProviders = new Set();
-    const seenModels = new Set();
-    for (const r of pool) {
-      const prov = U.modelProviderId(data, r);
-      if (!seenProviders.has(prov) && !seenModels.has(r.modelId)) {
-        chosen.push(r);
-        seenProviders.add(prov);
-        seenModels.add(r.modelId);
-      }
-      if (chosen.length === 3) break;
-    }
-    if (chosen.length < 3) {
-      for (const r of pool) {
-        if (!seenModels.has(r.modelId)) {
-          chosen.push(r);
-          seenModels.add(r.modelId);
-        }
-        if (chosen.length === 3) break;
-      }
-    }
-    return chosen.length >= 2 ? chosen : [];
+  const board = window.ArchiveTopicBoard;
+  function topContendersMarkup(topic, rows) {
+    if (!rows.length) return "";
+    return `<div class="top-contenders" aria-label="${e(rows[0].promptId)} 领先模型">${rows.map(({ rank, tied, model, provider, representative, metric }) => `<a class="top-contender" href="topic.html?id=${e(topic.id)}#run-${e(representative.id)}" title="${e([provider, model.label, representative.promptId, representative.effort].filter(Boolean).join(" · "))}"><span class="contender-rank">${tied ? "=" : ""}${rank}</span>${U.providerChip(provider, "")}<span class="contender-name">${e(model.label)} <small>${e(provider)}</small></span>${U.scoreChip(metric)}</a>`).join("")}</div>`;
   }
   // 封面实际显示宽度随视图变化，按视图声明 sizes，浏览器才不会多取大图。
   // 封面槽位宽度必须与实际渲染宽度一致：声明偏小会让浏览器取到过窄的变体。
@@ -199,9 +171,13 @@
     ledger: "(max-width: 700px) 76px, (max-width: 1100px) 64px, 88px",
   };
   const coverSizes = () =>
-    COVER_SIZES[
-      state.group === "runs" && state.view === "list" ? "ledger" : state.view
-    ] || COVER_SIZES.compact;
+    state.group !== "runs" && state.view !== "list"
+      ? "(max-width: 699px) calc(100vw - 34px), (max-width: 1099px) calc((100vw - 88px) / 2), (max-width: 1343px) calc((100vw - 110px) / 3), 411px"
+      : COVER_SIZES[
+          state.group === "runs" && state.view === "list"
+            ? "ledger"
+            : state.view
+        ] || COVER_SIZES.compact;
   function galleryFigure(run, className, source = U.screenshotURL(run)) {
     if (!source) return "";
     const live =
@@ -293,7 +269,8 @@
   }
   function engineeringPanel(topic, run, compact = false) {
     const categoryLabel =
-      data.categories.find((c) => c.id === topic?.category)?.label || "工程实测";
+      data.categories.find((c) => c.id === topic?.category)?.label ||
+      "工程实测";
     const er = run?.engineeringReport;
     if (!er) {
       return (
@@ -468,7 +445,6 @@
       }
       topics.sort((a, b) => U.compareTopics(a, b, matched, sort));
       totalItems = topics.length;
-      lastTopicRenderers = new Map();
       const renderTopicCard = (t) => {
         const runs = matched.filter((r) => r.topicId === t.id),
           all = data.runs.filter((r) => r.topicId === t.id),
@@ -479,52 +455,25 @@
             (b.date || "").localeCompare(a.date || "") ||
             U.compareModelRuns(data, a, b),
         )[0];
-        const topRated = U.bestScoredRun(runs);
-        const topEngineering = isEngineering
-          ? [...runs]
-              .filter((r) => r.engineeringReport)
-              .sort(U.compareRunScores)[0]
-          : null;
-        const screenshotRun =
-          U.bestScoredRun(runs.filter((r) => U.screenshotURL(r))) ||
-          [...runs]
-            .filter((r) => U.screenshotURL(r))
-            .sort(U.compareRunScores)[0];
-        const coverRun =
-          t.thumbnail &&
-          data.runs.find((r) => r.id === t.thumbnail.sourceRunId);
-        const defaultDisplayed =
-          screenshotRun ||
-          (coverRun && runs.some((r) => r.id === coverRun.id)
-            ? coverRun
-            : null);
-        const podium = podiumRuns(
-          runs,
-          defaultDisplayed || topEngineering || latest,
-          isEngineering,
-        );
-        const pickedId = cardSelectedRuns.get(t.id);
-        const pickedRun = pickedId && runs.find((r) => r.id === pickedId);
-        const displayedRun =
-          !isEngineering && pickedRun && U.screenshotURL(pickedRun)
-            ? pickedRun
-            : defaultDisplayed;
-        const activeEngineering =
-          isEngineering && pickedRun?.engineeringReport
-            ? pickedRun
-            : topEngineering;
+        const leaders = board.topContenders(data, t, 3);
+        // 默认封面和主题页同源。筛选后仅在命中的实验中选择封面和快速操作目标。
+        const scoped =
+          runs.length === all.length
+            ? leaders
+            : board.topContenders({ ...data, runs }, t, 3);
+        const topRated = scoped[0]?.representative;
+        const activeEngineering = isEngineering ? topRated : null;
+        const displayedRun = isEngineering
+          ? null
+          : scoped.find((row) => U.screenshotURL(row.representative))
+              ?.representative || runs.find((r) => U.screenshotURL(r));
         let previewRun =
           (activeEngineering && U.previewURL(activeEngineering)
             ? activeEngineering
             : null) ||
           (latest && U.previewURL(latest) ? latest : null) ||
           runs.find((r) => U.previewURL(r));
-        const source =
-          displayedRun && U.screenshotURL(displayedRun)
-            ? U.screenshotURL(displayedRun)
-            : displayedRun
-              ? t.thumbnail?.path || null
-              : null;
+        const source = U.screenshotURL(displayedRun);
         const cover = displayedRun
           ? galleryFigure(displayedRun, "topic-cover", source)
           : "";
@@ -534,71 +483,19 @@
         const inspectRun =
           displayedRun || activeEngineering || previewRun || first;
         if (inspectRun) previewScopes.set(inspectRun.id, { runs, source });
-        for (const pr of podium) {
-          previewScopes.set(pr.id, {
-            runs,
-            source: U.screenshotURL(pr) || source,
-          });
-        }
         const summaryRun =
           displayedRun || activeEngineering || topRated || latest;
         const summaryLabel = displayedRun
-          ? U.scoreValue(displayedRun) !== null
-            ? "封面优先选用当前筛选内截图评分最高的实验；分数仅对应本次实验，不代表主题总分或模型排名。"
-            : "封面使用当前筛选内的可用截图；该实验没有可用的数值评分。"
+          ? displayedRun !== topRated && topRated
+            ? "第 1 名未登记截图，封面使用当前筛选内的其他实拍截图。"
+            : U.scoreValue(displayedRun) !== null
+              ? "封面优先选用当前筛选内默认任务版本的第 1 名；分数仅对应本次实验，不代表主题总分或模型排名。"
+              : "封面使用当前筛选内的可用截图；该实验没有可用的数值评分。"
           : isEngineering && summaryRun?.engineeringReport
-            ? "工程实测看板优先展示当前筛选内黑盒测试通过率最高的实验；结果对应本次套件实测。"
+            ? "工程实测看板优先展示当前筛选内默认任务版本通过率最高的实验；结果对应本次套件实测。"
             : "当前筛选内暂无截图；可查看实验记录与输入。";
-        const podiumCompare =
-          podium.length >= 2 &&
-          U.liveEligible(data, podium[0]) &&
-          U.liveEligible(data, podium[1]) &&
-          podium[0].promptId === podium[1].promptId
-            ? U.liveURL(data, podium[0], podium[1])
-            : "";
-        const podiumMarkup = podium.length
-          ? '<div class="topic-podium" aria-label="本案例头部跨厂模型"><div class="podium-head"><span>头部跨厂模型</span>' +
-            (podiumCompare
-              ? '<a class="podium-compare" href="' +
-                e(podiumCompare) +
-                '">对比 Top 2 →</a>'
-              : "") +
-            '</div><div class="podium-list">' +
-            podium
-              .map((pr, idx) => {
-                const active = pr.id === (displayedRun || activeEngineering)?.id;
-                const scoreVal = U.scoreValue(pr);
-                const scoreLabel =
-                  scoreVal !== null
-                    ? String(scoreVal)
-                    : pr.engineeringReport
-                      ? pr.engineeringReport.passRate + "%"
-                      : "—";
-                return (
-                  '<button class="podium-row" type="button" data-podium-topic="' +
-                  e(t.id) +
-                  '" data-podium-run="' +
-                  e(pr.id) +
-                  '" aria-pressed="' +
-                  String(active) +
-                  '" title="点击在卡片内切换预览：' +
-                  e(U.runSummary(data, pr)) +
-                  '"><span class="podium-rank">' +
-                  (idx + 1) +
-                  '</span><strong class="podium-model">' +
-                  e(U.modelLabel(data, pr)) +
-                  '</strong><span class="podium-provider">' +
-                  e(U.modelProvider(data, pr)) +
-                  '</span><span class="podium-score">' +
-                  e(scoreLabel) +
-                  "</span></button>"
-                );
-              })
-              .join("") +
-            "</div></div>"
-          : "";
-        lastTopicRenderers.set(t.id, () => renderTopicCard(t));
-
+        const recent = latest?.date;
+        const meta = `<div class="topic-meta">${new Set(runs.map((r) => r.modelId)).size} 模型 · ${runs.length} 次实验 · 最近 ${e(recent?.length === 10 ? recent.slice(5) : recent || "未记录")}</div>`;
         return (
           '<article class="card topic-card' +
           (cover ? " has-cover" : "") +
@@ -606,6 +503,13 @@
           '" data-item="' +
           e(t.id) +
           '">' +
+          (t.complexity
+            ? '<span class="complexity-chip chip" title="任务复杂度 · ' +
+              e(t.complexity.reason) +
+              '">L' +
+              t.complexity.level +
+              "</span>"
+            : "") +
           (cover ||
             (isEngineering
               ? engineeringPanel(t, activeEngineering || latest)
@@ -616,7 +520,6 @@
           (U.isTopicArchived(t) ? '<span class="pill">已归档</span>' : "") +
           U.evaluationTrackBadge(t) +
           U.executionModeBadge(previewRun) +
-          U.complexityBadge(t) +
           (displayedRun
             ? U.scoreBadge(displayedRun).replace(">评分 ", ">本次实验截图评分 ")
             : activeEngineering?.engineeringReport
@@ -628,10 +531,9 @@
           t.id +
           '">' +
           e(t.title) +
-          "</a></h3><p>" +
-          e(t.description) +
-          "</p>" +
-          podiumMarkup +
+          "</a></h3>" +
+          meta +
+          topContendersMarkup(t, leaders) +
           '<div class="topic-metadata"><button class="topic-metrics" data-pick-topic="' +
           e(t.id) +
           '" aria-haspopup="dialog" title="快速挑选同主题实验">挑选模型 · ' +
@@ -685,7 +587,7 @@
               "</span>") +
           '<a href="topic.html?id=' +
           t.id +
-          '">查看实验 →</a>' +
+          '" class="enter-board link-button">进入排行 →</a>' +
           (inspectRun
             ? '<button data-compare="' +
               e(inspectRun.id) +
@@ -717,7 +619,7 @@
         topicSections.push(
           '<div class="track-section-head" data-track-section="engineering"><div class="track-section-title"><strong>非前端工程基准</strong><span>' +
             totalEng +
-            ' 个主题 · 后端 / 调试重构 / SQL 引擎 / CLI 黑盒自动化实测</span></div>' +
+            " 个主题 · 后端 / 调试重构 / SQL 引擎 / CLI 黑盒自动化实测</span></div>" +
             (visualVisible.length
               ? '<button class="track-section-link" data-track-jump="engineering">只看工程 →</button>'
               : '<button class="track-section-link" data-track-jump="">查看全部轨道 →</button>') +
@@ -1421,28 +1323,6 @@
     stage.append(frame);
   }
   $("project-grid").addEventListener("click", (event) => {
-    const podiumBtn = event.target.closest("[data-podium-run]");
-    if (podiumBtn) {
-      const topicId = podiumBtn.dataset.podiumTopic;
-      const runId = podiumBtn.dataset.podiumRun;
-      const card = podiumBtn.closest(".topic-card");
-      const rerender = lastTopicRenderers.get(topicId);
-      if (!card || !rerender) return;
-      cardSelectedRuns.set(topicId, runId);
-      const wrap = document.createElement("div");
-      wrap.innerHTML = rerender();
-      const nextCard = wrap.firstElementChild;
-      if (nextCard) {
-        card.replaceWith(nextCard);
-        markVisited();
-        setupGalleryImages();
-        selection();
-        nextCard
-          .querySelector(`[data-podium-run="${CSS.escape(runId)}"]`)
-          ?.focus({ preventScroll: true });
-      }
-      return;
-    }
     const trigger = event.target.closest("[data-preview]");
     if (!trigger) return;
     const scope = previewScopes.get(trigger.dataset.preview);

@@ -17,7 +17,11 @@ test("home states sorting, count units and the exact comparison target", async (
     "条实验",
   );
   const card = page.locator(".topic-card:has([data-screenshot-run])").first();
-  await expect(card.locator(".card-badges")).toContainText("复杂度");
+  await expect(card.locator(".complexity-chip")).toHaveText(/^L[1-5]$/);
+  await expect(card.locator(".complexity-chip")).toHaveAttribute(
+    "title",
+    /复杂度/,
+  );
   const target = await card
     .locator("[data-screenshot-run]")
     .getAttribute("data-screenshot-run");

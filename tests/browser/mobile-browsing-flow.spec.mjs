@@ -160,7 +160,9 @@ test("mobile card scores identify their screenshot and preview keeps its origina
 }) => {
   await page.goto("index.html");
   const card = page.locator(".topic-card:has([data-screenshot-run])").first();
-  await expect(card.locator(".score-chip")).toContainText("本次实验截图评分");
+  await expect(card.locator(".card-badges .score-chip")).toContainText(
+    "本次实验截图评分",
+  );
   await card.locator(".experiment-info > summary").click();
   await expect(card.locator(".latest-run")).toContainText(
     "不代表主题总分或模型排名",

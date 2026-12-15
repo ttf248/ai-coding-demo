@@ -20,14 +20,14 @@ const PAGES = {
 
 const BASELINE = {
   "home@1440": {
-    "#open-recommendations": { padding: "0px", "min-height": "44px" },
+    "#open-recommendations": { padding: "0px 14px", "min-height": "36px" },
     ".hero h1": {
       "font-size": "36px",
-      "line-height": "43.2px",
-      "letter-spacing": "-0.9px",
+      "line-height": "45px",
+      "letter-spacing": "-0.72px",
     },
     ".stats strong": {
-      "font-size": "30px",
+      "font-size": "28px",
       "font-weight": "650",
       "font-variant-numeric": "tabular-nums",
     },
@@ -76,19 +76,19 @@ const BASELINE = {
     "nav a": { "font-size": "13px", padding: "0px" },
   },
   "home@390": {
-    "#open-recommendations": { padding: "0px", "min-height": "44px" },
+    "#open-recommendations": { padding: "0px 14px", "min-height": "36px" },
     ".hero h1": {
-      "font-size": "32px",
-      "line-height": "38.4px",
-      "letter-spacing": "-0.8px",
+      "font-size": "28px",
+      "line-height": "35px",
+      "letter-spacing": "-0.56px",
     },
     ".stats strong": {
-      "font-size": "18px",
+      "font-size": "22px",
       "font-weight": "650",
       "font-variant-numeric": "tabular-nums",
     },
     ".stats span": {
-      "font-size": "11px",
+      "font-size": "12px",
     },
     ".section-title": {
       "align-items": "flex-start",
@@ -266,9 +266,8 @@ for (const width of [1440, 390]) {
     color: "rgb(67, 56, 202)",
     "font-weight": "600",
   };
-  BASELINE[`home@${width}`][".topic-podium"] = {
-    "background-color": "rgb(246, 246, 243)",
-  };
+  BASELINE["home@" + width][".top-contender"] = { height: "32px" };
+  BASELINE["home@" + width][".topic-card"] = { "border-radius": "14px" };
   BASELINE[`compare@${width}`]["#live-next"] = {
     "min-height": width === 1440 ? "32px" : "44px",
     "background-color": "rgb(67, 56, 202)",
@@ -434,6 +433,13 @@ for (const [width, sizes] of [
         await page.setViewportSize({ width, height: 844 });
       await page.goto(url, { waitUntil: "load" });
       await page.waitForTimeout(600);
+      if (name === "home") {
+        const img = page.locator(".topic-cover img").first();
+        await expect(img).toHaveAttribute("sizes", /411px$/);
+        const box = await img.boundingBox();
+        expect(Math.round(box.width)).toBe(width === 390 ? 356 : 411);
+        expect(box.width / box.height).toBeCloseTo(1.6, 1);
+      }
       if (name === "topicBoard") {
         const img = page.locator(".board-thumb img").first();
         await expect(img).toHaveAttribute(

@@ -95,19 +95,19 @@ test("homepage exposes grouped semantics, a valid heading order and no chatty li
 test("homepage covers pick the variant that matches the displayed size", async ({
   page,
 }) => {
-  // 紧凑视图在 1440px 下封面约 400px 宽，取 480w 即可；大图视图铺满两列取 960w。
+  // 两种主题网格在 1440px 下均为三列，封面约 411px 宽。
   await page.goto("./?view=compact");
   const compact = page.locator("#project-grid .topic-cover img").first();
   await expect(compact).toHaveAttribute("srcset", /240w.*480w.*960w/);
-  await expect(compact).toHaveAttribute("sizes", /400px/);
+  await expect(compact).toHaveAttribute("sizes", /411px/);
   expect(await compact.evaluate((img) => img.currentSrc)).toMatch(
     /-480\.webp$/,
   );
 
   await page.goto("./?view=grid");
   const grid = page.locator("#project-grid .topic-cover img").first();
-  await expect(grid).toHaveAttribute("sizes", /610px/);
-  expect(await grid.evaluate((img) => img.currentSrc)).toMatch(/-960\.webp$/);
+  await expect(grid).toHaveAttribute("sizes", /411px/);
+  expect(await grid.evaluate((img) => img.currentSrc)).toMatch(/-480\.webp$/);
 
   await page.goto("./?group=runs&view=list&track=visual");
   const ledger = page.locator("#project-grid .run-card-screenshot img").first();
@@ -146,9 +146,11 @@ test("homepage covers use registered run screenshots and direct previews", async
   const card = page.locator(".topic-card");
   await expect(card).toHaveCount(1);
   const source = await page.evaluate((topicId) => {
-    const run = window.ARCHIVE.runs
-      .filter((item) => item.topicId === topicId && item.screenshot)
-      .sort(window.ArchiveUI.compareRunScores)[0];
+    const run = window.ArchiveTopicBoard.topContenders(
+      window.ARCHIVE,
+      window.ARCHIVE.topics.find((t) => t.id === topicId),
+      3,
+    )[0]?.representative;
     return {
       path: `${run.directory}/${run.screenshot}`,
       modelId: run.modelId,
@@ -168,7 +170,7 @@ test("homepage covers use registered run screenshots and direct previews", async
     source.label,
   );
   await expect(card.locator(".latest-run")).toContainText(
-    "封面优先选用当前筛选内截图评分最高的实验",
+    "封面优先选用当前筛选内默认任务版本的第 1 名",
   );
   const previewHref = await card.locator(".preview-link").getAttribute("href");
   expect(previewHref).toBeTruthy();
@@ -229,11 +231,14 @@ test("homepage sorts by task complexity and shows the highest-rated screenshot f
       a.id.localeCompare(b.id),
   );
   const firstVisualTopic = sortedTopics.find((topic) =>
-    data.runs.some((run) => run.topicId === topic.id && run.score.status === "rated"),
+    data.runs.some(
+      (run) => run.topicId === topic.id && run.score.status === "rated",
+    ),
   );
   const top = data.runs
     .filter(
-      (run) => run.topicId === firstVisualTopic.id && run.score.status === "rated",
+      (run) =>
+        run.topicId === firstVisualTopic.id && run.score.status === "rated",
     )
     .sort(
       (a, b) =>
@@ -247,7 +252,9 @@ test("homepage sorts by task complexity and shows the highest-rated screenshot f
   await expect(
     first.locator(`h3 a[href="topic.html?id=${sortedTopics[0].id}"]`),
   ).toHaveCount(1);
-  const visualCard = page.locator(".topic-card:has([data-screenshot-run])").first();
+  const visualCard = page
+    .locator(".topic-card:has([data-screenshot-run])")
+    .first();
   await expect(visualCard.locator(".topic-cover")).toHaveAttribute(
     "data-screenshot-run",
     top.id,
@@ -348,9 +355,11 @@ test("active topic grouping shows screenshots and engineering reports", async ({
       continue;
     }
     const expected = await page.evaluate((topicId) => {
-      const run = window.ARCHIVE.runs
-        .filter((item) => item.topicId === topicId && item.screenshot)
-        .sort(window.ArchiveUI.compareRunScores)[0];
+      const run = window.ArchiveTopicBoard.topContenders(
+        window.ARCHIVE,
+        window.ARCHIVE.topics.find((t) => t.id === topicId),
+        3,
+      )[0]?.representative;
       return run ? `${run.directory}/${run.screenshot}` : null;
     }, topic.id);
     expect(
@@ -503,7 +512,9 @@ test("gallery prioritizes artwork and reveals metadata and navigation on demand"
 }) => {
   await page.goto("./?testing=active&sort=complexity&group=topics&view=grid");
   const first = page.locator(".topic-card").first();
-  const visualCard = page.locator(".topic-card:has([data-screenshot-run])").first();
+  const visualCard = page
+    .locator(".topic-card:has([data-screenshot-run])")
+    .first();
   expect((await first.boundingBox()).y).toBeLessThan(480);
   await expect(page.locator("#provider")).toBeHidden();
   await expect(visualCard.locator(".latest-run")).toBeHidden();
@@ -793,12 +804,10 @@ test("legacy latest links return to complexity sorting and card badges stay grou
           await page.locator(".card-badges .execution-mode-chip").count(),
         ).toBeGreaterThan(0);
       } else {
-        await expect(
-          page.locator(".topic-card .card-badges .pill").first(),
-        ).toBeVisible();
-        await expect(
-          page.locator(".topic-card .card-badges").first(),
-        ).toContainText("复杂度");
+        const level = page.locator(".topic-card .complexity-chip").first();
+        await expect(level).toBeVisible();
+        await expect(level).toHaveText(/^L[1-5]$/);
+        await expect(level).toHaveAttribute("title", /复杂度/);
       }
       const aligned = await page
         .locator("#project-grid .card-top")
@@ -831,13 +840,13 @@ test("home distinguishes cumulative counts and selects the displayed screenshot 
 }) => {
   await page.goto("./");
   await expect(page.locator(".overview-heading")).toHaveText("全站累计");
-  await expect(page.locator("#stats > div")).toHaveCount(3);
+  await expect(page.locator("#stats > div")).toHaveCount(4);
   await expect(page.locator("#guide-count")).toContainText(
     `${data.guides.length} 个技术主题`,
   );
   const card = page.locator(".topic-card:has([data-screenshot-run])").first();
   await expect(card.locator("figcaption")).not.toContainText("评分");
-  await expect(card.locator(".score-chip")).toHaveCount(1);
+  await expect(card.locator(".card-badges .score-chip")).toHaveCount(1);
   await expect(card.locator(".topic-metrics")).toContainText("条实验");
   const id = await card
     .locator(".topic-cover")
@@ -858,7 +867,9 @@ test("dual-track homepage separates visual gallery and engineering benchmark car
   page,
 }) => {
   await page.goto("./");
-  await expect(page.locator('[data-track-section="engineering"]')).toBeVisible();
+  await expect(
+    page.locator('[data-track-section="engineering"]'),
+  ).toBeVisible();
   await expect(
     page.locator(".topic-card").first().locator(".topic-cover img"),
   ).toBeVisible();
@@ -894,40 +905,35 @@ test("dual-track homepage separates visual gallery and engineering benchmark car
   await expect(page.locator(".topic-run-art .missing-record")).toHaveCount(0);
 });
 
-test("home topic cards display Top 3 cross-provider podium and switch previews in place", async ({
+test("home Top 3 links match the default board and open the selected attempt", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("./");
   const card = page.locator('.topic-card[data-item="voxel-construction-site"]');
-  const podiumRows = card.locator(".podium-row");
-  await expect(podiumRows).toHaveCount(3);
-  await expect(podiumRows.first()).toHaveAttribute("aria-pressed", "true");
-  await expect(card.locator(".podium-compare")).toHaveAttribute(
-    "href",
-    /^compare\.html\?/,
+  const rows = card.locator(".top-contender");
+  await expect(rows).toHaveCount(3);
+  const ids = await rows.evaluateAll((links) =>
+    links.map((link) => link.hash.slice(5)),
   );
-
-  // 点击榜单第 2 名，卡片内封面、预览链接与对比目标同步切换为第 2 名。
-  const firstRunId = await podiumRows.nth(0).getAttribute("data-podium-run");
-  const secondRunId = await podiumRows.nth(1).getAttribute("data-podium-run");
-  expect(secondRunId).not.toBe(firstRunId);
-  await podiumRows.nth(1).click();
-  await expect(
-    card.locator(`[data-podium-run="${secondRunId}"]`),
-  ).toHaveAttribute("aria-pressed", "true");
+  expect(new Set(ids).size).toBe(3);
   await expect(card.locator("figure[data-screenshot-run]")).toHaveAttribute(
     "data-screenshot-run",
-    secondRunId,
+    ids[0],
   );
   await expect(card.locator("[data-compare]")).toHaveAttribute(
     "data-compare",
-    secondRunId,
+    ids[0],
   );
-
-  // 首屏第一排卡片在 1440x960 桌面视口内尽早露出完整内容。
-  const firstCardBox = await page
-    .locator(".topic-card")
-    .first()
-    .boundingBox();
-  expect(firstCardBox.y).toBeLessThan(420);
+  expect(
+    (await page.locator(".topic-card").first().boundingBox()).y,
+  ).toBeLessThan(420);
+  await rows.nth(1).click();
+  await expect(page.locator("#model-drawer #run-" + ids[1])).toHaveClass(
+    /highlight/,
+  );
+  const actual = await page
+    .locator(".board-row")
+    .evaluateAll((rows) => rows.slice(0, 3).map((row) => row.dataset.runCard));
+  expect(actual).toEqual(ids);
 });
