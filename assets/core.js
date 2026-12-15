@@ -530,15 +530,16 @@
   function engineeringCaseStrip(run) {
     const er = run?.engineeringReport;
     if (!er) return "";
-    const cases = Array.isArray(er.cases) && er.cases.length
-      ? er.cases.map((c) => ({
-          label: `${c.g || c.group || ""} · ${c.l || c.label || c.id || ""}`,
-          ok: c.s === 1 || c.status === "passed",
-        }))
-      : Array.from({ length: er.total }, (_, i) => ({
-          label: `用例 ${i + 1}`,
-          ok: i < er.passed,
-        }));
+    const cases =
+      Array.isArray(er.cases) && er.cases.length
+        ? er.cases.map((c) => ({
+            label: `${c.g || c.group || ""} · ${c.l || c.label || c.id || ""}`,
+            ok: c.s === 1 || c.status === "passed",
+          }))
+        : Array.from({ length: er.total }, (_, i) => ({
+            label: `用例 ${i + 1}`,
+            ok: i < er.passed,
+          }));
     return (
       '<div class="eng-case-strip" role="img" aria-label="黑盒测试通过 ' +
       er.passed +
@@ -1212,7 +1213,9 @@
         er.durationMs +
         " ms</p>" +
         casesList +
-        (global.ArchiveEvidence ? global.ArchiveEvidence.verification(run) : "") +
+        (global.ArchiveEvidence
+          ? global.ArchiveEvidence.verification(run)
+          : "") +
         '<p class="score-links">' +
         (href
           ? '<a class="score-capture-link" href="' +
@@ -1382,21 +1385,19 @@
       "<small>仅评价截图可见成果；同任务、同规则下参考，不能证明功能或性能。</small></div></details>"
     );
   }
-  // 导航里的「更多」在桌面展开成一行链接，手机收成可点开的菜单。
   function initNavMore() {
-    const navMore = document.querySelector(".nav-more");
-    if (!navMore) return;
-    const mobile = matchMedia("(max-width: 700px)");
-    const update = () => {
-      navMore.open = !mobile.matches;
-    };
-    mobile.addEventListener("change", update);
-    update();
-    navMore.querySelectorAll("a").forEach((link) =>
-      link.addEventListener("click", () => {
-        if (mobile.matches) navMore.open = false;
-      }),
-    );
+    const menu = document.querySelector(".nav-more");
+    if (!menu) return;
+    document.addEventListener("click", (event) => {
+      if (!menu.contains(event.target) || event.target.closest("a"))
+        menu.open = false;
+    });
+    menu.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        menu.open = false;
+        menu.querySelector("summary").focus();
+      }
+    });
   }
   global.ArchiveUI = {
     initNavMore,

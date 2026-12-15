@@ -8,6 +8,7 @@ export const CSS_BASELINE = {
   acrossFiles: 0,
   // 同一文件里出现两次以上、且声明值完全相同的重复声明数量上限
   repeated: 0,
+  rawColors: 88,
 };
 
 export function parseCss(text, media = "") {
@@ -43,7 +44,9 @@ export function cssReport(files) {
   for (const file of files) {
     const text = fs.readFileSync(file, "utf8");
     for (const rule of parseCss(text)) {
-      const key = rule.media ? `${rule.selector} @${rule.media}` : rule.selector;
+      const key = rule.media
+        ? `${rule.selector} @${rule.media}`
+        : rule.selector;
       if (!declarations.has(key))
         declarations.set(key, { selector: rule.selector, files: new Set() });
       declarations.get(key).files.add(path.basename(file));
@@ -92,11 +95,12 @@ export function cssReport(files) {
     }
   }
   acrossFiles.sort((a, b) => a.selector.localeCompare(b.selector));
-  repeated.sort((a, b) =>
-    a.file.localeCompare(b.file) ||
-    a.selector.localeCompare(b.selector) ||
-    a.media.localeCompare(b.media) ||
-    a.property.localeCompare(b.property),
+  repeated.sort(
+    (a, b) =>
+      a.file.localeCompare(b.file) ||
+      a.selector.localeCompare(b.selector) ||
+      a.media.localeCompare(b.media) ||
+      a.property.localeCompare(b.property),
   );
   return {
     acrossFiles,
@@ -104,4 +108,23 @@ export function cssReport(files) {
     acrossFilesCount: acrossFiles.length,
     repeatedCount: repeated.length,
   };
+}
+
+export function rawColorReport(files) {
+  const byFile = {};
+  let total = 0;
+  for (const { file, text } of files) {
+    let count = 0;
+    for (const { selector, declarations } of parseCss(text)) {
+      if (/^(?::root|\[data-theme(?:=[^\]]+)?\])$/.test(selector)) continue;
+      const values = declarations.replace(/url\([^)]*\)|"[^"]*"|'[^']*'/gi, "");
+      count +=
+        values.match(
+          /#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})\b|\b(?:rgb|hsl)a?\(/gi,
+        )?.length ?? 0;
+    }
+    byFile[file] = count;
+    total += count;
+  }
+  return { total, byFile };
 }

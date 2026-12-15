@@ -36,6 +36,7 @@ test("topic and compare pages reach the guide index and archived topics", async 
   }
   // 技术索引深链回到首页后自动展开折叠块。
   await page.goto("topic.html?id=circuit-lab");
+  await page.locator(".nav-more > summary").click();
   await page.locator('a[href="index.html#guides"]').click();
   await expect(page).toHaveURL(/#guides$/);
   await expect(page.locator("#guides")).toHaveAttribute("open", "");

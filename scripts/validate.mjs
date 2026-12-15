@@ -4,7 +4,7 @@ import Ajv from "ajv";
 import { execFileSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
 import { siteResourceOutputs } from "./site-assets.mjs";
-import { CSS_BASELINE, cssReport } from "./css-structure.mjs";
+import { CSS_BASELINE, rawColorReport, cssReport } from "./css-structure.mjs";
 import { rubricErrors, scoreErrors } from "./scoring.mjs";
 import {
   ROOT,
@@ -178,8 +178,14 @@ for (const t of catalog.topics) {
     `Unknown category ${t.id}`,
   );
   if (t.harness) {
-    check(exists(t.harness.suite), `Missing harness suite ${t.id}: ${t.harness.suite}`);
-    check(exists(t.harness.runner), `Missing harness runner ${t.id}: ${t.harness.runner}`);
+    check(
+      exists(t.harness.suite),
+      `Missing harness suite ${t.id}: ${t.harness.suite}`,
+    );
+    check(
+      exists(t.harness.runner),
+      `Missing harness runner ${t.id}: ${t.harness.runner}`,
+    );
     if (t.harness.starter) {
       let starterOk = false;
       try {
@@ -187,7 +193,10 @@ for (const t of catalog.topics) {
       } catch {
         starterOk = false;
       }
-      check(starterOk, `Missing harness starter directory ${t.id}: ${t.harness.starter}`);
+      check(
+        starterOk,
+        `Missing harness starter directory ${t.id}: ${t.harness.starter}`,
+      );
     }
     if (exists(t.harness.suite)) {
       try {
@@ -362,8 +371,14 @@ for (const r of catalog.runs) {
       ["engineering", "hybrid"].includes(runTopic?.evaluationTrack),
       `Report preview requires an engineering or hybrid topic: ${r.id}`,
     );
-    check(!!r.engineeringReport, `Report preview requires engineeringReport: ${r.id}`);
-    check(!!r.verification?.checks?.length, `Report preview requires verification checks: ${r.id}`);
+    check(
+      !!r.engineeringReport,
+      `Report preview requires engineeringReport: ${r.id}`,
+    );
+    check(
+      !!r.verification?.checks?.length,
+      `Report preview requires verification checks: ${r.id}`,
+    );
     for (const p of r.preview.pages) {
       if (exists(p.href)) {
         const html = read(p.href);
@@ -383,8 +398,9 @@ for (const r of catalog.runs) {
     );
     check(
       er.passed <= er.total &&
-        Math.abs(er.passRate - Math.round((er.passed / er.total) * 1000) / 10) <=
-          0.11,
+        Math.abs(
+          er.passRate - Math.round((er.passed / er.total) * 1000) / 10,
+        ) <= 0.11,
       `Inconsistent engineeringReport counts/passRate ${r.id}`,
     );
   }
@@ -574,8 +590,19 @@ const cssFiles = [
   "assets/model.css",
   "assets/matrix.css",
   "assets/library.css",
+  "assets/screenshots.css",
 ].filter(exists);
 const css = cssReport(cssFiles);
+const colors = rawColorReport(
+  cssFiles.map((file) => ({ file, text: read(file) })),
+);
+check(
+  colors.total <= CSS_BASELINE.rawColors,
+  "Raw CSS colors exceed baseline " +
+    CSS_BASELINE.rawColors +
+    ": " +
+    JSON.stringify(colors.byFile),
+);
 check(
   css.acrossFilesCount <= CSS_BASELINE.acrossFiles,
   `Cross-file CSS duplication grew: ${css.acrossFilesCount} > ${CSS_BASELINE.acrossFiles}`,

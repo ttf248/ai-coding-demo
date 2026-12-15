@@ -275,15 +275,15 @@ test("topic prioritizes live preview over screenshot preview on thumbnails and a
     bg: getComputedStyle(el).backgroundColor,
     color: getComputedStyle(el).color,
   }));
-  expect(btnStyle.bg).toBe("rgb(238, 242, 255)");
-  expect(btnStyle.color).toBe("rgb(55, 88, 217)");
+  expect(btnStyle.bg).toBe("rgb(238, 240, 255)");
+  expect(btnStyle.color).toBe("rgb(67, 56, 202)");
 
   const shotLink = row.locator(".topic-row-actions .topic-capture-link");
   await expect(shotLink).toHaveAttribute(
     "href",
     "screenshots.html?run=" + topVoxel.id,
   );
-  await expect(shotLink).toHaveCSS("color", "rgb(96, 107, 125)");
+  await expect(shotLink).toHaveCSS("color", "rgb(102, 108, 119)");
 
   // 精简列按钮可在桌面端一键隐藏费用与耗时列。
   await page.locator("[data-toggle-costs]").first().click();

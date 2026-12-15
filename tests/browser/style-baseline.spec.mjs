@@ -43,13 +43,13 @@ const BASELINE = {
       margin: "0px",
     },
     ".primary-filters": {
-      "grid-template-columns": "799px 140px 185px",
+      "grid-template-columns": "839px 140px 185px",
       padding: "0px 96px 0px 0px",
       gap: "10px",
     },
     ".secondary-filters": {
       "grid-template-columns":
-        "238.391px 238.406px 238.391px 238.406px 238.391px",
+        "246.391px 246.406px 246.391px 246.406px 246.391px",
       padding: "16px 0px 0px",
       gap: "12px",
     },
@@ -64,17 +64,14 @@ const BASELINE = {
       padding: "26px 30px",
     },
     ".recent-list": {
-      "grid-template-columns": "604px 604px",
+      "grid-template-columns": "624px 624px",
       gap: "normal 32px",
     },
     ".recent-list a": {
       "grid-template-areas": '"topic date" "meta date"',
       gap: "2px 16px",
     },
-    "nav a": {
-      "font-size": "13px",
-      padding: "8px 0px",
-    },
+    "nav a": { "font-size": "13px", padding: "0px" },
   },
   "home@390": {
     "#open-recommendations": { padding: "0px", "min-height": "44px" },
@@ -129,10 +126,7 @@ const BASELINE = {
       "grid-template-areas": '"topic date" "meta date"',
       gap: "2px 12px",
     },
-    "nav a": {
-      "font-size": "12px",
-      padding: "8px 0px",
-    },
+    "nav a": { "font-size": "13px", padding: "0px" },
   },
   "topic@1440": {
     ".topic-toolbar": {
@@ -161,7 +155,7 @@ const BASELINE = {
     },
     ".page-heading p": {
       "font-size": "13px",
-      "line-height": "20.8px",
+      "line-height": "20.15px",
       "-webkit-line-clamp": "none",
     },
   },
@@ -192,7 +186,7 @@ const BASELINE = {
     },
     ".page-heading p": {
       "font-size": "13px",
-      "line-height": "20.8px",
+      "line-height": "20.15px",
       "-webkit-line-clamp": "2",
     },
   },
@@ -205,7 +199,7 @@ const BASELINE = {
     },
     ".compare-controls .segments": {
       padding: "2px",
-      "border-radius": "11px",
+      "border-radius": "10px",
       gap: "2px",
     },
     ".compare-controls .segments button": {
@@ -217,7 +211,7 @@ const BASELINE = {
       gap: "6px",
     },
     ".workspace-bar": {
-      padding: "3px 2px 6px",
+      padding: "2px",
       gap: "8px 20px",
     },
     ".compare-grid": {
@@ -234,7 +228,7 @@ const BASELINE = {
     },
     ".compare-controls .segments": {
       padding: "2px",
-      "border-radius": "11px",
+      "border-radius": "10px",
       gap: "2px",
     },
     ".compare-controls .segments button": {
@@ -269,17 +263,25 @@ BASELINE["compare@390"][".panel-identity"] = {
 BASELINE["topic@390"][".run-context > summary"] = { "min-height": "44px" };
 
 for (const width of [1440, 390]) {
-  BASELINE[`home@${width}`][".cover-live button"] = {
+  BASELINE["home@" + width][".site-header"] = {
+    height: "56px",
+    "background-color": "rgb(255, 255, 255)",
+  };
+  BASELINE["home@" + width].body = {
+    "background-color": "rgb(246, 246, 243)",
+    color: "rgb(21, 23, 28)",
+  };
+  BASELINE["home@" + width][".cover-live button"] = {
     "min-height": width === 1440 ? "36px" : "44px",
-    "background-color": "rgb(55, 88, 217)",
+    "background-color": "rgb(67, 56, 202)",
   };
   BASELINE[`home@${width}`][".card-actions .preview-link"] = {
-    "background-color": "rgb(238, 242, 255)",
-    color: "rgb(55, 88, 217)",
+    "background-color": "rgb(238, 240, 255)",
+    color: "rgb(67, 56, 202)",
     "font-weight": "600",
   };
   BASELINE[`home@${width}`][".topic-podium"] = {
-    "background-color": "rgb(246, 247, 249)",
+    "background-color": "rgb(246, 246, 243)",
   };
   BASELINE[`topic@${width}`][".topic-live"] = { display: "grid" };
   BASELINE[`topic@${width}`]["#live-start"] = {
@@ -287,7 +289,7 @@ for (const width of [1440, 390]) {
   };
   BASELINE[`compare@${width}`]["#live-next"] = {
     "min-height": width === 1440 ? "32px" : "44px",
-    "background-color": "rgb(55, 88, 217)",
+    "background-color": "rgb(67, 56, 202)",
   };
   BASELINE[`library@${width}`] = { "#update-kind": { "min-height": "44px" } };
   BASELINE[`compare@${width}`]["#save-comparison"] = {
@@ -320,12 +322,12 @@ for (const width of [1440, 390]) {
   };
   BASELINE[`topic@${width}`][".topic-live-badge"] = {
     "font-size": width === 1440 ? "11px" : "10px",
-    "background-color": "rgb(55, 88, 217)",
+    "background-color": "rgb(67, 56, 202)",
     color: "rgb(255, 255, 255)",
   };
   BASELINE[`topic@${width}`][".topic-preview-link"] = {
-    "background-color": "rgb(238, 242, 255)",
-    color: "rgb(55, 88, 217)",
+    "background-color": "rgb(238, 240, 255)",
+    color: "rgb(67, 56, 202)",
     "font-weight": "600",
   };
   BASELINE[`topicGallery@${width}`] = {
@@ -334,8 +336,8 @@ for (const width of [1440, 390]) {
       gap: width === 1440 ? "14px" : "12px",
     },
     ".gallery-preview-btn": {
-      "background-color": "rgb(238, 242, 255)",
-      color: "rgb(55, 88, 217)",
+      "background-color": "rgb(238, 240, 255)",
+      color: "rgb(67, 56, 202)",
       "font-weight": "600",
     },
     ".topic-provider-bar": {
@@ -345,7 +347,7 @@ for (const width of [1440, 390]) {
   BASELINE[`topic@${width}`][".topic-capture-link"] = {
     "min-height": width === 1440 ? "0px" : "44px",
     position: "static",
-    color: "rgb(96, 107, 125)",
+    color: "rgb(102, 108, 119)",
   };
   BASELINE[`captures@${width}`] = {
     ".captures-heading h1": { "font-size": width === 1440 ? "28px" : "22px" },
@@ -362,12 +364,12 @@ for (const width of [1440, 390]) {
   };
   BASELINE[`home@${width}`][".score-chip"] = {
     "font-size": "12px",
-    "background-color": "rgb(246, 247, 249)",
-    color: "rgb(24, 34, 48)",
+    "background-color": "rgb(246, 246, 243)",
+    color: "rgb(21, 23, 28)",
   };
   BASELINE[`compare@${width}`]["#relation"] = {
-    color: "rgb(121, 86, 0)",
-    "background-color": "rgb(255, 245, 221)",
+    color: "rgb(138, 90, 0)",
+    "background-color": "rgb(255, 244, 219)",
   };
 }
 

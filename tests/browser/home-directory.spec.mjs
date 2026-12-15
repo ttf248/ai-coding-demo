@@ -202,6 +202,7 @@ test("homepage covers use registered run screenshots and direct previews", async
     await expect(card.locator(".topic-cover")).toHaveCount(0);
     await expect(card.locator(".topic-placeholder")).toContainText("暂无截图");
   }
+  await page.locator(".nav-more > summary").click();
   await page.locator("nav a[href='#guides']").click();
   await expect(page.locator("#guides")).toHaveAttribute("open", "");
   await expect(page.locator("#guide-search")).toBeVisible();
@@ -510,7 +511,9 @@ test("gallery prioritizes artwork and reveals metadata and navigation on demand"
   await expect(visualCard.locator("figcaption")).toContainText("实际截图");
   await visualCard.locator(".experiment-info > summary").click();
   await expect(visualCard.locator(".preview-source")).toContainText("预览来源");
+  await page.locator(".nav-more > summary").click();
   await expect(page.locator('nav a[href="#guides"]')).toBeVisible();
+  await page.locator(".nav-more > summary").click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await first.boundingBox()).y).toBeLessThan(520);
   await expect(page.locator('nav a[href="#guides"]')).toBeHidden();

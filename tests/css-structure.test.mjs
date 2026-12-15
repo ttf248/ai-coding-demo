@@ -4,7 +4,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CSS_BASELINE, cssReport, parseCss } from "../scripts/css-structure.mjs";
+import {
+  CSS_BASELINE,
+  rawColorReport,
+  cssReport,
+  parseCss,
+} from "../scripts/css-structure.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const files = [
@@ -19,6 +24,7 @@ const files = [
   "assets/model.css",
   "assets/matrix.css",
   "assets/library.css",
+  "assets/screenshots.css",
 ].map((file) => path.join(root, file));
 
 test("css duplication stays within the recorded baseline", () => {
@@ -74,4 +80,28 @@ test("only identical repeated declarations count as duplication", () => {
   assert.equal(report.repeated[0].property, "color");
   assert.equal(report.repeated[0].value, "red");
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("raw colors inside :root and theme blocks are ignored", () => {
+  assert.equal(
+    rawColorReport([
+      { file: "a", text: ':root{--x:#fff}[data-theme="dark"]{--x:rgb(1 2 3)}' },
+    ]).total,
+    0,
+  );
+});
+test("raw colors outside :root are counted per file", () => {
+  assert.deepEqual(
+    rawColorReport([
+      { file: "a", text: ".a{color:#abc;background:rgb(1 2 3)}" },
+      { file: "b", text: "@media print{:root .b{color:hsl(0 0% 0%)}}" },
+    ]),
+    { total: 3, byFile: { a: 2, b: 1 } },
+  );
+});
+test("current site does not exceed rawColors baseline", () => {
+  const report = rawColorReport(
+    files.map((file) => ({ file, text: fs.readFileSync(file, "utf8") })),
+  );
+  assert.ok(report.total <= CSS_BASELINE.rawColors, JSON.stringify(report));
 });
