@@ -49,7 +49,7 @@ test("related selection on a topic keeps the selected experiment and task", asyn
   );
   await page.goto("./topic.html?id=" + encodeURIComponent(run.topicId));
   await page.locator("#compare-tray [data-find-related]").click();
-  expect(new URL(page.url()).searchParams.get("prompt")).toBe(run.promptId);
+  await expect(page.locator(".topic-run-group .version-badge").first()).toHaveText(run.promptId);
   expect(new URL(page.url()).searchParams.get("view")).toBe("list");
   await expect(page.locator("#compare-tray")).toHaveAttribute(
     "data-count",

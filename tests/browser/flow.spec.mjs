@@ -58,7 +58,7 @@ test("topic effort order matches comparison selectors and date sorting remains e
 test("topic browsing groups versions, filters experiments and restores state", async ({
   page,
 }) => {
-  await page.goto("topic.html?id=bluebook&view=list");
+  await page.goto("topic.html?id=bluebook&view=list&prompt=all");
   await expect(page.locator('[data-topic-view="list"]')).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -96,13 +96,13 @@ test("topic browsing groups versions, filters experiments and restores state", a
   await page.locator("#topic-search").fill("no-such-experiment");
   await expect(page.locator("#topic-list .topic-empty")).toBeVisible();
   await page.locator("[data-reset-filters]").click();
-  await page.locator("#topic-prompt").selectOption("v1");
+  await page.locator('[data-version="v1"]').click();
   await expect(page.locator(".topic-run-group")).toHaveCount(1);
   await expect(page.locator("#topic-context-title")).toContainText("v1");
   await page.locator("[data-read-task]").click();
   await expect(page.locator("#topic-prompts")).toBeVisible();
   await expect(page.locator("#topic-filters")).toBeHidden();
-  await page.goBack();
+  await page.locator('[data-topic-view="list"]').click();
   await expect(page.locator("#topic-list")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".topic-run-row").first()).toBeVisible();
@@ -132,7 +132,7 @@ test("topic browsing groups versions, filters experiments and restores state", a
     fullPage: true,
   });
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.locator("#topic-prompt").selectOption("");
+  await page.locator('[data-version="all"]').click();
   await page.screenshot({
     path: `test-results/topic-redesign-desktop-${test.info().project.name}.png`,
     fullPage: true,
@@ -194,11 +194,11 @@ test("effort names remain visible in topic matrices and comparison selectors", a
   page,
 }) => {
   await page.goto("topic.html?id=life-diary&view=matrix");
-  await expect(page.locator(".matrix-desktop thead")).toContainText(
-    "medium（中）",
-  );
-  await expect(page.locator(".matrix-desktop thead")).toContainText(
-    "max（最大）",
+  await expect(
+    page.locator('.board-table th[title="medium（中）"]'),
+  ).toHaveText("medium");
+  await expect(page.locator('.board-table th[title="max（最大）"]')).toHaveText(
+    "max",
   );
   const medium = data.runs.find(
     (r) =>
@@ -215,11 +215,8 @@ test("effort names remain visible in topic matrices and comparison selectors", a
   ).toContainText("max（最大）");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("topic.html?id=life-diary&view=matrix");
-  await page
-    .locator(".matrix-model summary")
-    .filter({ hasText: "GPT-6.1 Sol" })
-    .click();
-  await expect(page.locator(".matrix-mobile")).toContainText("medium（中）");
+  await page.locator('[data-model="gpt-6-1-sol"] .board-model').click();
+  await expect(page.locator("#model-drawer")).toContainText("medium（中）");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -260,7 +257,7 @@ test("gallery homepage supports removable filters, URL restore and recent experi
     "aria-pressed",
     "true",
   );
-  await expect(page.locator("#topic-prompt")).not.toHaveValue("");
+  await expect(page.locator("#model-drawer")).toBeVisible();
   const target = await page.evaluate(() =>
     decodeURIComponent(location.hash.slice(1)),
   );
@@ -317,37 +314,51 @@ test("topic matrix filters versions, exposes repeat runs and switches to a mobil
   page,
 }) => {
   await page.goto("topic.html?id=bluebook&view=matrix");
-  await expect(page.locator(".matrix-desktop [data-matrix-run]")).toHaveCount(
-    blue.length,
-  );
   const repeated = blue.find(
     (r) =>
+      r.promptId === "v2" &&
       blue.filter(
-        (other) => other.modelId === r.modelId && other.effort === r.effort,
+        (b) =>
+          b.promptId === "v2" &&
+          b.modelId === r.modelId &&
+          b.effort === r.effort,
       ).length > 1,
   );
   const cell = page.locator(
-    `.matrix-desktop td[data-model="${repeated.modelId}"][data-effort="${repeated.effort}"]`,
+    '.board-row[data-model="' +
+      repeated.modelId +
+      '"] [data-effort="' +
+      repeated.effort +
+      '"]',
   );
-  await cell.locator(":scope > details > summary").click();
-  await expect(cell.locator(".matrix-record")).toHaveCount(
+  await expect(cell).toHaveAttribute("data-multiple", "true");
+  await cell.click();
+  const group = page.locator(
+    '.drawer-group[data-effort="' + repeated.effort + '"]',
+  );
+  await expect(group.locator(".attempt-card")).toHaveCount(
     blue.filter(
-      (r) => r.modelId === repeated.modelId && r.effort === repeated.effort,
+      (r) =>
+        r.promptId === "v2" &&
+        r.modelId === repeated.modelId &&
+        r.effort === repeated.effort,
     ).length,
   );
-  await cell.locator("[data-compare]").first().click();
-  await expect(page.locator(".selection-item")).toHaveCount(1);
+  await group.locator("[data-compare]").first().click();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".selection-item")).toContainText(
     data.models.find((m) => m.id === repeated.modelId).label,
   );
-  await page.locator("#topic-prompt").selectOption("v2");
-  await expect(page.locator(".matrix-desktop [data-matrix-run]")).toHaveCount(
-    blue.filter((r) => r.promptId === "v2").length,
+  await page.locator('[data-version="v1"]').click();
+  await expect(page.locator(".board-version")).toHaveAttribute(
+    "data-prompt",
+    "v1",
   );
-  await expect(
-    page.locator(".matrix-desktop .missing-record").first(),
-  ).toContainText("无记录");
-  await expect(page.locator(".selection-item")).toHaveCount(1);
+  await page.locator('[data-version="v2"]').click();
+  await expect(page.locator(".effort-cell:disabled").first()).toHaveAttribute(
+    "aria-label",
+    /未测试/,
+  );
   await page.reload();
   await expect(page.locator("#topic-prompt")).toHaveValue("v2");
   await expect(page.locator(".selection-item")).toHaveCount(1);
@@ -355,15 +366,9 @@ test("topic matrix filters versions, exposes repeat runs and switches to a mobil
   await expect(page.locator("#topic-prompts details")).toHaveCount(1);
   await page.locator("#topic-prompts summary").click();
   await expect(page.locator("#topic-prompts pre")).toContainText("瀑布流");
-  await page.goBack();
-  await expect(page.locator('[data-topic-view="matrix"]')).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await page.locator('[data-topic-view="board"]').click();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".matrix-desktop")).toBeHidden();
-  await expect(page.locator(".matrix-mobile")).toBeVisible();
-  await page.locator(".matrix-model summary").first().click();
+  await expect(page.locator(".board-row").first()).toHaveCSS("display", "grid");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

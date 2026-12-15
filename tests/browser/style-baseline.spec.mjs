@@ -5,7 +5,9 @@ import { test, expect } from "@playwright/test";
 const PAGES = {
   home: "index.html?testing=all",
   topic: "topic.html?id=bluebook&view=list",
-  topicGallery: "topic.html?id=voxel-construction-site",
+  topicGallery: "topic.html?id=voxel-construction-site&view=gallery",
+  topicBoard: "topic.html?id=bluebook",
+  topicDrawer: "topic.html?id=bluebook&model=claude-opus-5-5",
   model: "model.html?id=minimax-m3-1-flash",
   matrix: "matrix.html",
   library: "library.html",
@@ -129,14 +131,10 @@ const BASELINE = {
     "nav a": { "font-size": "13px", padding: "0px" },
   },
   "topic@1440": {
-    ".topic-toolbar": {
-      gap: "16px",
-      padding: "8px 0px",
-      "align-items": "center",
-    },
+    ".topic-toolbar": { gap: "12px", height: "52px", top: "56px" },
     ".topic-filters": {
       gap: "10px",
-      padding: "0px",
+      padding: "12px 0px",
     },
     ".topic-runs-table": {
       "table-layout": "fixed",
@@ -153,21 +151,13 @@ const BASELINE = {
       gap: "normal",
       padding: "0px",
     },
-    ".page-heading p": {
-      "font-size": "13px",
-      "line-height": "20.15px",
-      "-webkit-line-clamp": "none",
-    },
+    ".page-heading h1": { "-webkit-line-clamp": "2" },
   },
   "topic@390": {
-    ".topic-toolbar": {
-      gap: "10px",
-      padding: "4px 0px",
-      "align-items": "stretch",
-    },
+    ".topic-toolbar": { gap: "6px", height: "52px", top: "56px" },
     ".topic-filters": {
       gap: "6px",
-      padding: "0px",
+      padding: "12px 0px",
     },
     ".topic-runs-table": {
       "table-layout": "fixed",
@@ -184,11 +174,7 @@ const BASELINE = {
       gap: "8px",
       padding: "12px",
     },
-    ".page-heading p": {
-      "font-size": "13px",
-      "line-height": "20.15px",
-      "-webkit-line-clamp": "2",
-    },
+    ".page-heading h1": { "-webkit-line-clamp": "2" },
   },
   "compare@1440": {
     ".compare-controls": {
@@ -283,10 +269,6 @@ for (const width of [1440, 390]) {
   BASELINE[`home@${width}`][".topic-podium"] = {
     "background-color": "rgb(246, 246, 243)",
   };
-  BASELINE[`topic@${width}`][".topic-live"] = { display: "grid" };
-  BASELINE[`topic@${width}`]["#live-start"] = {
-    "min-height": width === 1440 ? "40px" : "44px",
-  };
   BASELINE[`compare@${width}`]["#live-next"] = {
     "min-height": width === 1440 ? "32px" : "44px",
     "background-color": "rgb(67, 56, 202)",
@@ -330,19 +312,34 @@ for (const width of [1440, 390]) {
     color: "rgb(67, 56, 202)",
     "font-weight": "600",
   };
-  BASELINE[`topicGallery@${width}`] = {
-    ".topic-gallery-grid": {
-      display: "grid",
-      gap: width === 1440 ? "14px" : "12px",
+
+  BASELINE[`topicBoard@${width}`] = {
+    ".topic-toolbar": { position: "sticky", top: "56px", height: "52px" },
+    ".board-table thead th": { "font-size": "12px", height: "36px" },
+    ".board-rank": { width: "28px", height: "28px" },
+    ".board-thumb img": {
+      width: width === 1440 ? "120px" : "96px",
+      height: width === 1440 ? "75px" : "60px",
     },
+    ".effort-cell": { width: "40px", height: "32px", "border-radius": "6px" },
+    ".score-bar": { width: "120px", height: "8px" },
+    ".tray": {
+      "background-color": "rgb(21, 23, 28)",
+      "border-top-left-radius": "14px",
+    },
+  };
+  BASELINE[`topicDrawer@${width}`] = {
+    "#model-drawer":
+      width === 1440 ? { width: "560px" } : { height: "776.469px" },
+  };
+  BASELINE[`topicGallery@${width}`] = {
+    ".topic-gallery-grid": { display: "grid", gap: "16px" },
     ".gallery-preview-btn": {
-      "background-color": "rgb(238, 240, 255)",
-      color: "rgb(67, 56, 202)",
+      "background-color": "rgb(67, 56, 202)",
+      color: "rgb(255, 255, 255)",
       "font-weight": "600",
     },
-    ".topic-provider-bar": {
-      display: "flex",
-    },
+    ".providers": { display: "flex" },
   };
   BASELINE[`topic@${width}`][".topic-capture-link"] = {
     "min-height": width === 1440 ? "0px" : "44px",
@@ -433,8 +430,30 @@ for (const [width, sizes] of [
   }) => {
     await page.setViewportSize({ width, height: 900 });
     for (const [name, url] of Object.entries(PAGES)) {
+      if (name === "topicDrawer" && width === 390)
+        await page.setViewportSize({ width, height: 844 });
       await page.goto(url, { waitUntil: "load" });
       await page.waitForTimeout(600);
+      if (name === "topicBoard") {
+        const img = page.locator(".board-thumb img").first();
+        await expect(img).toHaveAttribute(
+          "sizes",
+          "(max-width: 699px) 96px, 120px",
+        );
+        await page.locator(".board-row [data-compare]").first().click();
+      }
+      if (name === "topicGallery") {
+        const img = page.locator(".gallery-media img").first();
+        await expect(img).toHaveAttribute(
+          "sizes",
+          "(max-width: 700px) calc(100vw - 32px), (max-width: 1000px) calc(50vw - 28px), (max-width: 1280px) calc(33vw - 24px), 296px",
+        );
+        expect(
+          Math.abs(
+            (await img.boundingBox()).width - (width === 390 ? 358 : 296),
+          ),
+        ).toBeLessThanOrEqual(2);
+      }
       const expected = BASELINE[`${name}@${width}`];
       expect(expected, `missing baseline for ${name}@${width}`).toBeTruthy();
       const selectors = Object.fromEntries(
@@ -462,6 +481,8 @@ for (const [width, sizes] of [
       expect(actual, `${name}@${width} computed styles changed`).toEqual(
         expected,
       );
+      if (name === "topicDrawer")
+        await page.setViewportSize({ width, height: 900 });
       if (name === "topic" && width === 1440) {
         await page
           .locator(".topic-run-score .score-details > summary")

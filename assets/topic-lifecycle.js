@@ -6,23 +6,33 @@
     (t) => t.id === new URLSearchParams(location.search).get("id"),
   );
   if (!topic) return;
-  let heading = document.querySelector(".page-heading");
+  let heading = document.querySelector("#topic-archive");
   if (!heading) {
     await new Promise((resolve) =>
       document.addEventListener("archive:topic-ready", resolve, { once: true }),
     );
-    heading = document.querySelector(".page-heading");
+    heading = document.querySelector("#topic-archive");
   }
   if (!heading) return;
   const archived = U.isTopicArchived(topic);
   heading.insertAdjacentHTML(
     "beforeend",
     '<div class="topic-testing-status"><span>' +
-      (archived ? "已归档 · 不再参与后续测试" : "参与后续测试") +
+      (archived ? "已归档 · 已停止后续测试" : "参与后续测试") +
       '</span><button id="topic-testing-action" hidden>' +
       (archived ? "恢复测试" : "归档主题") +
       "</button></div>",
   );
+  if (archived) {
+    const status = heading.querySelector(".topic-testing-status");
+    status.classList.add("topic-archive-badge");
+    const reason = topic.testingHistory?.at(-1)?.reason;
+    if (reason)
+      status.insertAdjacentHTML(
+        "beforeend",
+        "<span>" + U.escape(reason) + "</span>",
+      );
+  }
   if (topic.testingHistory?.length) {
     heading.insertAdjacentHTML(
       "beforeend",

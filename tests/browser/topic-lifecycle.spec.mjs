@@ -47,7 +47,7 @@ test("archived topics are separately browsable and historical experiments remain
   );
   await page.locator('.topic-card h3 a[href="topic.html?id=bluebook"]').click();
   await expect(page.locator(".topic-testing-status")).toContainText(
-    "不再参与后续测试",
+    "已停止后续测试",
   );
   await page.locator(".topic-testing-history summary").click();
   await expect(page.locator(".topic-testing-history")).toContainText(
@@ -55,7 +55,8 @@ test("archived topics are separately browsable and historical experiments remain
   );
   await page.locator('[data-topic-view="list"]').click();
   await expect(page.locator(".topic-run-row")).toHaveCount(
-    data.runs.filter((r) => r.topicId === "bluebook").length,
+    data.runs.filter((r) => r.topicId === "bluebook" && r.promptId === "v2")
+      .length,
   );
   await page.locator("#topic-list [data-compare]").first().click();
   await expect(page.locator(".selection-item")).toHaveCount(1);
@@ -113,7 +114,8 @@ test("local archive and restore forms persist status and retain history after re
   await expect(page.locator("#topic-testing-action")).toHaveText("归档主题");
   expect(fixture.topics[index].testingHistory).toHaveLength(2);
   await expect(page.locator(".topic-run-row")).toHaveCount(
-    data.runs.filter((r) => r.topicId === "bluebook").length,
+    data.runs.filter((r) => r.topicId === "bluebook" && r.promptId === "v2")
+      .length,
   );
 });
 

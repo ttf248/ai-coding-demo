@@ -941,6 +941,11 @@
         params.set(["left", "right", "third", "fourth"][i], id),
       );
       if (selected.length > 2) params.set("layout", "quad");
+      const chosen = selected.map((id) =>
+        data.runs.find((run) => run.id === id),
+      );
+      const mixed =
+        new Set(chosen.map((run) => run.topicId + "/" + run.promptId)).size > 1;
       tray.innerHTML =
         '<div class="selection-content"><div class="selection-header"><strong>已选 ' +
         selected.length +
@@ -952,11 +957,17 @@
         (selected.length >= 2
           ? '<a class="button primary" href="compare.html?' +
             escape(params.toString()) +
-            '">开始对比 ↗</a>'
-          : '<button class="primary" data-find-related="' +
+            '">开始对比 ' +
+            selected.length +
+            "/4</a>"
+          : '<button class="primary" disabled>开始对比 1/4</button><button data-find-related="' +
             escape(selected[0]) +
             '">选择同任务实验 →</button>') +
-        '</div></div><div id="selection-details" class="selection-details"><div class="selection-tools"><span role="status">' +
+        "</div></div>" +
+        (mixed
+          ? '<div class="selection-warning">含不同任务版本，仅能并排查看，不比较评分</div>'
+          : "") +
+        '<div id="selection-details" class="selection-details"><div class="selection-tools"><span role="status">' +
         (selected.length < 2
           ? "再选一个实验开始对比"
           : "以 A 为比较基准，可选择最多四个实验") +
@@ -967,6 +978,12 @@
             const topic = data.topics.find((t) => t.id === run.topicId);
             return (
               '<div class="selection-item"><div><strong>' +
+              providerChip(
+                modelProviderId(data, run) === "unknown"
+                  ? null
+                  : modelProviderId(data, run),
+                "",
+              ) +
               "ABCD"[i] +
               " · " +
               escape(modelLabel(data, run) + " · " + effortLabel(run.effort)) +
@@ -988,7 +1005,13 @@
       document.querySelectorAll("[data-compare]").forEach((b) => {
         const on = selected.includes(b.dataset.compare);
         b.setAttribute("aria-pressed", String(on));
-        b.textContent = on ? "移出对比" : b.dataset.compareLabel || "加入对比";
+        b.textContent = b.classList.contains("compare-check")
+          ? on
+            ? "✓"
+            : ""
+          : on
+            ? "移出对比"
+            : b.dataset.compareLabel || "加入对比";
       });
       const base = data.runs.find((run) => run.id === selected[0]);
       document.querySelectorAll("[data-relation-run]").forEach((node) => {

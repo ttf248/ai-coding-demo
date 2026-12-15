@@ -42,32 +42,16 @@ test("topic pair respects task version and series, switches B without restarting
   page,
 }) => {
   await page.goto("topic.html?id=bluebook&prompt=v1");
-  await expect(page.locator(".topic-live")).toBeVisible();
-  expect(
-    await page
-      .locator(".topic-live option")
-      .evaluateAll((options) =>
-        options.every((o) => o.textContent.endsWith("v1")),
-      ),
-  ).toBe(true);
-  await page.goto("topic.html?id=circuit-lab&model=gpt-6-1-sol");
-  await page.locator("#live-left").selectOption(a);
-  await page.locator('[data-live-mode="series"]').click();
-  const candidates = await page
-    .locator("#live-right option")
-    .evaluateAll((options) => options.map((o) => o.value));
-  expect(candidates).toContain(b);
-  expect(
-    candidates.every(
-      (id) =>
-        id.startsWith("circuit-lab--gpt-") && !id.includes("--gpt-6-1-sol-"),
-    ),
-  ).toBe(true);
-  await page.locator("#live-right").selectOption(b);
+  await expect(page.locator(".board-version")).toHaveAttribute(
+    "data-prompt",
+    "v1",
+  );
+  await page.goto("topic.html?id=circuit-lab&pick=effort&effort=max");
+  for (const id of [a, b])
+    await page.locator('.board-row [data-compare="' + id + '"]').click();
   await page.reload();
-  await expect(page.locator("#live-left")).toHaveValue(a);
-  await expect(page.locator("#live-right")).toHaveValue(b);
-  await page.locator("#live-start").click();
+  await expect(page.locator(".selection-item")).toHaveCount(2);
+  await page.locator("#compare-tray a").click();
   await expect(page.locator("#run-left")).toHaveValue(a);
   await expect(page.locator("#run-right")).toHaveValue(b);
   const frame = page.locator("#panel-left iframe");
@@ -107,7 +91,7 @@ test("mobile B shortcuts show just the new side and reports stay outside live pa
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("topic.html?id=dir-sync-cli");
-  await expect(page.locator(".gallery-card").first()).toBeVisible();
+  await expect(page.locator(".board-row").first()).toBeVisible();
   await expect(page.locator(".topic-live")).toBeHidden();
   await page.goto("compare.html?left=" + a + "&right=" + b);
   await page.locator('[data-live-mode="cross"]').click();

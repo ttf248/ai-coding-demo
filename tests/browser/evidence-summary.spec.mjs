@@ -29,7 +29,7 @@ test("score split remains readable on mobile and preview availability is not fun
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("index.html");
   await expect(page.locator("#preview-only")).toHaveText("有预览");
-  await page.goto("topic.html?id=bluebook");
+  await page.goto("topic.html?id=bluebook&view=list");
   await expect(page.locator(".score-split").first()).toContainText("视觉表现");
   await page.locator(".score-details > summary").first().click();
   await expect(page.locator(".verification-note").first()).toContainText(

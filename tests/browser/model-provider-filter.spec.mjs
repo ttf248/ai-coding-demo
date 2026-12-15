@@ -115,25 +115,22 @@ test("topic provider filters apply to records, model groups and matrix with hist
   );
   const matches = topicRuns.filter((run) => providerOf(run) === "OpenAI");
   const modelCount = new Set(matches.map((run) => run.modelId)).size;
-  await page.goto(
-    "topic.html?id=voxel-construction-site&view=list&model=claude-haiku-5-5",
-  );
+  await page.goto("topic.html?id=voxel-construction-site&view=list");
   await page.locator("#topic-model").selectOption({ label: "OpenAI" });
   await expect(page.locator(".topic-run-row")).toHaveCount(matches.length);
   expect(new URL(page.url()).searchParams.get("provider")).toBe("OpenAI");
   expect(new URL(page.url()).searchParams.get("model")).toBeNull();
   await page.reload();
   await expect(page.locator("#topic-model")).toHaveValue("provider:OpenAI");
-  await page.locator('[data-topic-view="models"]').click();
-  await expect(page.locator(".topic-model-group")).toHaveCount(modelCount);
-  await page.locator('[data-topic-view="matrix"]').click();
-  await expect(page.locator("#topic-matrix tbody tr")).toHaveCount(modelCount);
-  await page.locator("#topic-model").selectOption("claude-haiku-5-5");
-  await expect(page.locator("#topic-matrix tbody tr")).toHaveCount(1);
-  expect(new URL(page.url()).searchParams.get("provider")).toBeNull();
+  await page.locator('[data-topic-view="board"]').click();
+  await expect(page.locator(".board-row")).toHaveCount(modelCount);
+  await page.locator(".board-model").first().click();
   await page.goBack();
-  await expect(page.locator("#topic-model")).toHaveValue("provider:OpenAI");
-  await expect(page.locator("#topic-matrix tbody tr")).toHaveCount(modelCount);
+  await expect(page.locator('[data-provider-pill="OpenAI"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator(".board-row")).toHaveCount(modelCount);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('[data-topic-view="list"]').click();
   await expect(page.locator(".topic-run-row")).toHaveCount(matches.length);

@@ -79,7 +79,7 @@ test("mobile conditions show A and B by field and preserve the quad table", asyn
 test("topic selection shows the relation to the selected baseline", async ({
   page,
 }) => {
-  await page.goto("topic.html?id=bluebook&prompt=v2");
+  await page.goto("topic.html?id=bluebook&prompt=v2&view=gallery");
   const card = page.locator(".gallery-card").first();
   await expect(card.locator("[data-relation-run]")).toBeHidden();
   await card.locator("[data-compare]").click();

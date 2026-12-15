@@ -55,7 +55,7 @@ test("model filters and all topic record views use generations and same-generati
   await page.goto("./");
   for (const ids of Object.values(expected))
     expect(await optionIds(page, "#model", ids)).toEqual(ids);
-  await page.goto("topic.html?id=bluebook&prompt=v2&sort=model");
+  await page.goto("topic.html?id=bluebook&prompt=v2&view=list&sort=model");
   for (const [provider, ids] of Object.entries(expected)) {
     const registered = new Set(
       data.runs
@@ -81,22 +81,20 @@ test("model filters and all topic record views use generations and same-generati
         rows.map((id) => data.runs.find((run) => run.id === id).modelId),
       ),
     ]).toEqual(wanted);
-    await page.locator('[data-topic-view="models"]').click();
+    await page.locator('[data-topic-view="board"]').click();
     expect(
       await page
-        .locator("[data-model-group]")
-        .evaluateAll((groups) =>
-          groups.map((group) => group.dataset.modelGroup),
-        ),
+        .locator(".board-row")
+        .evaluateAll((rows) => rows.map((r) => r.dataset.model)),
     ).toEqual(wanted);
-    await page.locator('[data-topic-view="matrix"]').click();
+    await page.locator('[data-topic-view="gallery"]').click();
+    const idsOnWall = await page
+      .locator(".gallery-card")
+      .evaluateAll((nodes) => nodes.map((n) => n.dataset.runCard));
     expect(
-      await page
-        .locator("#topic-matrix tbody tr")
-        .evaluateAll((rows) =>
-          rows.map((row) => row.querySelector("td[data-model]").dataset.model),
-        ),
+      idsOnWall.map((id) => data.runs.find((r) => r.id === id).modelId),
     ).toEqual(wanted);
+    await page.locator('[data-topic-view="list"]').click();
     await page.reload();
     await expect(page.locator("#topic-model")).toHaveValue(
       "provider:" + provider,
