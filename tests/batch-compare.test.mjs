@@ -40,6 +40,16 @@ test("buildIterationPresets derives latest two-generation and three-iteration De
     "deepseek-v4-1-flash-1017-max-2026-10-19",
     "deepseek-v4-1-flash-1214-max-claude-code-2026-12-15",
   ]);
+
+  const openaiTwo = presets.find((p) => p.id === "provider-2-openai");
+  const openaiThree = presets.find((p) => p.id === "provider-3-openai");
+  assert.ok(openaiTwo);
+  assert.deepEqual([...openaiTwo.batches], [
+    "gpt-6-2-astra-max-codex-plus-2026-11-18",
+    "gpt-astra-6-3-xhigh-codex-2026-12-12",
+  ]);
+  assert.ok(openaiThree);
+  assert.equal(openaiThree.batches.length, 3);
 });
 
 test("compareBatches computes exact deltas on same-prompt shared topics and avoids cross-prompt subtraction", () => {

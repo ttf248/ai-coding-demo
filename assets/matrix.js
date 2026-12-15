@@ -74,16 +74,20 @@
       if (!byProvider.has(m.provider)) byProvider.set(m.provider, []);
       byProvider.get(m.provider).push(m);
     }
-    for (const [provider, list] of byProvider) {
-      if (list.length >= 2) {
-        presets.push({
-          id: "provider-" + provider.toLowerCase(),
-          label: provider + " 代际演进",
-          models: list.slice(0, 4).map((m) => m.id),
-        });
-      }
+    const entries = [...byProvider.entries()]
+      .filter(([, list]) => list.length >= 2)
+      .sort(
+        (a, b) =>
+          b[1].length - a[1].length || U.compareModels(a[1][0], b[1][0]),
+      );
+    for (const [provider, list] of entries) {
+      presets.push({
+        id: "provider-" + provider.toLowerCase(),
+        label: provider + " 代际演进",
+        models: list.slice(0, 4).map((m) => m.id),
+      });
     }
-    return presets.slice(0, 6);
+    return presets;
   }
 
   const modelPresets = buildModelPresets();

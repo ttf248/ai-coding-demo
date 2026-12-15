@@ -41,6 +41,14 @@ test("batch iteration mode compares two and three cohorts, deltas, and multi-bat
   await expect(page.locator(".cross-summary-card")).toHaveCount(3);
   await expect(page.locator("#matrix-show-dims")).toBeChecked();
 
+  // 同时包含 OpenAI 最新两批 / 最新三次迭代快捷方案。
+  await expect(
+    page.locator('[data-cross-preset="provider-2-openai"]'),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-cross-preset="provider-3-openai"]'),
+  ).toBeVisible();
+
   // 打开某案例的多批预览图对比弹窗，支持同步切帧与切换上下案例。
   await bluebookRow.locator(".batch-preview-btn").click();
   const dialog = page.locator("#batch-preview-dialog");

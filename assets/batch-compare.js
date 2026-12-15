@@ -216,6 +216,13 @@
       presets.push({ id, label, batches: ids, priority });
     }
 
+    const effortSuffix = (items) => {
+      const efforts = [...new Set(items.map((c) => c.effort).filter(Boolean))];
+      return efforts.length === 1 && efforts[0] !== "unknown"
+        ? ` (${efforts[0]})`
+        : "";
+    };
+
     // 1. 先按系列 lineage（如 DeepSeek-V4.1-Flash: 0731 -> 1017 -> 1214）生成两代与三次迭代。
     const byLineage = new Map();
     for (const c of fullCohorts) {
@@ -248,7 +255,7 @@
       const twoGen = ordered.slice(-2);
       pushPreset(
         `lineage-2-${lineageId}`,
-        `${group.label} 最新两代 (${U.effortLabel(targetEffort)})`,
+        `${group.label} 最新两代${effortSuffix(twoGen)}`,
         twoGen,
         isDeepSeek ? 100 : 40,
       );
@@ -262,7 +269,7 @@
       }
     }
 
-    // 2. 按厂商生成跨代迭代预设（例如 DeepSeek Pro -> Flash 或 MiniMax M3.1 -> M4、OpenAI 最新两代）。
+    // 2. 按厂商生成跨代迭代预设（包含 DeepSeek、OpenAI、MiniMax、Google、Anthropic 等）。
     for (const [provider, list] of byProvider) {
       const byModel = new Map();
       for (const c of list) {
@@ -275,7 +282,11 @@
           list: mlist,
           latestDate: mlist.map((x) => x.date).sort().at(-1) || "",
         }))
-        .sort((a, b) => a.latestDate.localeCompare(b.latestDate));
+        .sort(
+          (a, b) =>
+            a.latestDate.localeCompare(b.latestDate) ||
+            (a.model && b.model ? U.compareModels(b.model, a.model) : 0),
+        );
       if (modelsChrono.length < 2) continue;
       const latestCohort = pickPreferredCohortForModel(modelsChrono.at(-1).list, null);
       const targetEffort = latestCohort.effort;
@@ -283,18 +294,22 @@
         .map((m) => pickPreferredCohortForModel(m.list, targetEffort))
         .filter(Boolean);
       const isDeepSeek = /^deepseek$/i.test(provider);
+      const isOpenAI = /^openai$/i.test(provider);
+      const p2 = isDeepSeek ? 80 : isOpenAI ? 75 : 25 + Math.min(10, modelsChrono.length);
+      const p3 = isDeepSeek ? 90 : isOpenAI ? 70 : 20 + Math.min(10, modelsChrono.length);
+      const twoBatches = series.slice(-2);
       pushPreset(
         `provider-2-${provider.toLowerCase()}`,
-        `${provider} 最新两批 (${U.effortLabel(targetEffort)})`,
-        series.slice(-2),
-        isDeepSeek ? 80 : 25,
+        `${provider} 最新两批${effortSuffix(twoBatches)}`,
+        twoBatches,
+        p2,
       );
       if (series.length >= 3) {
         pushPreset(
           `provider-3-${provider.toLowerCase()}`,
           `${provider} 最新三次测试`,
           series.slice(-3),
-          isDeepSeek ? 90 : 20,
+          p3,
         );
       }
     }
@@ -311,7 +326,7 @@
     pushPreset("latest-flagship-batches", "各厂最新批次 (4)", latestPerProvider, 50);
 
     presets.sort((a, b) => b.priority - a.priority);
-    return presets.slice(0, 7);
+    return presets.slice(0, 10);
   }
 
   function runMetric(run, isEngineering) {

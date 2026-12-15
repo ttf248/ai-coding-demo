@@ -38,7 +38,9 @@ test("cross-case matrix compares 2-4 selected models, restores URL state and lau
   const href = await rowCompare.getAttribute("href");
   expect(href).toMatch(/^compare\.html\?left=.*&right=/);
 
-  // 快捷组合可一键切换同厂代际演进或各厂旗舰。
+  // 快捷组合包含 OpenAI 等主要大厂代际演进，并可一键切换各厂旗舰。
+  await page.locator('[data-cross-preset="provider-openai"]').click();
+  await expect(page.locator("#matrix-m0")).toHaveValue("gpt-astra-6-3");
   await page.locator('[data-cross-preset="flagships"]').click();
   await expect(page.locator(".cross-summary-card")).toHaveCount(4);
 
