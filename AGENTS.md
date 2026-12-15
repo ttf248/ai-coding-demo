@@ -53,7 +53,8 @@
 
 - 首页卡片、筛选、统计、主题版本和对比候选均从生成数据读取，禁止手写卡片或人工维护项目计数。
 - 采集截图同时用于作品浏览：完整截图集从已登记的采集清单生成，首页预览、主题页、对比页和实验阅读页复用公共入口。截图数量由生成数据提供，不手填；截图集按需加载当前图，对比各侧独立选择取景并保留分享状态，不暗示同步操作或同一时刻。只新增浏览入口不改写评分、输入或原 PNG。实现和边界见[维护指南](docs/maintenance.md#截图浏览与复用)。
-- 主题页实验记录默认按截图评分排序，这是一套独立于模型排序的顺序；模型代际排序只在用户显式选择 `sort=model` 时使用。评分排序的并列规则与无评分记录的位置见[维护指南](docs/maintenance.md#主题页浏览)。
+- 主题页默认展示排行榜，选记录数最多的任务版本，并列选自然序较高的版本。`prompt=all` 按版本分榜。每个模型默认取最佳记录，可切换为最新或指定档位最佳。首页前三名复用默认榜单。模型代际排序仅用于显式选择的 `sort=model`。并列与未评分规则见[维护指南](docs/maintenance.md#主题页浏览)。
+- 站点样式的颜色通过 `assets/site.css` 的设计令牌引用。新增色值在令牌区维护，`npm run validate` 统计 `:root` 和 `[data-theme]` 之外的颜色字面量，`CSS_BASELINE.rawColors` 上限只降不升。
 - assets/generated/catalog.js、阅读页、截图缩略图与竖图封面、主题 Readme、根 README 的 catalog 区块和实验 README 的 archive 区块由 generate 维护，禁止手改。导入截图时只登记真实 PNG；派生图由生成器创建，细节见[维护指南](docs/maintenance.md#生成的站点资料)。
 - 根 README 的开发时间线和实验复盘为人工内容，生成器不得覆盖。
 - 站点样式按页面归属放置：跨页面共用的规则放 `assets/polish.css`，页面专属规则只放该页的样式表（`home.css`、`topic.css` / `topic-lifecycle.css`、`compare.css`、`screenshots.css`），共用组件放 `assets/site.css`。同一选择器不写在多个文件里，`npm run validate` 的样式重复闸门保持跨文件重复选择器与同文件完全相同声明都不增加。案例自身的样式仍归对应 run，导入案例不需要调整本站样式表。
