@@ -2,14 +2,14 @@
 
 本分支登记主题与任务正文，保留归档主题的历史套件，**不包含历史实验实现或预览**。每轮批量模型测试前，始终以 `npm run topics:active` 输出为准，跳过所有 `testingStatus: "archived"` 的主题。
 
-## 2026-12-15 后端新题
+## 2026-12-15 已归档的后端题面
 
-| 主题 ID | 任务正文 | 入口 |
-| --- | --- | --- |
-| `payment-relay` | [双通道支付中继与故障对账](../demos/payment-relay/prompts/v1/prompt.md) | `server.mjs` |
-| `resumable-upload` | [多实例断点续传与分片合并](../demos/resumable-upload/prompts/v1/prompt.md) | `server.mjs` |
+| 主题 ID | 任务正文 | 入口 | 状态 |
+| --- | --- | --- | --- |
+| `payment-relay` | [双通道支付中继与故障对账](../demos/payment-relay/prompts/v1/prompt.md) | `server.mjs` | 已归档，不再参与后续模型测试 |
+| `resumable-upload` | [多实例断点续传与分片合并](../demos/resumable-upload/prompts/v1/prompt.md) | `server.mjs` | 已归档，不再参与后续模型测试 |
 
-这两题标记为 `evaluationLocation: "main"`。基线只放题目与登记信息。按[测试流程](model-test-workflow.md)在独立实验分支保留首次产物和草稿，验收由主仓库执行。
+维护者于 2026-12-15 决定停止后续后端模型测试，并已在主仓库和本基线同步归档。保留题面及登记信息作为历史；本仓库不包含这两题的参考实现和验收套件，主仓库保留原有材料。后续批量测试通过 `npm run topics:active` 排除已归档主题。
 
 ## 2026-12 归档与扩充变更
 
