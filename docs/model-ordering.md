@@ -42,10 +42,12 @@
 
 | 顺序 | 模型 | 代际 | 同代能力优先级 | 发布日期 | 状态 | 查证日期 |
 |---|---|---|---|---|---|---|
-| 1 | DeepSeek-V4.1-Flash-1017 | 4.1 | 未比较 | 2026-10-17 | 已核实 | 2026-10-19 |
-| 2 | DeepSeek-V4-Pro-0813 | 4 | 未比较 | 2026-08-13 | 已核实 | 2026-10-19 |
-| 3 | DeepSeek-V4.1-Flash-0731 | 未确认 | 未比较 | 未记录 | 待确认 | 2026-10-19 |
+| 1 | DeepSeek-V4.1-Flash-1214 | 4.1 | 未比较 | 2026-12-14 | 已核实 | 2026-12-15 |
+| 2 | DeepSeek-V4.1-Flash-1017 | 4.1 | 未比较 | 2026-10-17 | 已核实 | 2026-10-19 |
+| 3 | DeepSeek-V4-Pro-0813 | 4 | 未比较 | 2026-08-13 | 已核实 | 2026-10-19 |
+| 4 | DeepSeek-V4.1-Flash-0731 | 未确认 | 未比较 | 未记录 | 待确认 | 2026-10-19 |
 
+- **DeepSeek-V4.1-Flash-1214**（`deepseek-v4-1-flash-1214`）：DeepSeek 官方更新日志与 Hugging Face 模型仓库记载于 2026-12-14 发布 DeepSeek-V4.1-Flash-1214。 同一代际内另有检查点 DeepSeek-V4.1-Flash-1017，未赋同代能力优先级，按发布日期降序排列。 [官方来源 1](https://api-docs.deepseek.com/updates/?release=deepseek-coder) · [官方来源 2](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)
 - **DeepSeek-V4.1-Flash-1017**（`deepseek-v4-1-flash-1017`）：官方更新日志明确于 2026-10-17 将 V4.1 Flash 升级为此检查点。 同厂商同代没有其他已登记型号，无需比较能力。 [官方来源 1](https://api-docs.deepseek.com/updates/?release=deepseek-coder) · [官方来源 2](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017)
 - **DeepSeek-V4-Pro-0813**（`deepseek-v4-pro-0813`）：官方更新日志记载 2026-08-13 正式版更新；官方定价页登记模型版本 DeepSeek-V4-Pro-0813。 同厂商同代没有其他已登记型号，无需比较能力。 [官方来源 1](https://api-docs.deepseek.com/updates/?release=deepseek-coder) · [官方来源 2](https://api-docs.deepseek.com/quick_start/pricing/?model_version=DeepSeek-V4-Pro-0813)
 - **DeepSeek-V4.1-Flash-0731**（`deepseek-v4-1-flash-0731`）：官方 2026-07-31 发布的是 DeepSeek-V4-Flash-0731，V4.1 Flash 则于 2026-09-10 发布。与仓库 V4.1-Flash-0731 名称不一致，不能直接认定是同一模型。 保留已有 ID、显示名称及原始输入；请维护者确认是否实际指 V4-Flash-0731，确认前不赋日期或能力。 [官方来源 1](https://api-docs.deepseek.com/updates/?release=deepseek-coder) · [官方来源 2](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731)

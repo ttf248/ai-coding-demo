@@ -1,0 +1,1220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>奇幻地图生成器</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #efe4cb;
+    --panel: #f8f0dd;
+    --panel-2: #fffaf0;
+    --ink: #3d2c1c;
+    --muted: #7a644c;
+    --line: #cbb894;
+    --accent: #7a4b24;
+    --accent-2: #1f6f8b;
+    --shadow: 0 8px 24px rgba(74, 53, 28, 0.16);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(255,255,255,0.55), transparent 42%),
+      repeating-linear-gradient(0deg, rgba(120, 90, 50, 0.025) 0 2px, transparent 2px 5px),
+      var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 14px 14px 34px; }
+  header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 10px; }
+  header.top h1 { margin: 0; font-size: 24px; letter-spacing: 1px; font-family: Georgia, "Songti SC", "SimSun", serif; }
+  header.top p { margin: 0; color: var(--muted); font-size: 13px; }
+  .panel {
+    background: linear-gradient(180deg, rgba(255,255,255,0.45), rgba(255,255,255,0.05)), var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: var(--shadow);
+  }
+  .controls { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; margin-bottom: 10px; }
+  @media (max-width: 900px) { .controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .controls .seed-box { grid-column: 1 / -1; } }
+  @media (max-width: 560px) { .controls { grid-template-columns: minmax(0, 1fr); } }
+  .seed-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .seed-row input[type="text"] {
+    flex: 1 1 150px; min-width: 0; font: inherit; font-size: 15px;
+    background: var(--panel-2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px;
+  }
+  .control-group { display: grid; gap: 3px; min-width: 0; }
+  .control-group label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+  .control-group label b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
+  button {
+    font: inherit; color: var(--ink); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px;
+    cursor: pointer; min-height: 36px; white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    touch-action: manipulation;
+  }
+  button:hover { background: #fffdf6; border-color: #a98f63; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: #7a4b24; border-color: #5e3514; color: #fff8ec; }
+  button.primary:hover { background: #8f5a2d; }
+  button.active { background: #1f6f8b; border-color: #15556c; color: #f0fbff; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .toolbar .sep { width: 1px; height: 26px; background: var(--line); margin: 0 2px; }
+  @media (max-width: 560px) { .toolbar .sep { display: none; } }
+  .check-label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink); padding: 4px 2px; cursor: pointer; user-select: none; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 12px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  .canvas-wrap {
+    position: relative; width: 100%; aspect-ratio: 960 / 660;
+    border-radius: 10px; overflow: hidden; border: 2px solid #b49b6e;
+    background: #9fc7cf; box-shadow: inset 0 0 28px rgba(70, 45, 20, 0.25);
+  }
+  canvas#map-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  canvas#map-canvas.painting { cursor: crosshair; }
+  .canvas-hint { margin-top: 7px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .legend-list { display: grid; gap: 6px; margin-top: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink); }
+  .swatch { width: 18px; height: 13px; border-radius: 3px; border: 1px solid rgba(60,40,20,0.35); flex: 0 0 auto; }
+  .side h2 { margin: 0 0 8px; font-size: 14px; }
+  .side p, .side li { font-size: 12px; color: var(--muted); }
+  .side ul { margin: 6px 0 0; padding-left: 17px; }
+  .status-line { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 18px; }
+  @media (max-width: 560px) {
+    .wrap { padding: 10px 8px 28px; }
+    header.top h1 { font-size: 20px; }
+    .panel { padding: 10px; }
+    button { padding: 7px 9px; font-size: 13px; }
+  }
+</style>
+  <script src="../../../../assets/analytics.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>奇幻地图生成器</h1>
+    <p>手绘风奇幻岛屿 · 可复现种子地形 · 河流沿地势入海 · 画笔塑形 · 平移/缩放/导出</p>
+  </header>
+
+  <section class="panel controls" aria-label="地图参数">
+    <div class="seed-box">
+      <div class="control-group">
+        <label for="seed-input">地图种子（相同种子与参数生成相同地图）</label>
+        <div class="seed-row">
+          <input id="seed-input" type="text" value="Aetheria-2026" maxlength="60" autocomplete="off" spellcheck="false" />
+          <button id="random-seed" type="button" title="随机选择一个新种子">随机种子</button>
+          <button id="generate-btn" type="button" class="primary">生成地图</button>
+        </div>
+      </div>
+    </div>
+    <div class="control-group">
+      <label for="sea-slider">海平面 <b id="sea-value">0.40</b></label>
+      <input id="sea-slider" type="range" min="0.22" max="0.62" step="0.01" value="0.40" />
+    </div>
+    <div class="control-group">
+      <label for="rough-slider">地形粗糙度 <b id="rough-value">50%</b></label>
+      <input id="rough-slider" type="range" min="0" max="100" step="1" value="50" />
+    </div>
+  </section>
+
+  <section class="panel toolbar" aria-label="工具与导出">
+    <button id="tool-pan" type="button" class="active">✥ 平移查看</button>
+    <button id="tool-raise" type="button">▲ 升高地形</button>
+    <button id="tool-lower" type="button">▼ 降低地形</button>
+    <span class="sep"></span>
+    <button id="zoom-out" type="button" aria-label="缩小">− 缩小</button>
+    <button id="zoom-in" type="button" aria-label="放大">+ 放大</button>
+    <button id="fit-btn" type="button">适合窗口</button>
+    <span class="sep"></span>
+    <label class="check-label"><input id="labels-toggle" type="checkbox" checked /> 显示城镇标签</label>
+    <span style="flex:1 1 auto"></span>
+    <button id="export-btn" type="button" class="primary">导出 PNG</button>
+  </section>
+
+  <div class="layout">
+    <section class="panel" aria-label="地图画布">
+      <div class="canvas-wrap">
+        <canvas id="map-canvas" aria-label="奇幻岛屿地图"></canvas>
+      </div>
+      <div class="canvas-hint">
+        <span>平移：在“平移查看”工具下拖动或触摸滑动</span>
+        <span>缩放：滚轮 / 双指捏合 / 缩放按钮</span>
+        <span>画笔：切换到“升高/降低地形”后拖动或触摸绘制</span>
+      </div>
+      <div class="status-line" id="status-line" role="status" aria-live="polite"></div>
+    </section>
+
+    <aside class="side panel" aria-label="图例与说明">
+      <h2>图例</h2>
+      <div class="legend-list">
+        <div class="legend-item"><span class="swatch" style="background:#7fb0c4"></span>海洋（深处更暗）</div>
+        <div class="legend-item"><span class="swatch" style="background:#ead7a2"></span>海岸 / 沙滩</div>
+        <div class="legend-item"><span class="swatch" style="background:#d3d6a2"></span>平原</div>
+        <div class="legend-item"><span class="swatch" style="background:#86ab72"></span>森林（含树木符号）</div>
+        <div class="legend-item"><span class="swatch" style="background:#c9b295"></span>山脉（含山峰符号）</div>
+        <div class="legend-item"><span class="swatch" style="background:#3f8fb5"></span>河流与内陆湖泊</div>
+        <div class="legend-item"><span class="swatch" style="background:#7a2e1f"></span>城镇与标签</div>
+      </div>
+      <h2 style="margin-top:14px">说明</h2>
+      <ul>
+        <li>地形由种子、海平面与粗糙度决定，同参数可复现。</li>
+        <li>河流由高程汇流分析生成，沿最陡下降方向流向海洋或内陆洼地湖泊，不会爬升翻越山峰。</li>
+        <li>升高/降低画笔会实时改写高程，并联动更新海岸线、地形分类与河流。</li>
+        <li>导出 PNG 使用当前完整地图（含画笔编辑结果）与图例。</li>
+      </ul>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const COLS = 160;
+  const ROWS = 110;
+  const CELL = 6;
+  const WORLD_W = COLS * CELL; // 960
+  const WORLD_H = ROWS * CELL; // 660
+  const BRUSH_RADIUS = 5; // cells
+  const BRUSH_STRENGTH = 0.045;
+  const COAST_BAND = 0.04;
+  const MOUNTAIN_BAND = 0.24;
+  const RIVER_ACC_THRESHOLD = 18;
+
+  const CLASS = { OCEAN: 0, COAST: 1, PLAIN: 2, FOREST: 3, MOUNTAIN: 4 };
+  const CLASS_NAMES = ["海洋", "海岸", "平原", "森林", "山脉"];
+
+  const canvas = document.getElementById("map-canvas");
+  const ctx = canvas.getContext("2d");
+  const worldCanvas = document.createElement("canvas");
+  worldCanvas.width = WORLD_W;
+  worldCanvas.height = WORLD_H;
+  const wctx = worldCanvas.getContext("2d");
+
+  const heights = new Float32Array(COLS * ROWS);
+  const moisture = new Float32Array(COLS * ROWS);
+  const classes = new Uint8Array(COLS * ROWS);
+  let flowTarget = new Int32Array(COLS * ROWS);
+  let flowAcc = new Float32Array(COLS * ROWS);
+  let riverSegments = [];
+  let lakes = [];
+  let towns = [];
+
+  let seedText = "Aetheria-2026";
+  let seedNum = 0;
+  let seaLevel = 0.40;
+  let roughness = 0.5;
+  let showLabels = true;
+  let activeTool = "pan";
+  let view = { centerX: WORLD_W / 2, centerY: WORLD_H / 2, zoom: 1 };
+  let pointerInside = false;
+  let pointerWorld = null;
+  let mapCssW = 1;
+  let mapCssH = 1;
+  let needsRebuild = false;
+  let rafId = 0;
+
+  // ---------- Deterministic hashing & noise ----------
+
+  function hashString(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function hashInt(x, y, seed) {
+    let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const smooth = (t) => t * t * (3 - 2 * t);
+
+  function valueNoise(x, y, seed) {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fx = smooth(x - x0);
+    const fy = smooth(y - y0);
+    const a = hashInt(x0, y0, seed);
+    const b = hashInt(x0 + 1, y0, seed);
+    const c = hashInt(x0, y0 + 1, seed);
+    const d = hashInt(x0 + 1, y0 + 1, seed);
+    return lerp(lerp(a, b, fx), lerp(c, d, fx), fy);
+  }
+
+  function fbm(x, y, seed, octaves, persistence) {
+    let amp = 1;
+    let freq = 1;
+    let sum = 0;
+    let norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      sum += valueNoise(x * freq, y * freq, seed + i * 1013) * amp;
+      norm += amp;
+      amp *= persistence;
+      freq *= 2.03;
+    }
+    return sum / norm;
+  }
+
+  function cellIndex(cx, cy) {
+    return cy * COLS + cx;
+  }
+
+  // ---------- Terrain generation ----------
+
+  function generateTerrain() {
+    seedText = document.getElementById("seed-input").value.trim() || "Aetheria-2026";
+    document.getElementById("seed-input").value = seedText;
+    seedNum = hashString(seedText);
+    seaLevel = Number(document.getElementById("sea-slider").value);
+    roughness = Number(document.getElementById("rough-slider").value) / 100;
+    document.getElementById("sea-value").textContent = seaLevel.toFixed(2);
+    document.getElementById("rough-value").textContent = `${Math.round(roughness * 100)}%`;
+
+    const octaves = 4 + Math.round(roughness * 3);
+    const persistence = 0.34 + roughness * 0.26;
+    const heightSeed = seedNum ^ 0x9e3779b9;
+    const moistSeed = (seedNum + 9173) ^ 0x51ed270b;
+
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const nx = (x / (COLS - 1)) * 2 - 1;
+        const ny = (y / (ROWS - 1)) * 2 - 1;
+        const warpX = (valueNoise(nx * 2.2 + 5.3, ny * 2.2 + 1.7, seedNum + 41) - 0.5) * 0.46;
+        const warpY = (valueNoise(nx * 2.2 - 2.4, ny * 2.2 + 8.1, seedNum + 97) - 0.5) * 0.46;
+        const dx = nx * 0.94 + warpX;
+        const dy = ny * 1.03 + warpY;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        const radial = clamp(1 - d, 0, 1);
+        const base = fbm(nx * 2.15 + 11.3, ny * 2.15 - 4.7, heightSeed, octaves, persistence);
+        const ridge = Math.pow(radial, 1.45) * 0.5;
+        const h = clamp(base * 0.68 + ridge - 0.1, 0, 1);
+        heights[cellIndex(x, y)] = h;
+        moisture[cellIndex(x, y)] = fbm(
+          nx * 2.7 + 3.1,
+          ny * 2.7 - 6.3,
+          moistSeed,
+          4,
+          0.52,
+        );
+      }
+    }
+    rebuildDerived();
+    generateTowns();
+    rebuildWorldCanvas();
+    render();
+  }
+
+  function regradeFromSeaLevel() {
+    seaLevel = Number(document.getElementById("sea-slider").value);
+    document.getElementById("sea-value").textContent = seaLevel.toFixed(2);
+    rebuildDerived();
+    rebuildWorldCanvas();
+    render();
+  }
+
+  function rebuildDerived() {
+    // Classification
+    for (let i = 0; i < classes.length; i++) {
+      const h = heights[i];
+      if (h < seaLevel) classes[i] = CLASS.OCEAN;
+      else if (h < seaLevel + COAST_BAND) classes[i] = CLASS.COAST;
+      else if (h > seaLevel + MOUNTAIN_BAND) classes[i] = CLASS.MOUNTAIN;
+      else if (moisture[i] > 0.48 || h > seaLevel + 0.14) classes[i] = CLASS.FOREST;
+      else classes[i] = CLASS.PLAIN;
+    }
+
+    // Flow directions on steepest descent (D8). Strictly downhill or sink.
+    flowTarget = new Int32Array(COLS * ROWS).fill(-1);
+    const offsets = [
+      [-1, -1], [0, -1], [1, -1],
+      [-1, 0], [1, 0],
+      [-1, 1], [0, 1], [1, 1],
+    ];
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const idx = cellIndex(x, y);
+        if (classes[idx] === CLASS.OCEAN) continue;
+        const h = heights[idx];
+        let best = -1;
+        let bestH = h;
+        for (const [ox, oy] of offsets) {
+          const nx = x + ox;
+          const ny = y + oy;
+          if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+          const ni = cellIndex(nx, ny);
+          let nh = heights[ni];
+          if (classes[ni] === CLASS.OCEAN) nh -= 0.02; // prefer flowing into sea
+          if (nh < bestH - 1e-7) {
+            bestH = nh;
+            best = ni;
+          }
+        }
+        flowTarget[idx] = best;
+      }
+    }
+
+    // Flow accumulation in descending elevation order.
+    const order = new Array(COLS * ROWS);
+    for (let i = 0; i < order.length; i++) order[i] = i;
+    order.sort((a, b) => heights[b] - heights[a]);
+    flowAcc = new Float32Array(COLS * ROWS).fill(1);
+    for (const idx of order) {
+      if (classes[idx] === CLASS.OCEAN) continue;
+      const t = flowTarget[idx];
+      if (t >= 0) flowAcc[t] += flowAcc[idx];
+    }
+
+    // River segments + inland lakes at sinks.
+    riverSegments = [];
+    lakes = [];
+    const lakeSeen = new Set();
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const idx = cellIndex(x, y);
+        if (classes[idx] === CLASS.OCEAN) continue;
+        const acc = flowAcc[idx];
+        const t = flowTarget[idx];
+        if (acc >= RIVER_ACC_THRESHOLD) {
+          if (t >= 0) {
+            const tx = t % COLS;
+            const ty = Math.floor(t / COLS);
+            riverSegments.push({
+              x1: (x + 0.5) * CELL,
+              y1: (y + 0.5) * CELL,
+              x2: (tx + 0.5) * CELL,
+              y2: (ty + 0.5) * CELL,
+              width: 1.1 + Math.min(3.4, Math.log2(acc / RIVER_ACC_THRESHOLD + 1) * 1.5),
+            });
+          } else if (acc >= RIVER_ACC_THRESHOLD * 1.5 && !lakeSeen.has(idx)) {
+            lakeSeen.add(idx);
+            lakes.push({
+              x: (x + 0.5) * CELL,
+              y: (y + 0.5) * CELL,
+              r: Math.min(15, 4 + Math.log2(acc / RIVER_ACC_THRESHOLD + 1) * 2.4),
+            });
+          }
+        }
+      }
+    }
+  }
+
+  function generateTowns() {
+    towns = [];
+    const rng = mulberry32(hashString(seedText + "|towns") ^ 0x1f123bb5);
+    const prefixes = ["Ald", "Bri", "Cal", "Dun", "El", "Fen", "Gar", "Hal", "Ith", "Jor", "Kel", "Lor", "Mor", "Nor", "Oak", "Pyr", "Quel", "Rav", "Sil", "Tor", "Ul", "Val", "Wyn", "Xan", "Yor", "Zel"];
+    const suffixes = ["mere", "ford", "hold", "haven", "dale", "watch", "fall", "spire", "burgh", "reach", "glen", "port", "moor", "crest"];
+    const usedNames = new Set();
+    const candidates = [];
+    for (let y = 8; y < ROWS - 8; y++) {
+      for (let x = 12; x < COLS - 12; x++) {
+        const idx = cellIndex(x, y);
+        const cls = classes[idx];
+        if (cls !== CLASS.PLAIN && cls !== CLASS.COAST && cls !== CLASS.FOREST) continue;
+        if (heights[idx] > seaLevel + 0.19) continue;
+        candidates.push({ x, y });
+      }
+    }
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = candidates[i];
+      candidates[i] = candidates[j];
+      candidates[j] = tmp;
+    }
+    for (const c of candidates) {
+      if (towns.length >= 8) break;
+      let ok = true;
+      for (const t of towns) {
+        if (Math.hypot(t.cx - c.x, t.cy - c.y) < 19) { ok = false; break; }
+      }
+      if (!ok) continue;
+      let name;
+      let guard = 0;
+      do {
+        const p = prefixes[Math.floor(rng() * prefixes.length)];
+        const s = suffixes[Math.floor(rng() * suffixes.length)];
+        name = p + s;
+        guard++;
+      } while (usedNames.has(name) && guard < 20);
+      usedNames.add(name);
+      towns.push({
+        cx: c.x,
+        cy: c.y,
+        x: (c.x + 0.5) * CELL,
+        y: (c.y + 0.5) * CELL,
+        name,
+        major: towns.length <= 2,
+      });
+    }
+  }
+
+  // ---------- World canvas rendering (hand-drawn parchment look) ----------
+
+  function mixColor(hex, jitter) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const f = 1 + jitter;
+    return `rgb(${Math.round(clamp(r * f, 0, 255))},${Math.round(clamp(g * f, 0, 255))},${Math.round(clamp(b * f, 0, 255))})`;
+  }
+
+  const PALETTE = {
+    [CLASS.OCEAN]: "#86b6c6",
+    [CLASS.COAST]: "#ead8a4",
+    [CLASS.PLAIN]: "#d4d7a3",
+    [CLASS.FOREST]: "#8caf79",
+    [CLASS.MOUNTAIN]: "#c8b196",
+  };
+
+  function rebuildWorldCanvas() {
+    const c = wctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, WORLD_W, WORLD_H);
+    c.fillStyle = "#7faebe";
+    c.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Base terrain cells with deterministic hand-tinted jitter.
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const idx = cellIndex(x, y);
+        const cls = classes[idx];
+        const jitter = (hashInt(x, y, seedNum + 777) - 0.5) * 0.08;
+        let color = PALETTE[cls];
+        if (cls === CLASS.OCEAN) {
+          const depth = clamp((seaLevel - heights[idx]) / 0.22, 0, 1);
+          const r = Math.round(lerp(150, 98, depth));
+          const g = Math.round(lerp(196, 146, depth));
+          const b = Math.round(lerp(208, 178, depth));
+          const f = 1 + jitter;
+          color = `rgb(${Math.round(r * f)},${Math.round(g * f)},${Math.round(b * f)})`;
+        } else if (cls === CLASS.MOUNTAIN) {
+          const elev = clamp((heights[idx] - (seaLevel + MOUNTAIN_BAND)) / 0.28, 0, 1);
+          const r = Math.round(lerp(196, 228, elev));
+          const g = Math.round(lerp(174, 216, elev));
+          const b = Math.round(lerp(148, 200, elev));
+          const f = 1 + jitter;
+          color = `rgb(${Math.round(r * f)},${Math.round(g * f)},${Math.round(b * f)})`;
+        } else {
+          color = mixColor(color, jitter);
+        }
+        c.fillStyle = color;
+        c.fillRect(x * CELL, y * CELL, CELL + 0.6, CELL + 0.6);
+      }
+    }
+
+    // Soft relief shading: darker on lower-right slopes for a hand-painted feel.
+    for (let y = 1; y < ROWS - 1; y++) {
+      for (let x = 1; x < COLS - 1; x++) {
+        const idx = cellIndex(x, y);
+        if (classes[idx] === CLASS.OCEAN) continue;
+        const dx = heights[idx + 1] - heights[idx - 1];
+        const dy = heights[idx + COLS] - heights[idx - COLS];
+        const shade = clamp((dx + dy) * 6, -0.16, 0.16);
+        if (Math.abs(shade) < 0.015) continue;
+        c.fillStyle = shade < 0 ? `rgba(58,38,20,${Math.min(0.22, -shade)})` : `rgba(255,250,230,${Math.min(0.22, shade)})`;
+        c.fillRect(x * CELL, y * CELL, CELL + 0.6, CELL + 0.6);
+      }
+    }
+
+    // Ocean wave strokes.
+    c.lineCap = "round";
+    for (let y = 1; y < ROWS - 1; y += 2) {
+      for (let x = 1; x < COLS - 1; x += 2) {
+        const idx = cellIndex(x, y);
+        if (classes[idx] !== CLASS.OCEAN) continue;
+        if (hashInt(x, y, seedNum + 313) > 0.16) continue;
+        const px = (x + 0.5) * CELL;
+        const py = (y + 0.5) * CELL;
+        c.strokeStyle = "rgba(245, 250, 250, 0.38)";
+        c.lineWidth = 1.1;
+        c.beginPath();
+        c.moveTo(px - 5, py);
+        c.quadraticCurveTo(px - 2.5, py - 2.4, px, py);
+        c.quadraticCurveTo(px + 2.5, py + 2.4, px + 5, py);
+        c.stroke();
+      }
+    }
+
+    // Inland lakes.
+    for (const lake of lakes) {
+      const grad = c.createRadialGradient(lake.x, lake.y, 1, lake.x, lake.y, lake.r);
+      grad.addColorStop(0, "#63b3d4");
+      grad.addColorStop(0.75, "#3f8fb5");
+      grad.addColorStop(1, "rgba(63,143,181,0.15)");
+      c.fillStyle = grad;
+      c.beginPath();
+      c.ellipse(lake.x, lake.y, lake.r * 1.15, lake.r * 0.88, 0.3, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "rgba(36, 88, 116, 0.55)";
+      c.lineWidth = 1.2;
+      c.stroke();
+    }
+
+    // Rivers: draw a darker ink edge and a lighter water core.
+    for (const seg of riverSegments) {
+      c.strokeStyle = "rgba(34, 84, 112, 0.62)";
+      c.lineWidth = seg.width + 1.6;
+      c.beginPath();
+      c.moveTo(seg.x1, seg.y1);
+      c.lineTo(seg.x2, seg.y2);
+      c.stroke();
+    }
+    for (const seg of riverSegments) {
+      c.strokeStyle = "#4ba3c7";
+      c.lineWidth = seg.width;
+      c.beginPath();
+      c.moveTo(seg.x1, seg.y1);
+      c.lineTo(seg.x2, seg.y2);
+      c.stroke();
+    }
+
+    // Coast ink line between land and ocean cells.
+    c.strokeStyle = "rgba(64, 45, 24, 0.6)";
+    c.lineWidth = 1.3;
+    c.beginPath();
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const idx = cellIndex(x, y);
+        const cls = classes[idx];
+        if (cls === CLASS.OCEAN) continue;
+        const px = x * CELL;
+        const py = y * CELL;
+        if (y === 0 || classes[idx - COLS] === CLASS.OCEAN) { c.moveTo(px, py); c.lineTo(px + CELL, py); }
+        if (y === ROWS - 1 || classes[idx + COLS] === CLASS.OCEAN) { c.moveTo(px, py + CELL); c.lineTo(px + CELL, py + CELL); }
+        if (x === 0 || classes[idx - 1] === CLASS.OCEAN) { c.moveTo(px, py); c.lineTo(px, py + CELL); }
+        if (x === COLS - 1 || classes[idx + 1] === CLASS.OCEAN) { c.moveTo(px + CELL, py); c.lineTo(px + CELL, py + CELL); }
+      }
+    }
+    c.stroke();
+
+    // Terrain symbols: trees, peaks, grass.
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const idx = cellIndex(x, y);
+        const cls = classes[idx];
+        const px = (x + 0.5) * CELL;
+        const py = (y + 0.5) * CELL;
+        const r1 = hashInt(x, y, seedNum + 505);
+        if (cls === CLASS.FOREST) {
+          if (r1 < 0.42) {
+            const size = 2.4 + hashInt(x, y, seedNum + 601) * 1.8;
+            c.fillStyle = "rgba(48, 84, 49, 0.58)";
+            c.beginPath();
+            c.moveTo(px, py - size * 1.3);
+            c.lineTo(px + size, py + size * 0.8);
+            c.lineTo(px - size, py + size * 0.8);
+            c.closePath();
+            c.fill();
+            c.fillStyle = "rgba(84, 58, 34, 0.55)";
+            c.fillRect(px - 0.6, py + size * 0.8, 1.2, size * 0.6);
+          }
+        } else if (cls === CLASS.MOUNTAIN) {
+          const elev = clamp((heights[idx] - (seaLevel + MOUNTAIN_BAND)) / 0.26, 0, 1);
+          if (r1 < 0.3 + elev * 0.25) {
+            const size = 2.8 + elev * 4.2;
+            c.fillStyle = "rgba(92, 66, 42, 0.5)";
+            c.beginPath();
+            c.moveTo(px, py - size * 1.1);
+            c.lineTo(px + size, py + size * 0.65);
+            c.lineTo(px - size, py + size * 0.65);
+            c.closePath();
+            c.fill();
+            if (elev > 0.42) {
+              c.fillStyle = "rgba(250, 245, 232, 0.78)";
+              c.beginPath();
+              c.moveTo(px, py - size * 1.1);
+              c.lineTo(px + size * 0.42, py - size * 0.24);
+              c.lineTo(px + size * 0.08, py - size * 0.34);
+              c.lineTo(px - size * 0.24, py - size * 0.2);
+              c.lineTo(px - size * 0.42, py - size * 0.24);
+              c.closePath();
+              c.fill();
+            }
+          }
+        } else if (cls === CLASS.PLAIN && r1 < 0.06) {
+          c.strokeStyle = "rgba(96, 112, 62, 0.45)";
+          c.lineWidth = 0.9;
+          c.beginPath();
+          c.moveTo(px - 1.6, py + 1.5);
+          c.lineTo(px - 2.1, py - 1.5);
+          c.moveTo(px, py + 1.5);
+          c.lineTo(px + 0.2, py - 2.2);
+          c.moveTo(px + 1.6, py + 1.5);
+          c.lineTo(px + 2.3, py - 1.2);
+          c.stroke();
+        }
+      }
+    }
+
+    // Subtle paper grain + vignette.
+    for (let i = 0; i < 900; i++) {
+      const rx = hashInt(i, 1, seedNum + 9) * WORLD_W;
+      const ry = hashInt(i, 2, seedNum + 9) * WORLD_H;
+      c.fillStyle = i % 2 === 0 ? "rgba(255,250,235,0.05)" : "rgba(60,40,20,0.04)";
+      c.fillRect(rx, ry, 2, 2);
+    }
+    const vignette = c.createRadialGradient(WORLD_W / 2, WORLD_H / 2, WORLD_H * 0.35, WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.72);
+    vignette.addColorStop(0, "rgba(0,0,0,0)");
+    vignette.addColorStop(1, "rgba(58, 38, 18, 0.28)");
+    c.fillStyle = vignette;
+    c.fillRect(0, 0, WORLD_W, WORLD_H);
+  }
+
+  // ---------- Screen rendering ----------
+
+  function fitScale() {
+    return Math.min(mapCssW / WORLD_W, mapCssH / WORLD_H);
+  }
+
+  function worldToScreen(wx, wy) {
+    const scale = fitScale() * view.zoom;
+    return {
+      x: (wx - view.centerX) * scale + mapCssW / 2,
+      y: (wy - view.centerY) * scale + mapCssH / 2,
+    };
+  }
+
+  function screenToWorld(sx, sy) {
+    const scale = fitScale() * view.zoom;
+    return {
+      x: view.centerX + (sx - mapCssW / 2) / scale,
+      y: view.centerY + (sy - mapCssH / 2) / scale,
+    };
+  }
+
+  function drawTownOverlay(c, cssW, cssH) {
+    const scale = fitScale() * view.zoom;
+    const fontSize = Math.max(10, Math.min(16, 12 * Math.sqrt(view.zoom)));
+    c.textBaseline = "middle";
+    for (const t of towns) {
+      const sx = (t.x - view.centerX) * scale + cssW / 2;
+      const sy = (t.y - view.centerY) * scale + cssH / 2;
+      if (sx < -80 || sy < -30 || sx > cssW + 80 || sy > cssH + 30) continue;
+      c.fillStyle = "#7a2e1f";
+      c.strokeStyle = "#f8edd6";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(sx, sy, t.major ? 4.4 : 3.3, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      // little roofs / spire
+      c.strokeStyle = "#7a2e1f";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      if (t.major) {
+        c.moveTo(sx - 4, sy - 4);
+        c.lineTo(sx, sy - 11);
+        c.lineTo(sx + 4, sy - 4);
+        c.moveTo(sx, sy - 11);
+        c.lineTo(sx, sy - 15);
+      } else {
+        c.moveTo(sx - 3, sy - 2.5);
+        c.lineTo(sx, sy - 7);
+        c.lineTo(sx + 3, sy - 2.5);
+      }
+      c.stroke();
+      c.font = `${t.major ? 700 : 600} ${fontSize}px Georgia, "Songti SC", "SimSun", serif`;
+      c.lineWidth = 3.2;
+      c.strokeStyle = "rgba(248, 238, 214, 0.9)";
+      c.strokeText(t.name, sx + 8, sy - 6);
+      c.fillStyle = "#3d2717";
+      c.fillText(t.name, sx + 8, sy - 6);
+    }
+  }
+
+  function drawBrushCursor(c) {
+    if (!pointerWorld || activeTool === "pan") return;
+    const scale = fitScale() * view.zoom;
+    const sx = (pointerWorld.x - view.centerX) * scale + mapCssW / 2;
+    const sy = (pointerWorld.y - view.centerY) * scale + mapCssH / 2;
+    const r = BRUSH_RADIUS * CELL * scale;
+    c.save();
+    c.beginPath();
+    c.arc(sx, sy, r, 0, Math.PI * 2);
+    c.strokeStyle = activeTool === "raise" ? "rgba(255, 236, 179, 0.95)" : "rgba(186, 230, 253, 0.95)";
+    c.lineWidth = 1.8;
+    c.setLineDash([5, 4]);
+    c.stroke();
+    c.restore();
+  }
+
+  function render() {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return;
+    mapCssW = rect.width;
+    mapCssH = rect.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const bw = Math.max(1, Math.round(mapCssW * dpr));
+    const bh = Math.max(1, Math.round(mapCssH * dpr));
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, bw, bh);
+    ctx.fillStyle = "#7faebe";
+    ctx.fillRect(0, 0, bw, bh);
+
+    const scale = fitScale() * view.zoom;
+    const tx = mapCssW / 2 - view.centerX * scale;
+    const ty = mapCssH / 2 - view.centerY * scale;
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * tx, dpr * ty);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(worldCanvas, 0, 0);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (showLabels) drawTownOverlay(ctx, mapCssW, mapCssH);
+    drawBrushCursor(ctx);
+  }
+
+  // ---------- Editing ----------
+
+  function stampBrush(wx, wy, direction) {
+    const cx = wx / CELL;
+    const cy = wy / CELL;
+    const minX = Math.max(0, Math.floor(cx - BRUSH_RADIUS));
+    const maxX = Math.min(COLS - 1, Math.ceil(cx + BRUSH_RADIUS));
+    const minY = Math.max(0, Math.floor(cy - BRUSH_RADIUS));
+    const maxY = Math.min(ROWS - 1, Math.ceil(cy + BRUSH_RADIUS));
+    let changed = false;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        if (d > BRUSH_RADIUS) continue;
+        const w = 1 - (d / BRUSH_RADIUS) * (d / BRUSH_RADIUS);
+        const idx = cellIndex(x, y);
+        const next = clamp(heights[idx] + direction * BRUSH_STRENGTH * w, 0, 1);
+        if (next !== heights[idx]) {
+          heights[idx] = next;
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  }
+
+  function flushBrushRebuild() {
+    needsRebuild = false;
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    rebuildDerived();
+    rebuildWorldCanvas();
+    render();
+  }
+
+  function scheduleBrushRebuild() {
+    needsRebuild = true;
+    if (!rafId) {
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (needsRebuild) flushBrushRebuild();
+      });
+    }
+  }
+
+  function applyBrushAt(wx, wy, direction) {
+    const changed = stampBrush(wx, wy, direction);
+    if (changed) {
+      rebuildDerived();
+      rebuildWorldCanvas();
+      render();
+    }
+    return changed;
+  }
+
+  function applyBrushStroke(from, to, direction) {
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    const steps = Math.max(1, Math.ceil(dist / (CELL * 1.4)));
+    let changed = false;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const wx = lerp(from.x, to.x, t);
+      const wy = lerp(from.y, to.y, t);
+      if (stampBrush(wx, wy, direction)) changed = true;
+    }
+    if (changed) {
+      rebuildDerived();
+      rebuildWorldCanvas();
+      render();
+    }
+  }
+
+  // ---------- Pointer interactions ----------
+
+  const pointers = new Map();
+  let dragMode = null; // "pan" | "paint" | "pinch"
+  let panStart = null;
+  let paintLast = null;
+  let pinchStart = null;
+  let movedDuringDrag = false;
+
+  function eventCssPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function zoomAt(cssX, cssY, nextZoom) {
+    const clamped = clamp(nextZoom, 0.4, 9);
+    if (Math.abs(clamped - view.zoom) < 1e-6) return;
+    const before = screenToWorld(cssX, cssY);
+    view.zoom = clamped;
+    const scale = fitScale() * view.zoom;
+    view.centerX = before.x - (cssX - mapCssW / 2) / scale;
+    view.centerY = before.y - (cssY - mapCssH / 2) / scale;
+    clampView();
+    render();
+  }
+
+  function clampView() {
+    const marginX = WORLD_W * 0.25;
+    const marginY = WORLD_H * 0.25;
+    view.centerX = clamp(view.centerX, -marginX, WORLD_W + marginX);
+    view.centerY = clamp(view.centerY, -marginY, WORLD_H + marginY);
+    view.zoom = clamp(view.zoom, 0.4, 9);
+  }
+
+  function pointerDown(e) {
+    if (e.pointerType === "mouse" && e.button === 2) return;
+    const css = eventCssPos(e);
+    pointers.set(e.pointerId, { cssX: css.x, cssY: css.y, clientX: e.clientX, clientY: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    if (pointers.size === 2) {
+      // Enter pinch mode; cancel any active paint/pan.
+      dragMode = "pinch";
+      needsRebuild = false;
+      const pts = [...pointers.values()];
+      const dist = Math.hypot(pts[0].cssX - pts[1].cssX, pts[0].cssY - pts[1].cssY) || 1;
+      const mid = { x: (pts[0].cssX + pts[1].cssX) / 2, y: (pts[0].cssY + pts[1].cssY) / 2 };
+      pinchStart = {
+        dist,
+        zoom: view.zoom,
+        worldMid: screenToWorld(mid.x, mid.y),
+      };
+      e.preventDefault();
+      return;
+    }
+    if (pointers.size !== 1) return;
+    const world = screenToWorld(css.x, css.y);
+    pointerWorld = world;
+    pointerInside = true;
+    if (activeTool === "pan") {
+      dragMode = "pan";
+      movedDuringDrag = false;
+      panStart = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        centerX: view.centerX,
+        centerY: view.centerY,
+      };
+    } else {
+      dragMode = "paint";
+      movedDuringDrag = false;
+      const direction = activeTool === "raise" ? 1 : -1;
+      paintLast = world;
+      applyBrushAt(world.x, world.y, direction);
+    }
+    e.preventDefault();
+  }
+
+  function pointerMove(e) {
+    const css = eventCssPos(e);
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { cssX: css.x, cssY: css.y, clientX: e.clientX, clientY: e.clientY });
+    }
+    const rect = canvas.getBoundingClientRect();
+    if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+      pointerInside = true;
+      pointerWorld = screenToWorld(css.x - 0, css.y - 0);
+    }
+    if (dragMode === "pinch" && pointers.size >= 2) {
+      const pts = [...pointers.values()];
+      const dist = Math.hypot(pts[0].cssX - pts[1].cssX, pts[0].cssY - pts[1].cssY) || 1;
+      const mid = { x: (pts[0].cssX + pts[1].cssX) / 2, y: (pts[0].cssY + pts[1].cssY) / 2 };
+      const nextZoom = pinchStart.zoom * (dist / pinchStart.dist);
+      const clamped = clamp(nextZoom, 0.4, 9);
+      view.zoom = clamped;
+      const scale = fitScale() * view.zoom;
+      view.centerX = pinchStart.worldMid.x - (mid.x - mapCssW / 2) / scale;
+      view.centerY = pinchStart.worldMid.y - (mid.y - mapCssH / 2) / scale;
+      clampView();
+      render();
+      e.preventDefault();
+      return;
+    }
+    if (dragMode === "pan" && panStart) {
+      const dx = e.clientX - panStart.clientX;
+      const dy = e.clientY - panStart.clientY;
+      if (Math.abs(dx) + Math.abs(dy) > 2) movedDuringDrag = true;
+      const scale = fitScale() * view.zoom;
+      view.centerX = panStart.centerX - dx / scale;
+      view.centerY = panStart.centerY - dy / scale;
+      clampView();
+      render();
+      e.preventDefault();
+      return;
+    }
+    if (dragMode === "paint" && paintLast) {
+      const current = screenToWorld(css.x, css.y);
+      if (Math.hypot(current.x - paintLast.x, current.y - paintLast.y) > 1e-4) {
+        movedDuringDrag = true;
+        const direction = activeTool === "raise" ? 1 : -1;
+        applyBrushStroke(paintLast, current, direction);
+        paintLast = current;
+      }
+      e.preventDefault();
+      return;
+    }
+    if (activeTool !== "pan" && pointerInside) {
+      render();
+    }
+  }
+
+  function pointerUp(e) {
+    pointers.delete(e.pointerId);
+    try { canvas.releasePointerCapture(e.pointerId); } catch {}
+    if (dragMode === "pinch") {
+      paintLast = null;
+      if (pointers.size < 2) {
+        if (pointers.size === 1) {
+          const p = [...pointers.values()][0];
+          dragMode = "pan";
+          panStart = { clientX: p.clientX, clientY: p.clientY, centerX: view.centerX, centerY: view.centerY };
+        } else {
+          dragMode = null;
+          panStart = null;
+        }
+      }
+      return;
+    }
+    if (pointers.size === 0) {
+      dragMode = null;
+      panStart = null;
+      paintLast = null;
+      if (needsRebuild) flushBrushRebuild();
+      if (activeTool !== "pan") render();
+    }
+  }
+
+  function pointerLeave() {
+    if (pointers.size === 0) {
+      pointerInside = false;
+      pointerWorld = null;
+      if (activeTool !== "pan") render();
+    }
+  }
+
+  function setTool(tool) {
+    activeTool = tool;
+    document.getElementById("tool-pan").classList.toggle("active", tool === "pan");
+    document.getElementById("tool-raise").classList.toggle("active", tool === "raise");
+    document.getElementById("tool-lower").classList.toggle("active", tool === "lower");
+    canvas.classList.toggle("painting", tool !== "pan");
+    render();
+  }
+
+  function setStatus(text) {
+    document.getElementById("status-line").textContent = text;
+  }
+
+  // ---------- Export ----------
+
+  function drawExportTowns(c, offsetY) {
+    if (!showLabels) return;
+    c.textBaseline = "middle";
+    for (const t of towns) {
+      const sx = t.x;
+      const sy = t.y + offsetY;
+      c.fillStyle = "#7a2e1f";
+      c.strokeStyle = "#f8edd6";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(sx, sy, t.major ? 4.6 : 3.4, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = "#7a2e1f";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(sx - 4, sy - 4);
+      c.lineTo(sx, sy - (t.major ? 11 : 7));
+      c.lineTo(sx + 4, sy - 4);
+      c.stroke();
+      c.font = `${t.major ? 700 : 600} 13px Georgia, "Songti SC", "SimSun", serif`;
+      c.lineWidth = 3.4;
+      c.strokeStyle = "rgba(248, 238, 214, 0.92)";
+      c.strokeText(t.name, sx + 9, sy - 7);
+      c.fillStyle = "#3d2717";
+      c.fillText(t.name, sx + 9, sy - 7);
+    }
+  }
+
+  function exportPNG() {
+    const headerH = 64;
+    const footerH = 54;
+    const out = document.createElement("canvas");
+    out.width = WORLD_W;
+    out.height = headerH + WORLD_H + footerH;
+    const c = out.getContext("2d");
+    c.fillStyle = "#f3e7c9";
+    c.fillRect(0, 0, out.width, out.height);
+    c.fillStyle = "#3d2c1c";
+    c.font = '700 26px Georgia, "Songti SC", "SimSun", serif';
+    c.textBaseline = "middle";
+    c.fillText("奇幻地图", 24, 26);
+    c.font = '13px "Segoe UI", "PingFang SC", sans-serif';
+    c.fillStyle = "#6d563d";
+    c.fillText(
+      `种子：${seedText} · 海平面 ${seaLevel.toFixed(2)} · 粗糙度 ${Math.round(roughness * 100)}% · ${new Date().toISOString().slice(0, 10)}`,
+      24,
+      47,
+    );
+    c.drawImage(worldCanvas, 0, headerH);
+    drawExportTowns(c, headerH);
+    // Legend strip
+    const legend = [
+      ["#86b6c6", "海洋"],
+      ["#ead8a4", "海岸"],
+      ["#d4d7a3", "平原"],
+      ["#8caf79", "森林"],
+      ["#c8b196", "山脉"],
+      ["#4ba3c7", "河流/湖泊"],
+      ["#7a2e1f", "城镇"],
+    ];
+    let lx = 24;
+    const ly = headerH + WORLD_H + footerH / 2;
+    c.font = '12px "Segoe UI", "PingFang SC", sans-serif';
+    c.textBaseline = "middle";
+    for (const [color, label] of legend) {
+      c.fillStyle = color;
+      c.fillRect(lx, ly - 5, 14, 11);
+      c.strokeStyle = "rgba(60,40,20,0.4)";
+      c.lineWidth = 1;
+      c.strokeRect(lx, ly - 5, 14, 11);
+      c.fillStyle = "#3d2c1c";
+      c.fillText(label, lx + 19, ly);
+      lx += 19 + c.measureText(label).width + 18;
+    }
+    c.strokeStyle = "#c2ad86";
+    c.lineWidth = 1;
+    c.strokeRect(0.5, 0.5, out.width - 1, out.height - 1);
+
+    out.toBlob((blob) => {
+      if (!blob) {
+        setStatus("导出失败：无法生成 PNG。");
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `fantasy-map-${seedText.replace(/[^a-zA-Z0-9_-]+/g, "_") || "map"}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setStatus("已导出 PNG（包含当前完整地图、城镇标签与图例）。");
+    }, "image/png");
+  }
+
+  // ---------- Event wiring ----------
+
+  canvas.addEventListener("pointerdown", pointerDown);
+  canvas.addEventListener("pointermove", pointerMove);
+  canvas.addEventListener("pointerup", pointerUp);
+  canvas.addEventListener("pointercancel", pointerUp);
+  canvas.addEventListener("pointerleave", pointerLeave);
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const css = eventCssPos(e);
+      const factor = Math.exp(-e.deltaY * 0.0015);
+      zoomAt(css.x, css.y, view.zoom * factor);
+    },
+    { passive: false },
+  );
+
+  document.getElementById("generate-btn").addEventListener("click", () => {
+    generateTerrain();
+    setStatus(`已按种子“${seedText}”生成地图。`);
+  });
+  document.getElementById("seed-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      generateTerrain();
+      setStatus(`已按种子“${seedText}”生成地图。`);
+    }
+  });
+  document.getElementById("random-seed").addEventListener("click", () => {
+    const words = ["Aetheria", "Eldoria", "Mythral", "Veyra", "Thalassa", "Oakhaven", "Stormreach", "Cindermoor", "Lunaris", "Driftwood"];
+    const w = words[Math.floor(Math.random() * words.length)];
+    const n = Math.floor(Math.random() * 9000 + 1000);
+    document.getElementById("seed-input").value = `${w}-${n}`;
+    generateTerrain();
+    setStatus(`已切换到随机种子“${seedText}”并生成地图。`);
+  });
+  document.getElementById("sea-slider").addEventListener("input", () => {
+    regradeFromSeaLevel();
+    setStatus(`海平面已调整为 ${seaLevel.toFixed(2)}，海岸线、地形分类与河流已更新。`);
+  });
+  document.getElementById("rough-slider").addEventListener("input", () => {
+    generateTerrain();
+    setStatus(`地形粗糙度已调整为 ${Math.round(roughness * 100)}%，已按种子“${seedText}”重新生成。`);
+  });
+  document.getElementById("labels-toggle").addEventListener("change", (e) => {
+    showLabels = e.target.checked;
+    render();
+  });
+  document.getElementById("tool-pan").addEventListener("click", () => setTool("pan"));
+  document.getElementById("tool-raise").addEventListener("click", () => {
+    setTool("raise");
+    setStatus("升高地形画笔已启用：在画布上拖动或触摸绘制，海岸与河流会联动更新。");
+  });
+  document.getElementById("tool-lower").addEventListener("click", () => {
+    setTool("lower");
+    setStatus("降低地形画笔已启用：在画布上拖动或触摸绘制，海岸与河流会联动更新。");
+  });
+  document.getElementById("zoom-in").addEventListener("click", () => zoomAt(mapCssW / 2, mapCssH / 2, view.zoom * 1.25));
+  document.getElementById("zoom-out").addEventListener("click", () => zoomAt(mapCssW / 2, mapCssH / 2, view.zoom / 1.25));
+  document.getElementById("fit-btn").addEventListener("click", () => {
+    view = { centerX: WORLD_W / 2, centerY: WORLD_H / 2, zoom: 1 };
+    render();
+  });
+  document.getElementById("export-btn").addEventListener("click", exportPNG);
+
+  if ("ResizeObserver" in window) {
+    const ro = new ResizeObserver(() => render());
+    ro.observe(canvas);
+  }
+  window.addEventListener("resize", () => render());
+
+  // ---------- Boot ----------
+
+  generateTerrain();
+  setStatus("默认地图已生成。可输入种子重新生成，或切换画笔编辑地形。");
+})();
+</script>
+</body>
+</html>

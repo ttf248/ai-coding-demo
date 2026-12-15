@@ -31,8 +31,8 @@
 ## 项目统计
 
 - 实验主题：16
-- 实验记录：560
-- 可预览记录：548
+- 实验记录：570
+- 可预览记录：558
 - 技术主题：14
 
 ## 实验目录
@@ -52,6 +52,7 @@
 | [瀑布流社区 · 首轮](demos/bluebook/runs/deepseek-v4-1-flash-0731-max-r01/Readme.md) | DeepSeek-V4.1-Flash-0731 / max | 2026-10-13 | [v2](demos/bluebook/runs/deepseek-v4-1-flash-0731-max-r01/prompt.md) | [打开](previews/bluebook/deepseek-v4-1-flash-0731-max-r01/index.html) |
 | [小蓝书 · 瀑布流社区](demos/bluebook/runs/deepseek-v4-1-flash-1017-high-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / high | 2026-10-19 | [v2](demos/bluebook/runs/deepseek-v4-1-flash-1017-high-r01/prompt.md) | [打开](previews/bluebook/deepseek-v4-1-flash-1017-high-r01/index.html) |
 | [小蓝书 · 瀑布流社区](demos/bluebook/runs/deepseek-v4-1-flash-1017-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / max | 2026-10-19 | [v2](demos/bluebook/runs/deepseek-v4-1-flash-1017-max-r01/prompt.md) | [打开](previews/bluebook/deepseek-v4-1-flash-1017-max-r01/index.html) |
+| [小蓝书 · 瀑布流社区](demos/bluebook/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v2](demos/bluebook/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](previews/bluebook/deepseek-v4-1-flash-1214-max-r01/index.html) |
 | [小蓝书 · 瀑布流社区](demos/bluebook/runs/deepseek-v4-pro-0813-high-r01/Readme.md) | DeepSeek-V4-Pro-0813 / high | 2026-10-13 | [v2](demos/bluebook/runs/deepseek-v4-pro-0813-high-r01/prompt.md) | [打开](previews/bluebook/deepseek-v4-pro-0813-high-r01/index.html) |
 | [小蓝书 · 瀑布流社区](demos/bluebook/runs/deepseek-v4-pro-0813-max-r01/Readme.md) | DeepSeek-V4-Pro-0813 / max | 2026-10-14 | [v2](demos/bluebook/runs/deepseek-v4-pro-0813-max-r01/prompt.md) | [打开](previews/bluebook/deepseek-v4-pro-0813-max-r01/index.html) |
 | [小蓝书 · 瀑布流社区](demos/bluebook/runs/gemini-3-8-flash-high-r01/Readme.md) | Gemini 3.8 Flash / high | 2026-10-09 | [v2](demos/bluebook/runs/gemini-3-8-flash-high-r01/prompt.md) | [打开](demos/bluebook/runs/gemini-3-8-flash-high-r01/index.html) |
@@ -114,6 +115,7 @@
 | [电路实验台 · 首轮](demos/circuit-lab/runs/deepseek-v4-1-flash-0731-max-r01/Readme.md) | DeepSeek-V4.1-Flash-0731 / max | 2026-10-13 | [v1](demos/circuit-lab/runs/deepseek-v4-1-flash-0731-max-r01/prompt.md) | [打开](demos/circuit-lab/runs/deepseek-v4-1-flash-0731-max-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/deepseek-v4-1-flash-1017-high-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / high | 2026-10-19 | [v1](demos/circuit-lab/runs/deepseek-v4-1-flash-1017-high-r01/prompt.md) | [打开](demos/circuit-lab/runs/deepseek-v4-1-flash-1017-high-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/deepseek-v4-1-flash-1017-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / max | 2026-10-19 | [v1](demos/circuit-lab/runs/deepseek-v4-1-flash-1017-max-r01/prompt.md) | [打开](demos/circuit-lab/runs/deepseek-v4-1-flash-1017-max-r01/index.html) |
+| [简化电路实验台](demos/circuit-lab/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v1](demos/circuit-lab/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](demos/circuit-lab/runs/deepseek-v4-1-flash-1214-max-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/deepseek-v4-pro-0813-high-r01/Readme.md) | DeepSeek-V4-Pro-0813 / high | 2026-10-13 | [v1](demos/circuit-lab/runs/deepseek-v4-pro-0813-high-r01/prompt.md) | [打开](demos/circuit-lab/runs/deepseek-v4-pro-0813-high-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/deepseek-v4-pro-0813-max-r01/Readme.md) | DeepSeek-V4-Pro-0813 / max | 2026-10-14 | [v1](demos/circuit-lab/runs/deepseek-v4-pro-0813-max-r01/prompt.md) | [打开](demos/circuit-lab/runs/deepseek-v4-pro-0813-max-r01/index.html) |
 | [简化电路实验台](demos/circuit-lab/runs/gemini-3-8-flash-high-r01/Readme.md) | Gemini 3.8 Flash / high | 2026-10-09 | [v1](demos/circuit-lab/runs/gemini-3-8-flash-high-r01/prompt.md) | [打开](demos/circuit-lab/runs/gemini-3-8-flash-high-r01/index.html) |
@@ -160,6 +162,7 @@
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
+| [增量目录同步与三路冲突合并 CLI](demos/dir-sync-cli/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v1](demos/dir-sync-cli/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/deepseek-v4-1-flash-1214-max-r01/report.html) |
 | [增量目录同步与三路冲突合并 CLI](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/gpt-6-2-astra-max-fast-r01/report.html) |
 | [增量目录同步与三路冲突合并 CLI](demos/dir-sync-cli/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/dir-sync-cli/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/gpt-astra-6-3-xhigh-r01/report.html) |
 | [增量目录同步与三路冲突合并 CLI · MiniMax-M4 high](demos/dir-sync-cli/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/dir-sync-cli/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/dir-sync-cli/runs/minimax-m4-high-r01/report.html) |
@@ -179,6 +182,7 @@
 | [奇幻地图 · 首轮](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-0731-max-r01/Readme.md) | DeepSeek-V4.1-Flash-0731 / max | 2026-10-13 | [v1](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-0731-max-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-0731-max-r01/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-1017-high-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / high | 2026-10-19 | [v1](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-1017-high-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-1017-high-r01/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-1017-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / max | 2026-10-19 | [v1](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-1017-max-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-1017-max-r01/index.html) |
+| [奇幻地图生成器](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v1](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/deepseek-v4-1-flash-1214-max-r01/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/deepseek-v4-pro-0813-high-r01/Readme.md) | DeepSeek-V4-Pro-0813 / high | 2026-10-13 | [v1](demos/fantasy-map-generator/runs/deepseek-v4-pro-0813-high-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/deepseek-v4-pro-0813-high-r01/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/deepseek-v4-pro-0813-max-r01/Readme.md) | DeepSeek-V4-Pro-0813 / max | 2026-10-14 | [v1](demos/fantasy-map-generator/runs/deepseek-v4-pro-0813-max-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/deepseek-v4-pro-0813-max-r01/index.html) |
 | [奇幻地图生成器](demos/fantasy-map-generator/runs/gemini-3-8-flash-high-r01/Readme.md) | Gemini 3.8 Flash / high | 2026-10-09 | [v1](demos/fantasy-map-generator/runs/gemini-3-8-flash-high-r01/prompt.md) | [打开](demos/fantasy-map-generator/runs/gemini-3-8-flash-high-r01/index.html) |
@@ -233,6 +237,7 @@
 | [彩色流体 · 首轮](demos/fluid-simulation/runs/deepseek-v4-1-flash-0731-max-r01/Readme.md) | DeepSeek-V4.1-Flash-0731 / max | 2026-10-13 | [v1](demos/fluid-simulation/runs/deepseek-v4-1-flash-0731-max-r01/prompt.md) | [打开](demos/fluid-simulation/runs/deepseek-v4-1-flash-0731-max-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/deepseek-v4-1-flash-1017-high-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / high | 2026-10-19 | [v1](demos/fluid-simulation/runs/deepseek-v4-1-flash-1017-high-r01/prompt.md) | [打开](demos/fluid-simulation/runs/deepseek-v4-1-flash-1017-high-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/deepseek-v4-1-flash-1017-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / max | 2026-10-19 | [v1](demos/fluid-simulation/runs/deepseek-v4-1-flash-1017-max-r01/prompt.md) | [打开](demos/fluid-simulation/runs/deepseek-v4-1-flash-1017-max-r01/index.html) |
+| [彩色流体实验台](demos/fluid-simulation/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v1](demos/fluid-simulation/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](demos/fluid-simulation/runs/deepseek-v4-1-flash-1214-max-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/deepseek-v4-pro-0813-high-r01/Readme.md) | DeepSeek-V4-Pro-0813 / high | 2026-10-13 | [v1](demos/fluid-simulation/runs/deepseek-v4-pro-0813-high-r01/prompt.md) | [打开](demos/fluid-simulation/runs/deepseek-v4-pro-0813-high-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/deepseek-v4-pro-0813-max-r01/Readme.md) | DeepSeek-V4-Pro-0813 / max | 2026-10-14 | [v1](demos/fluid-simulation/runs/deepseek-v4-pro-0813-max-r01/prompt.md) | [打开](demos/fluid-simulation/runs/deepseek-v4-pro-0813-max-r01/index.html) |
 | [彩色流体实验台](demos/fluid-simulation/runs/gemini-3-8-flash-high-r01/Readme.md) | Gemini 3.8 Flash / high | 2026-10-09 | [v1](demos/fluid-simulation/runs/gemini-3-8-flash-high-r01/prompt.md) | [打开](demos/fluid-simulation/runs/gemini-3-8-flash-high-r01/index.html) |
@@ -388,6 +393,7 @@
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
+| [迷你关系型 SQL 查询引擎](demos/mini-sql-engine/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v1](demos/mini-sql-engine/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/deepseek-v4-1-flash-1214-max-r01/report.html) |
 | [迷你关系型 SQL 查询引擎](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/gpt-6-2-astra-max-fast-r01/report.html) |
 | [迷你关系型 SQL 查询引擎](demos/mini-sql-engine/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/mini-sql-engine/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/gpt-astra-6-3-xhigh-r01/report.html) |
 | [迷你关系型 SQL 查询引擎 · MiniMax-M4 high](demos/mini-sql-engine/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/mini-sql-engine/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/mini-sql-engine/runs/minimax-m4-high-r01/report.html) |
@@ -559,6 +565,7 @@
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
+| [多模块任务调度器缺陷排查与重构](demos/scheduler-debug-refactor/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v1](demos/scheduler-debug-refactor/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/deepseek-v4-1-flash-1214-max-r01/report.html) |
 | [多模块任务调度器缺陷排查与重构](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/gpt-6-2-astra-max-fast-r01/report.html) |
 | [多模块任务调度器缺陷排查与重构](demos/scheduler-debug-refactor/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/scheduler-debug-refactor/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/gpt-astra-6-3-xhigh-r01/report.html) |
 | [多模块任务调度器缺陷排查与重构 · MiniMax-M4 high](demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/scheduler-debug-refactor/runs/minimax-m4-high-r01/report.html) |
@@ -586,6 +593,7 @@
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
+| [高并发票务预订与幂等账本服务](demos/ticket-ledger-api/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v1](demos/ticket-ledger-api/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/deepseek-v4-1-flash-1214-max-r01/report.html) |
 | [高并发票务预订与幂等账本服务](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/Readme.md) | GPT-6.2-Astra / max-fast | 2026-12-01 | [v1](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/gpt-6-2-astra-max-fast-r01/report.html) |
 | [高并发票务预订与幂等账本服务](demos/ticket-ledger-api/runs/gpt-astra-6-3-xhigh-r01/Readme.md) | GPT-6.3 Astra / xhigh | 2026-12-12 | [v1](demos/ticket-ledger-api/runs/gpt-astra-6-3-xhigh-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/gpt-astra-6-3-xhigh-r01/report.html) |
 | [高并发票务预订与幂等账本服务 · MiniMax-M4 high](demos/ticket-ledger-api/runs/minimax-m4-high-r01/Readme.md) | MiniMax-M4 / high | 2026-12-04 | [v1](demos/ticket-ledger-api/runs/minimax-m4-high-r01/prompt.md) | [打开](demos/ticket-ledger-api/runs/minimax-m4-high-r01/report.html) |
@@ -605,6 +613,7 @@
 | [体素工地 · 首轮](demos/voxel-construction-site/runs/deepseek-v4-1-flash-0731-max-r01/Readme.md) | DeepSeek-V4.1-Flash-0731 / max | 2026-10-13 | [v1](demos/voxel-construction-site/runs/deepseek-v4-1-flash-0731-max-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/deepseek-v4-1-flash-0731-max-r01/index.html) |
 | [体素微缩建筑工地](demos/voxel-construction-site/runs/deepseek-v4-1-flash-1017-high-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / high | 2026-10-19 | [v1](demos/voxel-construction-site/runs/deepseek-v4-1-flash-1017-high-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/deepseek-v4-1-flash-1017-high-r01/index.html) |
 | [体素微缩建筑工地](demos/voxel-construction-site/runs/deepseek-v4-1-flash-1017-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / max | 2026-10-19 | [v1](demos/voxel-construction-site/runs/deepseek-v4-1-flash-1017-max-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/deepseek-v4-1-flash-1017-max-r01/index.html) |
+| [体素微缩建筑工地](demos/voxel-construction-site/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v1](demos/voxel-construction-site/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/deepseek-v4-1-flash-1214-max-r01/index.html) |
 | [体素微缩建筑工地](demos/voxel-construction-site/runs/deepseek-v4-pro-0813-high-r01/Readme.md) | DeepSeek-V4-Pro-0813 / high | 2026-10-13 | [v1](demos/voxel-construction-site/runs/deepseek-v4-pro-0813-high-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/deepseek-v4-pro-0813-high-r01/index.html) |
 | [体素微缩建筑工地沙盘](demos/voxel-construction-site/runs/deepseek-v4-pro-0813-max-r01/Readme.md) | DeepSeek-V4-Pro-0813 / max | 2026-10-14 | [v1](demos/voxel-construction-site/runs/deepseek-v4-pro-0813-max-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/deepseek-v4-pro-0813-max-r01/index.html) |
 | [体素微缩建筑工地沙盘](demos/voxel-construction-site/runs/gemini-3-8-flash-high-r01/Readme.md) | Gemini 3.8 Flash / high | 2026-10-09 | [v1](demos/voxel-construction-site/runs/gemini-3-8-flash-high-r01/prompt.md) | [打开](demos/voxel-construction-site/runs/gemini-3-8-flash-high-r01/index.html) |
@@ -665,6 +674,7 @@
 | [YouTube UI 参考图 · 首轮](demos/youtube-ui/runs/deepseek-v4-1-flash-0731-max-r01/Readme.md) | DeepSeek-V4.1-Flash-0731 / max | 2026-10-13 | [v1](demos/youtube-ui/runs/deepseek-v4-1-flash-0731-max-r01/prompt.md) | [打开](demos/youtube-ui/runs/deepseek-v4-1-flash-0731-max-r01/index.html) |
 | [YouTube UI 模块](demos/youtube-ui/runs/deepseek-v4-1-flash-1017-high-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / high | 2026-10-19 | [v1](demos/youtube-ui/runs/deepseek-v4-1-flash-1017-high-r01/prompt.md) | [打开](demos/youtube-ui/runs/deepseek-v4-1-flash-1017-high-r01/index.html) |
 | [YouTube UI 模块](demos/youtube-ui/runs/deepseek-v4-1-flash-1017-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1017 / max | 2026-10-19 | [v1](demos/youtube-ui/runs/deepseek-v4-1-flash-1017-max-r01/prompt.md) | [打开](demos/youtube-ui/runs/deepseek-v4-1-flash-1017-max-r01/index.html) |
+| [YouTube UI 模块](demos/youtube-ui/runs/deepseek-v4-1-flash-1214-max-r01/Readme.md) | DeepSeek-V4.1-Flash-1214 / max | 2026-12-15 | [v1](demos/youtube-ui/runs/deepseek-v4-1-flash-1214-max-r01/prompt.md) | [打开](demos/youtube-ui/runs/deepseek-v4-1-flash-1214-max-r01/index.html) |
 | [YouTube UI 模块](demos/youtube-ui/runs/deepseek-v4-pro-0813-high-r01/Readme.md) | DeepSeek-V4-Pro-0813 / high | 2026-10-13 | [v1](demos/youtube-ui/runs/deepseek-v4-pro-0813-high-r01/prompt.md) | [打开](demos/youtube-ui/runs/deepseek-v4-pro-0813-high-r01/index.html) |
 | [YouTube UI 模块原型](demos/youtube-ui/runs/deepseek-v4-pro-0813-max-r01/Readme.md) | DeepSeek-V4-Pro-0813 / max | 2026-10-14 | [v1](demos/youtube-ui/runs/deepseek-v4-pro-0813-max-r01/prompt.md) | [打开](demos/youtube-ui/runs/deepseek-v4-pro-0813-max-r01/index.html) |
 | [YouTube UI 模块](demos/youtube-ui/runs/gemini-3-8-flash-high-r01/Readme.md) | Gemini 3.8 Flash / high | 2026-10-09 | [v1](demos/youtube-ui/runs/gemini-3-8-flash-high-r01/prompt.md) | [打开](demos/youtube-ui/runs/gemini-3-8-flash-high-r01/index.html) |

@@ -1,0 +1,1224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>彩色流体实验台</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #070b16;
+    --panel: #101829;
+    --panel-2: #162136;
+    --line: #263652;
+    --ink: #e8f0ff;
+    --muted: #93a6c4;
+    --accent: #38bdf8;
+    --accent-2: #f472b6;
+    --danger: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(circle at 18% 0%, #14223d 0%, var(--bg) 58%);
+    color: var(--ink);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 16px 14px 34px; }
+  header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+  header.top h1 { margin: 0; font-size: 22px; letter-spacing: 0.5px; }
+  header.top p { margin: 0; font-size: 13px; color: var(--muted); }
+  .panel {
+    background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0)), var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+  }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 12px; align-items: start; }
+  @media (max-width: 920px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  .stage-card { padding: 10px; }
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: 11px;
+    overflow: hidden;
+    border: 1px solid #22314c;
+    background: #070b16;
+  }
+  canvas#fluid-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .stage-message {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    text-align: center;
+    background: rgba(7, 11, 22, 0.86);
+    backdrop-filter: blur(3px);
+    z-index: 3;
+  }
+  .stage-message[hidden] { display: none; }
+  .stage-message-inner { max-width: 520px; }
+  .stage-message strong { display: block; font-size: 17px; margin-bottom: 8px; color: #ffd7d7; }
+  .stage-message p { margin: 0; color: #c7d4ea; font-size: 13px; line-height: 1.65; }
+  .stage-badge {
+    position: absolute; left: 10px; bottom: 10px; z-index: 2;
+    font-size: 11px; color: #d8e6ff;
+    background: rgba(8, 14, 28, 0.62);
+    border: 1px solid rgba(120, 160, 220, 0.22);
+    padding: 4px 8px; border-radius: 999px;
+    pointer-events: none;
+  }
+  .hint { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .controls { padding: 12px; display: grid; gap: 11px; }
+  .controls h2 { margin: 0; font-size: 14px; letter-spacing: 0.3px; }
+  .control { display: grid; gap: 4px; min-width: 0; }
+  .control label { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .control label b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+  .color-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  input[type="color"] {
+    width: 46px; height: 34px; padding: 2px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel-2); cursor: pointer;
+  }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .swatch-btn {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25);
+    cursor: pointer; padding: 0; min-height: 0;
+  }
+  .swatch-btn:hover { border-color: #fff; }
+  select {
+    width: 100%; font: inherit; font-size: 14px; color: var(--ink);
+    background: #0b1425; border: 1px solid #344966; border-radius: 8px; padding: 7px 8px;
+  }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button {
+    font: inherit; color: var(--ink); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px;
+    cursor: pointer; min-height: 38px; white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    touch-action: manipulation;
+  }
+  button:hover { background: #22324f; border-color: #3b527a; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: #0f3a55; border-color: #1f6f97; color: #e2f7ff; }
+  button.primary:hover { background: #124868; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .status {
+    margin-top: 10px; font-size: 12px; color: var(--muted);
+    border-top: 1px solid var(--line); padding-top: 9px; line-height: 1.6;
+  }
+  .status.error { color: #ffc9d0; }
+  .notes { padding: 12px; font-size: 12px; color: var(--muted); }
+  .notes h2 { margin: 0 0 7px; font-size: 14px; color: var(--ink); }
+  .notes ol { margin: 0; padding-left: 17px; }
+  .notes li { margin-bottom: 4px; }
+  @media (max-width: 520px) {
+    .wrap { padding: 10px 8px 28px; }
+    header.top h1 { font-size: 19px; }
+    .stage-card, .controls { padding: 9px; }
+    .btn-grid { grid-template-columns: 1fr 1fr; }
+    button { padding: 7px 8px; font-size: 13px; }
+  }
+</style>
+  <script src="../../../../assets/analytics.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>彩色流体实验台</h1>
+    <p>WebGL 实时二维流体模拟：平流 · 散度 · 压力迭代 · 速度投影 · 染料混色</p>
+  </header>
+
+  <div class="layout">
+    <section class="panel stage-card" aria-label="流体画布">
+      <div class="stage">
+        <canvas id="fluid-canvas" aria-label="WebGL 流体模拟画布"></canvas>
+        <div class="stage-badge" id="stage-badge">初始化中…</div>
+        <div class="stage-message" id="stage-message" hidden>
+          <div class="stage-message-inner">
+            <strong id="stage-message-title">无法运行流体模拟</strong>
+            <p id="stage-message-body"></p>
+          </div>
+        </div>
+      </div>
+      <div class="hint">
+        <span>鼠标 / 手指在画布上按住拖动：注入颜色与动量</span>
+        <span>支持触摸屏</span>
+        <span>所有参数均实时作用于 GPU 求解</span>
+      </div>
+      <div class="status" id="status-line" role="status" aria-live="polite"></div>
+    </section>
+
+    <aside class="panel controls" aria-label="模拟控制">
+      <h2>模拟控制</h2>
+      <div class="control">
+        <label for="color-input">染料颜色</label>
+        <div class="color-row">
+          <input id="color-input" type="color" value="#ff3ea5" aria-label="选择染料颜色" />
+          <div class="swatches" id="swatches">
+            <button class="swatch-btn" type="button" data-color="#ff3ea5" style="background:#ff3ea5" title="霓虹粉"></button>
+            <button class="swatch-btn" type="button" data-color="#22d3ee" style="background:#22d3ee" title="青色"></button>
+            <button class="swatch-btn" type="button" data-color="#a3e635" style="background:#a3e635" title="青柠"></button>
+            <button class="swatch-btn" type="button" data-color="#fbbf24" style="background:#fbbf24" title="琥珀"></button>
+            <button class="swatch-btn" type="button" data-color="#a78bfa" style="background:#a78bfa" title="紫罗兰"></button>
+          </div>
+        </div>
+      </div>
+      <div class="control">
+        <label for="force-slider">注入力度 <b id="force-value">1.00</b></label>
+        <input id="force-slider" type="range" min="0.2" max="3" step="0.05" value="1" />
+      </div>
+      <div class="control">
+        <label for="dissipation-slider">染料消散 <b id="dissipation-value">0.60</b></label>
+        <input id="dissipation-slider" type="range" min="0" max="3" step="0.05" value="0.6" />
+      </div>
+      <div class="control">
+        <label for="iterations-slider">压力迭代次数 <b id="iterations-value">20</b></label>
+        <input id="iterations-slider" type="range" min="4" max="40" step="1" value="20" />
+      </div>
+      <div class="control">
+        <label for="resolution-slider">模拟分辨率 <b id="resolution-value">96</b></label>
+        <input id="resolution-slider" type="range" min="48" max="160" step="8" value="96" />
+      </div>
+      <div class="btn-grid">
+        <button id="pause-btn" type="button" class="primary">暂停</button>
+        <button id="clear-btn" type="button">清空</button>
+        <button id="reset-btn" type="button">重置参数</button>
+        <button id="shot-btn" type="button" class="primary">保存 PNG</button>
+      </div>
+      <div class="notes" style="padding:0; border:0">
+        <h2>操作说明</h2>
+        <ol>
+          <li>按住画布拖动：注入所选颜色并推动流体。</li>
+          <li>暂停后画面停止演化；继续后恢复求解。</li>
+          <li>清空移除全部染料与速度场；重置参数恢复默认控制值。</li>
+          <li>降低分辨率可提升帧率；GPU 资源在重建时释放。</li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const canvas = document.getElementById("fluid-canvas");
+  const badge = document.getElementById("stage-badge");
+  const messageEl = document.getElementById("stage-message");
+  const messageTitle = document.getElementById("stage-message-title");
+  const messageBody = document.getElementById("stage-message-body");
+  const statusEl = document.getElementById("status-line");
+
+  const DEFAULTS = {
+    color: "#ff3ea5",
+    force: 1.0,
+    dissipation: 0.6,
+    iterations: 20,
+    resolution: 96,
+  };
+  const MAX_DPR = 2;
+  const MAX_CANVAS_SIDE = 1440;
+
+  const controls = {
+    color: document.getElementById("color-input"),
+    force: document.getElementById("force-slider"),
+    dissipation: document.getElementById("dissipation-slider"),
+    iterations: document.getElementById("iterations-slider"),
+    resolution: document.getElementById("resolution-slider"),
+    forceValue: document.getElementById("force-value"),
+    dissipationValue: document.getElementById("dissipation-value"),
+    iterationsValue: document.getElementById("iterations-value"),
+    resolutionValue: document.getElementById("resolution-value"),
+    pauseBtn: document.getElementById("pause-btn"),
+    clearBtn: document.getElementById("clear-btn"),
+    resetBtn: document.getElementById("reset-btn"),
+    shotBtn: document.getElementById("shot-btn"),
+  };
+
+  let gl = null;
+  let glKind = "webgl";
+  let glFormat = null;
+  let glReady = false;
+  let paused = false;
+  let rafId = 0;
+  let lastTime = 0;
+  let sim = null;
+  let programs = {};
+  let quadBuffer = null;
+  let resolutionValue = DEFAULTS.resolution;
+  let failureShown = false;
+  const pointer = {
+    active: false,
+    id: null,
+    lastClientX: 0,
+    lastClientY: 0,
+    uv: { x: 0.5, y: 0.5 },
+    dxPx: 0,
+    dyPx: 0,
+    dyePending: false,
+  };
+
+  function setStatus(text, isError) {
+    statusEl.textContent = text;
+    statusEl.className = "status" + (isError ? " error" : "");
+  }
+
+  function showFailure(title, body) {
+    failureShown = true;
+    messageTitle.textContent = title;
+    messageBody.textContent = body;
+    messageEl.hidden = false;
+    badge.textContent = "不可用";
+    badge.style.display = "none";
+    paused = true;
+    for (const el of document.querySelectorAll(".controls input, .controls select, .controls button")) {
+      el.disabled = true;
+    }
+  }
+
+  function hideFailure() {
+    failureShown = false;
+    messageEl.hidden = true;
+    badge.style.display = "";
+    for (const el of document.querySelectorAll(".controls input, .controls select, .controls button")) {
+      el.disabled = false;
+    }
+    controls.pauseBtn.disabled = false;
+  }
+
+  // ---------- WebGL capability probing ----------
+
+  function probeFormat(kind) {
+    const probe = document.createElement("canvas");
+    probe.width = 4;
+    probe.height = 4;
+    let ctx;
+    try {
+      ctx =
+        kind === "webgl2"
+          ? probe.getContext("webgl2", { alpha: false, antialias: false })
+          : probe.getContext("webgl", { alpha: false, antialias: false }) ||
+            probe.getContext("experimental-webgl", { alpha: false, antialias: false });
+    } catch {
+      ctx = null;
+    }
+    if (!ctx) return null;
+    let config = null;
+    let activate = [];
+    if (kind === "webgl2") {
+      const cbf =
+        ctx.getExtension("EXT_color_buffer_float") ||
+        ctx.getExtension("EXT_color_buffer_half_float");
+      if (!cbf) return null;
+      config = {
+        internalFormat: ctx.RGBA16F,
+        format: ctx.RGBA,
+        type: ctx.HALF_FLOAT,
+      };
+      activate = ["EXT_color_buffer_float", "EXT_color_buffer_half_float", "OES_texture_float_linear"];
+    } else {
+      const half = ctx.getExtension("OES_texture_half_float");
+      const halfLinear = ctx.getExtension("OES_texture_half_float_linear");
+      if (half && halfLinear) {
+        config = {
+          internalFormat: ctx.RGBA,
+          format: ctx.RGBA,
+          type: half.HALF_FLOAT_OES,
+        };
+        activate = ["OES_texture_half_float", "OES_texture_half_float_linear"];
+      } else {
+        const floatExt = ctx.getExtension("OES_texture_float");
+        const floatLinear = ctx.getExtension("OES_texture_float_linear");
+        if (floatExt && floatLinear) {
+          config = { internalFormat: ctx.RGBA, format: ctx.RGBA, type: ctx.FLOAT };
+          activate = ["OES_texture_float", "OES_texture_float_linear"];
+        }
+      }
+      if (!config) return null;
+    }
+    // Verify render-to-texture with linear filtering is framebuffer complete.
+    const tex = ctx.createTexture();
+    ctx.bindTexture(ctx.TEXTURE_2D, tex);
+    ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MIN_FILTER, ctx.LINEAR);
+    ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MAG_FILTER, ctx.LINEAR);
+    ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_WRAP_S, ctx.CLAMP_TO_EDGE);
+    ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_WRAP_T, ctx.CLAMP_TO_EDGE);
+    ctx.texImage2D(ctx.TEXTURE_2D, 0, config.internalFormat, 4, 4, 0, config.format, config.type, null);
+    const fb = ctx.createFramebuffer();
+    ctx.bindFramebuffer(ctx.FRAMEBUFFER, fb);
+    ctx.framebufferTexture2D(ctx.FRAMEBUFFER, ctx.COLOR_ATTACHMENT0, ctx.TEXTURE_2D, tex, 0);
+    const complete =
+      ctx.checkFramebufferStatus(ctx.FRAMEBUFFER) === ctx.FRAMEBUFFER_COMPLETE &&
+      ctx.getError() === ctx.NO_ERROR;
+    const linerOk =
+      ctx.getTexParameter(ctx.TEXTURE_2D, ctx.TEXTURE_MIN_FILTER) === ctx.LINEAR;
+    ctx.bindFramebuffer(ctx.FRAMEBUFFER, null);
+    ctx.deleteFramebuffer(fb);
+    ctx.deleteTexture(tex);
+    if (!complete || !linerOk) return null;
+    return { kind, config, activate };
+  }
+
+  function detectContext() {
+    const candidates = ["webgl2", "webgl"];
+    for (const kind of candidates) {
+      const res = probeFormat(kind);
+      if (res) return res;
+    }
+    return null;
+  }
+
+  // ---------- Shaders ----------
+
+  const BASE_VERTEX = `
+precision highp float;
+attribute vec2 aPosition;
+varying vec2 vUv;
+void main() {
+  vUv = aPosition * 0.5 + 0.5;
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}
+`;
+
+  const SPLAT_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTarget;
+uniform vec2 uPoint;
+uniform vec2 uVector;
+uniform vec3 uColor;
+uniform float uAspect;
+uniform float uRadius;
+uniform float uMode;
+void main() {
+  vec2 p = vUv - uPoint;
+  p.x *= uAspect;
+  float s = exp(-dot(p, p) / uRadius);
+  vec4 base = texture2D(uTarget, vUv);
+  if (uMode < 0.5) {
+    gl_FragColor = vec4(base.rg + uVector * s, 0.0, 1.0);
+  } else {
+    gl_FragColor = vec4(base.rgb + uColor * s, 1.0);
+  }
+}
+`;
+
+  const ADVECT_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uVelocity;
+uniform sampler2D uSource;
+uniform float uDt;
+uniform float uDecay;
+uniform float uIsVelocity;
+void main() {
+  vec2 vel = texture2D(uVelocity, vUv).xy;
+  vec2 coord = vUv - uDt * vel;
+  coord = clamp(coord, 0.001, 0.999);
+  if (uIsVelocity > 0.5) {
+    vec2 result = texture2D(uSource, coord).xy;
+    gl_FragColor = vec4(result, 0.0, 1.0);
+  } else {
+    vec3 result = texture2D(uSource, coord).rgb;
+    result *= exp(-uDecay * uDt);
+    gl_FragColor = vec4(result, 1.0);
+  }
+}
+`;
+
+  const DIVERGENCE_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uVelocity;
+uniform vec2 uTexel;
+void main() {
+  float L = texture2D(uVelocity, vUv - vec2(uTexel.x, 0.0)).x;
+  float R = texture2D(uVelocity, vUv + vec2(uTexel.x, 0.0)).x;
+  float T = texture2D(uVelocity, vUv + vec2(0.0, uTexel.y)).y;
+  float B = texture2D(uVelocity, vUv - vec2(0.0, uTexel.y)).y;
+  vec2 C = texture2D(uVelocity, vUv).xy;
+  if (vUv.x - uTexel.x < 0.0) { L = -C.x; }
+  if (vUv.x + uTexel.x > 1.0) { R = -C.x; }
+  if (vUv.y - uTexel.y < 0.0) { B = -C.y; }
+  if (vUv.y + uTexel.y > 1.0) { T = -C.y; }
+  float div = 0.5 * (R - L + T - B);
+  gl_FragColor = vec4(div, 0.0, 0.0, 1.0);
+}
+`;
+
+  const PRESSURE_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uPressure;
+uniform sampler2D uDivergence;
+uniform vec2 uTexel;
+void main() {
+  float L = texture2D(uPressure, vUv - vec2(uTexel.x, 0.0)).x;
+  float R = texture2D(uPressure, vUv + vec2(uTexel.x, 0.0)).x;
+  float T = texture2D(uPressure, vUv + vec2(0.0, uTexel.y)).x;
+  float B = texture2D(uPressure, vUv - vec2(0.0, uTexel.y)).x;
+  float div = texture2D(uDivergence, vUv).x;
+  float pressure = (L + R + T + B - div) * 0.25;
+  gl_FragColor = vec4(pressure, 0.0, 0.0, 1.0);
+}
+`;
+
+  const GRADIENT_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uPressure;
+uniform sampler2D uVelocity;
+uniform vec2 uTexel;
+void main() {
+  float L = texture2D(uPressure, vUv - vec2(uTexel.x, 0.0)).x;
+  float R = texture2D(uPressure, vUv + vec2(uTexel.x, 0.0)).x;
+  float T = texture2D(uPressure, vUv + vec2(0.0, uTexel.y)).x;
+  float B = texture2D(uPressure, vUv - vec2(0.0, uTexel.y)).x;
+  vec2 velocity = texture2D(uVelocity, vUv).xy;
+  velocity -= 0.5 * vec2(R - L, T - B);
+  gl_FragColor = vec4(velocity, 0.0, 1.0);
+}
+`;
+
+  const DISPLAY_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTexture;
+void main() {
+  vec3 c = max(texture2D(uTexture, vUv).rgb, 0.0);
+  c = 1.0 - exp(-c * 1.35);
+  c = pow(c, vec3(0.9));
+  vec3 bg = vec3(0.027, 0.043, 0.086);
+  gl_FragColor = vec4(bg + c, 1.0);
+}
+`;
+
+  const COPY_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTexture;
+void main() {
+  gl_FragColor = vec4(texture2D(uTexture, vUv).rgb, 1.0);
+}
+`;
+
+  function adaptSource(src, type) {
+    if (glKind !== "webgl2") return src;
+    let out = "#version 300 es\n" + src;
+    if (type === "vertex") {
+      out = out.replace(/\battribute\b/g, "in").replace(/\bvarying\b/g, "out");
+    } else {
+      out = out.replace(/\bvarying\b/g, "in").replace(/\btexture2D\b/g, "texture").replace(/gl_FragColor/g, "outColor");
+      out = out.replace("precision highp float;", "precision highp float;\nout vec4 outColor;");
+    }
+    return out;
+  }
+
+  function compileShader(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, adaptSource(source, type === gl.VERTEX_SHADER ? "vertex" : "fragment"));
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error("Shader compile failed: " + log);
+    }
+    return shader;
+  }
+
+  function createProgram(fragmentSource) {
+    const vs = compileShader(gl.VERTEX_SHADER, BASE_VERTEX);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fragmentSource);
+    const program = gl.createProgram();
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(program);
+      gl.deleteProgram(program);
+      throw new Error("Program link failed: " + log);
+    }
+    const uniforms = {};
+    const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < count; i++) {
+      const info = gl.getActiveUniform(program, i);
+      if (info) uniforms[info.name] = gl.getUniformLocation(program, info.name);
+    }
+    return {
+      program,
+      uniforms,
+      attrib: gl.getAttribLocation(program, "aPosition"),
+      dispose() {
+        gl.deleteProgram(program);
+      },
+    };
+  }
+
+  // ---------- GPU resources ----------
+
+  function createFBO(w, h) {
+    const tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      glFormat.internalFormat,
+      w,
+      h,
+      0,
+      glFormat.format,
+      glFormat.type,
+      null,
+    );
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    if (status !== gl.FRAMEBUFFER_COMPLETE) {
+      gl.deleteFramebuffer(fbo);
+      gl.deleteTexture(tex);
+      throw new Error("Framebuffer incomplete: 0x" + status.toString(16));
+    }
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    return {
+      fbo,
+      tex,
+      w,
+      h,
+      dispose() {
+        gl.deleteFramebuffer(fbo);
+        gl.deleteTexture(tex);
+      },
+    };
+  }
+
+  function createDoubleFBO(w, h) {
+    const a = createFBO(w, h);
+    const b = createFBO(w, h);
+    return {
+      read: a,
+      write: b,
+      dispose() {
+        a.dispose();
+        b.dispose();
+      },
+      swap() {
+        const t = this.read;
+        this.read = this.write;
+        this.write = t;
+      },
+    };
+  }
+
+  function bindQuad(program) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.enableVertexAttribArray(program.attrib);
+    gl.vertexAttribPointer(program.attrib, 2, gl.FLOAT, false, 0, 0);
+  }
+
+  function bindTexture(unit, texture) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+  }
+
+  function renderPass(program, target, setup) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
+    gl.viewport(0, 0, target ? target.w : canvas.width, target ? target.h : canvas.height);
+    gl.useProgram(program.program);
+    bindQuad(program);
+    setup(program.uniforms || {});
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function initGLResources() {
+    programs = {
+      splat: createProgram(SPLAT_FRAG),
+      advect: createProgram(ADVECT_FRAG),
+      divergence: createProgram(DIVERGENCE_FRAG),
+      pressure: createProgram(PRESSURE_FRAG),
+      gradient: createProgram(GRADIENT_FRAG),
+      display: createProgram(DISPLAY_FRAG),
+      copy: createProgram(COPY_FRAG),
+    };
+    quadBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  }
+
+  function disposeSim() {
+    if (!sim) return;
+    sim.velocity.dispose();
+    sim.dye.dispose();
+    sim.divergence.dispose();
+    sim.pressure.dispose();
+    sim = null;
+  }
+
+  function disposeAllGL() {
+    disposeSim();
+    if (programs) {
+      for (const p of Object.values(programs)) {
+        try { p.dispose(); } catch {}
+      }
+      programs = {};
+    }
+    if (gl && quadBuffer) {
+      try { gl.deleteBuffer(quadBuffer); } catch {}
+      quadBuffer = null;
+    }
+  }
+
+  function resizeCanvasBacking() {
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(1, rect.width);
+    const cssH = Math.max(1, rect.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    let w = Math.round(cssW * dpr);
+    let h = Math.round(cssH * dpr);
+    const side = Math.max(w, h);
+    if (side > MAX_CANVAS_SIDE) {
+      const k = MAX_CANVAS_SIDE / side;
+      w = Math.max(1, Math.round(w * k));
+      h = Math.max(1, Math.round(h * k));
+    }
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    return { cssW, cssH, aspect: cssW / cssH };
+  }
+
+  function computeSimSize(aspect) {
+    const longest = resolutionValue;
+    let w;
+    let h;
+    if (aspect >= 1) {
+      w = longest;
+      h = Math.max(16, Math.round(longest / aspect));
+    } else {
+      h = longest;
+      w = Math.max(16, Math.round(longest * aspect));
+    }
+    return { w, h, aspect };
+  }
+
+  function copyTextureInto(oldTex, target) {
+    renderPass(programs.copy, target, (u) => {
+      gl.uniform1i(u.uTexture, 0);
+      bindTexture(0, oldTex);
+    });
+  }
+
+  function createSim(preserveDye) {
+    const { aspect } = resizeCanvasBacking();
+    const { w, h } = computeSimSize(aspect);
+    const nextSim = {
+      w,
+      h,
+      aspect,
+      velocity: createDoubleFBO(w, h),
+      dye: createDoubleFBO(w, h),
+      divergence: createFBO(w, h),
+      pressure: createDoubleFBO(w, h),
+    };
+    if (preserveDye && sim) {
+      copyTextureInto(sim.dye.read.tex, nextSim.dye.read);
+    }
+    const oldSim = sim;
+    sim = nextSim;
+    if (oldSim) {
+      oldSim.velocity.dispose();
+      oldSim.dye.dispose();
+      oldSim.divergence.dispose();
+      oldSim.pressure.dispose();
+    }
+  }
+
+  function clearSimulation() {
+    if (!gl || !sim) return;
+    gl.disable(gl.BLEND);
+    const clearTarget = (target) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+      gl.viewport(0, 0, target.w, target.h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    };
+    for (const tex of [sim.velocity.read, sim.velocity.write, sim.dye.read, sim.dye.write, sim.pressure.read, sim.pressure.write, sim.divergence]) {
+      clearTarget(tex);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // ---------- Simulation passes ----------
+
+  function hexToRgb(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+    if (!m) return [1, 0.24, 0.65];
+    const n = parseInt(m[1], 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+
+  function splatVelocity(x, y, vx, vy) {
+    const target = sim.velocity;
+    const aspect = sim.aspect;
+    renderPass(programs.splat, target.write, (u) => {
+      gl.uniform1i(u.uTarget, 0);
+      bindTexture(0, target.read.tex);
+      gl.uniform2f(u.uPoint, x, y);
+      gl.uniform2f(u.uVector, vx, vy);
+      gl.uniform3f(u.uColor, 0, 0, 0);
+      gl.uniform1f(u.uAspect, aspect);
+      gl.uniform1f(u.uRadius, 0.0018);
+      gl.uniform1f(u.uMode, 0);
+    });
+    target.swap();
+  }
+
+  function splatDye(x, y, rgb) {
+    const target = sim.dye;
+    const aspect = sim.aspect;
+    renderPass(programs.splat, target.write, (u) => {
+      gl.uniform1i(u.uTarget, 0);
+      bindTexture(0, target.read.tex);
+      gl.uniform2f(u.uPoint, x, y);
+      gl.uniform2f(u.uVector, 0, 0);
+      gl.uniform3f(u.uColor, rgb[0] * 1.05, rgb[1] * 1.05, rgb[2] * 1.05);
+      gl.uniform1f(u.uAspect, aspect);
+      gl.uniform1f(u.uRadius, 0.0022);
+      gl.uniform1f(u.uMode, 1);
+    });
+    target.swap();
+  }
+
+  function advectVelocity(dt) {
+    const velocity = sim.velocity;
+    renderPass(programs.advect, velocity.write, (u) => {
+      gl.uniform1i(u.uVelocity, 0);
+      gl.uniform1i(u.uSource, 1);
+      bindTexture(0, velocity.read.tex);
+      bindTexture(1, velocity.read.tex);
+      gl.uniform1f(u.uDt, dt);
+      gl.uniform1f(u.uDecay, 0);
+      gl.uniform1f(u.uIsVelocity, 1);
+    });
+    velocity.swap();
+  }
+
+  function advectDye(dt, dissipation) {
+    const velocity = sim.velocity;
+    const dye = sim.dye;
+    renderPass(programs.advect, dye.write, (u) => {
+      gl.uniform1i(u.uVelocity, 0);
+      gl.uniform1i(u.uSource, 1);
+      bindTexture(0, velocity.read.tex);
+      bindTexture(1, dye.read.tex);
+      gl.uniform1f(u.uDt, dt);
+      gl.uniform1f(u.uDecay, dissipation);
+      gl.uniform1f(u.uIsVelocity, 0);
+    });
+    dye.swap();
+  }
+
+  function computeDivergence() {
+    const velocity = sim.velocity;
+    renderPass(programs.divergence, sim.divergence, (u) => {
+      gl.uniform1i(u.uVelocity, 0);
+      bindTexture(0, velocity.read.tex);
+      gl.uniform2f(u.uTexel, 1 / sim.w, 1 / sim.h);
+    });
+  }
+
+  function solvePressure(iterations) {
+    const pressure = sim.pressure;
+    for (let i = 0; i < iterations; i++) {
+      renderPass(programs.pressure, pressure.write, (u) => {
+        gl.uniform1i(u.uPressure, 0);
+        gl.uniform1i(u.uDivergence, 1);
+        bindTexture(0, pressure.read.tex);
+        bindTexture(1, sim.divergence.tex);
+        gl.uniform2f(u.uTexel, 1 / sim.w, 1 / sim.h);
+      });
+      pressure.swap();
+    }
+  }
+
+  function subtractGradient() {
+    const velocity = sim.velocity;
+    const pressure = sim.pressure;
+    renderPass(programs.gradient, velocity.write, (u) => {
+      gl.uniform1i(u.uPressure, 0);
+      gl.uniform1i(u.uVelocity, 1);
+      bindTexture(0, pressure.read.tex);
+      bindTexture(1, velocity.read.tex);
+      gl.uniform2f(u.uTexel, 1 / sim.w, 1 / sim.h);
+    });
+    velocity.swap();
+  }
+
+  function renderDisplay() {
+    if (!gl || !glReady || !sim || !programs.display) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(programs.display.program);
+    bindQuad(programs.display);
+    gl.uniform1i(programs.display.uniforms.uTexture, 0);
+    bindTexture(0, sim.dye.read.tex);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function simulateStep(dt) {
+    const forceValue = Number(controls.force.value);
+    const dissipation = Number(controls.dissipation.value);
+    const iterations = Math.max(1, Math.round(Number(controls.iterations.value)));
+    const rgb = hexToRgb(controls.color.value);
+
+    advectVelocity(dt);
+
+    if (pointer.active) {
+      if (pointer.dyePending) {
+        splatDye(pointer.uv.x, pointer.uv.y, rgb);
+        pointer.dyePending = false;
+      }
+      if (pointer.dxPx !== 0 || pointer.dyPx !== 0) {
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(1, rect.width);
+        const h = Math.max(1, rect.height);
+        const dxUv = pointer.dxPx / w;
+        const dyUv = -pointer.dyPx / h;
+        pointer.dxPx = 0;
+        pointer.dyPx = 0;
+        const k = 9 * forceValue;
+        splatVelocity(pointer.uv.x, pointer.uv.y, dxUv * k, dyUv * k);
+        splatDye(pointer.uv.x, pointer.uv.y, rgb);
+      }
+    }
+
+    computeDivergence();
+    solvePressure(iterations);
+    subtractGradient();
+    advectDye(dt, dissipation);
+  }
+
+  function frame(now) {
+    if (!glReady) return;
+    rafId = requestAnimationFrame(frame);
+    if (!paused) {
+      const dt = lastTime ? Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000)) : 0.016;
+      lastTime = now;
+      simulateStep(dt);
+      renderDisplay();
+    }
+  }
+
+  // ---------- Pointer input ----------
+
+  function updatePointerUv(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / Math.max(1, rect.width);
+    const y = 1 - (e.clientY - rect.top) / Math.max(1, rect.height);
+    pointer.uv.x = Math.min(1, Math.max(0, x));
+    pointer.uv.y = Math.min(1, Math.max(0, y));
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (failureShown || !glReady) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    pointer.active = true;
+    pointer.id = e.pointerId;
+    pointer.lastClientX = e.clientX;
+    pointer.lastClientY = e.clientY;
+    pointer.dxPx = 0;
+    pointer.dyPx = 0;
+    pointer.dyePending = true;
+    updatePointerUv(e);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    e.preventDefault();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!pointer.active || e.pointerId !== pointer.id) return;
+    pointer.dxPx += e.clientX - pointer.lastClientX;
+    pointer.dyPx += e.clientY - pointer.lastClientY;
+    pointer.lastClientX = e.clientX;
+    pointer.lastClientY = e.clientY;
+    updatePointerUv(e);
+    e.preventDefault();
+  });
+
+  function endPointer(e) {
+    if (pointer.id !== null && e.pointerId !== pointer.id) return;
+    pointer.active = false;
+    pointer.id = null;
+    pointer.dxPx = 0;
+    pointer.dyPx = 0;
+    try { canvas.releasePointerCapture(e.pointerId); } catch {}
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+
+  // ---------- Controls ----------
+
+  function syncControlLabels() {
+    controls.forceValue.textContent = Number(controls.force.value).toFixed(2);
+    controls.dissipationValue.textContent = Number(controls.dissipation.value).toFixed(2);
+    controls.iterationsValue.textContent = String(Math.round(Number(controls.iterations.value)));
+    controls.resolutionValue.textContent = String(resolutionValue);
+  }
+
+  function updateBadge() {
+    if (!glReady || !sim) return;
+    const label = glKind === "webgl2" ? "WebGL2" : "WebGL1";
+    const fmt = glKind === "webgl2" ? "RGBA16F" : glFormat.type === gl.FLOAT ? "FLOAT" : "HALF_FLOAT";
+    badge.textContent = `${label} · ${fmt} · 网格 ${sim.w}×${sim.h} · ${paused ? "已暂停" : "运行中"}`;
+  }
+
+  function refreshStatus() {
+    if (!glReady || !sim) return;
+    const pausedText = paused ? "已暂停" : "运行中";
+    setStatus(
+      `求解通道：平流 → 散度 → 压力迭代（${Math.round(Number(controls.iterations.value))} 次）→ 梯度投影 → 染料平流。` +
+        ` 模拟网格 ${sim.w}×${sim.h}，渲染画布 ${canvas.width}×${canvas.height}（DPR 上限 ${MAX_DPR}），状态：${pausedText}。`,
+    );
+    updateBadge();
+  }
+
+  controls.force.addEventListener("input", () => {
+    controls.forceValue.textContent = Number(controls.force.value).toFixed(2);
+  });
+  controls.dissipation.addEventListener("input", () => {
+    controls.dissipationValue.textContent = Number(controls.dissipation.value).toFixed(2);
+  });
+  controls.iterations.addEventListener("input", () => {
+    controls.iterationsValue.textContent = String(Math.round(Number(controls.iterations.value)));
+    refreshStatus();
+  });
+  controls.resolution.addEventListener("input", () => {
+    resolutionValue = Number(controls.resolution.value);
+    controls.resolutionValue.textContent = String(resolutionValue);
+    if (!glReady || !gl) return;
+    try {
+      createSim(true);
+      refreshStatus();
+      renderDisplay();
+    } catch (err) {
+      showFailure("重建模拟纹理失败", String(err.message || err));
+      setStatus("重建模拟纹理失败：" + String(err.message || err), true);
+    }
+  });
+  controls.color.addEventListener("input", () => {
+    setStatus(`染料颜色已切换为 ${controls.color.value}。` + statusSuffix());
+  });
+  for (const btn of document.querySelectorAll(".swatch-btn")) {
+    btn.addEventListener("click", () => {
+      controls.color.value = btn.getAttribute("data-color");
+      controls.color.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  function statusSuffix() {
+    if (!sim) return "";
+    return ` 当前网格 ${sim.w}×${sim.h}，${paused ? "已暂停" : "运行中"}。`;
+  }
+
+  controls.pauseBtn.addEventListener("click", () => {
+    if (!glReady) return;
+    paused = !paused;
+    controls.pauseBtn.textContent = paused ? "继续" : "暂停";
+    if (paused) {
+      // Render one final frame so the paused canvas shows the latest state.
+      renderDisplay();
+    } else {
+      lastTime = 0;
+    }
+    refreshStatus();
+  });
+
+  controls.clearBtn.addEventListener("click", () => {
+    if (!glReady || !sim) return;
+    clearSimulation();
+    renderDisplay();
+    setStatus("已清空染料、速度与压力场。");
+  });
+
+  controls.resetBtn.addEventListener("click", () => {
+    controls.color.value = DEFAULTS.color;
+    controls.force.value = String(DEFAULTS.force);
+    controls.dissipation.value = String(DEFAULTS.dissipation);
+    controls.iterations.value = String(DEFAULTS.iterations);
+    controls.resolution.value = String(DEFAULTS.resolution);
+    const resChanged = resolutionValue !== DEFAULTS.resolution;
+    resolutionValue = DEFAULTS.resolution;
+    syncControlLabels();
+    if (glReady && gl && resChanged) {
+      try {
+        createSim(true);
+      } catch (err) {
+        showFailure("重建模拟纹理失败", String(err.message || err));
+      }
+    }
+    refreshStatus();
+    setStatus("已重置参数为默认值：颜色 #ff3ea5、注入力度 1.00、消散 0.60、压力迭代 20、分辨率 96。");
+  });
+
+  controls.shotBtn.addEventListener("click", () => {
+    if (!glReady || failureShown) {
+      setStatus("当前无法截图：WebGL 模拟不可用。", true);
+      return;
+    }
+    renderDisplay();
+    const filename = `fluid-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
+    const triggerDownload = (url, revoke) => {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (revoke) setTimeout(() => URL.revokeObjectURL(url), 2000);
+    };
+    if (canvas.toBlob) {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          setStatus("截图失败：无法生成 PNG 数据。", true);
+          return;
+        }
+        triggerDownload(URL.createObjectURL(blob), true);
+        setStatus(`截图已保存：${filename}`);
+      }, "image/png");
+    } else {
+      try {
+        triggerDownload(canvas.toDataURL("image/png"), false);
+        setStatus(`截图已保存：${filename}`);
+      } catch (err) {
+        setStatus("截图失败：" + String(err.message || err), true);
+      }
+    }
+  });
+
+  // ---------- Boot / resize / context handling ----------
+
+  function startLoop() {
+    cancelAnimationFrame(rafId);
+    lastTime = 0;
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function bootGL() {
+    const detected = detectContext();
+    if (!detected) {
+      showFailure(
+        "无法运行流体模拟：WebGL 或所需浮点纹理格式不可用",
+        "此实验台需要支持 WebGL 的浏览器，并支持可线性过滤的半浮点/浮点纹理渲染（EXT_color_buffer_float 或 OES_texture_half_float）。请开启浏览器硬件加速或更换支持 WebGL 的设备后重试。",
+      );
+      setStatus("WebGL 或所需纹理格式不可用，未启动模拟；页面其余内容仍可查看。", true);
+      return;
+    }
+    glKind = detected.kind;
+    try {
+      gl = canvas.getContext(
+        glKind === "webgl2" ? "webgl2" : "webgl",
+        { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" },
+      );
+      if (!gl && glKind === "webgl") {
+        gl = canvas.getContext("experimental-webgl", {
+          alpha: false,
+          antialias: false,
+          preserveDrawingBuffer: true,
+        });
+      }
+      if (!gl) throw new Error("无法创建 WebGL 上下文");
+      for (const ext of detected.activate) {
+        try { gl.getExtension(ext); } catch {}
+      }
+      glFormat = detected.config;
+      hideFailure();
+      resolutionValue = Number(controls.resolution.value);
+      syncControlLabels();
+      initGLResources();
+      createSim(false);
+      clearSimulation();
+      glReady = true;
+      renderDisplay();
+      refreshStatus();
+      setStatus(
+        `模拟已就绪（${glKind === "webgl2" ? "WebGL2" : "WebGL1"} · ${glKind === "webgl2" ? "RGBA16F" : glFormat.type === gl.FLOAT ? "FLOAT" : "HALF_FLOAT"}）。` +
+          ` 在画布上拖动即可注入颜色与动量。`,
+      );
+      startLoop();
+    } catch (err) {
+      glReady = false;
+      try { disposeAllGL(); } catch {}
+      showFailure("流体模拟初始化失败", String(err.message || err));
+      setStatus("初始化失败：" + String(err.message || err), true);
+    }
+  }
+
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    glReady = false;
+    cancelAnimationFrame(rafId);
+    showFailure("WebGL 上下文丢失", "GPU 上下文被系统回收，请刷新页面或等待恢复。");
+    setStatus("WebGL 上下文丢失，模拟已暂停。", true);
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    glReady = false;
+    try { disposeAllGL(); } catch {}
+    bootGL();
+  });
+
+  window.addEventListener("resize", () => {
+    if (!glReady || !gl) return;
+    try {
+      const { aspect } = resizeCanvasBacking();
+      sim.aspect = aspect;
+      renderDisplay();
+      updateBadge();
+    } catch {}
+  });
+
+  if ("ResizeObserver" in window) {
+    const ro = new ResizeObserver(() => {
+      if (!glReady || !gl) return;
+      try {
+        resizeCanvasBacking();
+        renderDisplay();
+      } catch {}
+    });
+    ro.observe(canvas);
+  }
+
+  window.addEventListener("pagehide", () => {
+    cancelAnimationFrame(rafId);
+    try { disposeAllGL(); } catch {}
+    glReady = false;
+  });
+
+  syncControlLabels();
+  requestAnimationFrame(() => bootGL());
+})();
+</script>
+</body>
+</html>

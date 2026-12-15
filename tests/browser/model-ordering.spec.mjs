@@ -32,6 +32,12 @@ const expected = {
     "minimax-m2",
     "minimax-m3-1-flash-preview",
   ],
+  Deepseek: [
+    "deepseek-v4-1-flash-1214",
+    "deepseek-v4-1-flash-1017",
+    "deepseek-v4-pro-0813",
+    "deepseek-v4-1-flash-0731",
+  ],
 };
 const optionIds = (page, selector, ids) =>
   page

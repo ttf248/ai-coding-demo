@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>简化电路实验台</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b1220;
+    --panel: #121c2f;
+    --panel-2: #18243b;
+    --line: #2a3a57;
+    --ink: #e6eefc;
+    --muted: #94a7c6;
+    --accent: #38bdf8;
+    --accent-2: #f59e0b;
+    --danger: #f87171;
+    --ok: #34d399;
+    --violet: #a78bfa;
+    --wire: #7dd3fc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% 0%, #16243f 0%, var(--bg) 55%);
+    color: var(--ink);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 16px 14px 36px; }
+  header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px; }
+  header.top h1 { margin: 0; font-size: 22px; letter-spacing: 0.5px; }
+  header.top p { margin: 0; color: var(--muted); font-size: 13px; }
+  .panel {
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)) , var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+  }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .toolbar .group-label { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  .toolbar .spacer { flex: 1 1 12px; }
+  button {
+    font: inherit;
+    color: var(--ink);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 12px;
+    cursor: pointer;
+    min-height: 38px;
+    transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    touch-action: manipulation;
+    white-space: nowrap;
+  }
+  button:hover { background: #22324f; border-color: #3b527a; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: #0f3a55; border-color: #1f6f97; color: #dff5ff; }
+  button.primary:hover { background: #124868; }
+  button.danger { background: #3a1a1f; border-color: #7f2d36; color: #ffd7d7; }
+  button.danger:hover { background: #4a1f26; }
+  .status {
+    display: flex; gap: 9px; align-items: flex-start;
+    border-radius: 11px; padding: 10px 12px; margin-bottom: 10px;
+    border: 1px solid var(--line); background: #0f1a2c; font-size: 13px;
+  }
+  .status.ok { border-color: #1e6b54; background: #0d2a25; color: #c9f7e5; }
+  .status.error { border-color: #8a2e38; background: #2c1218; color: #ffd7d7; }
+  .status ul { margin: 4px 0 0; padding-left: 18px; }
+  .status-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: 0 0 auto; background: var(--ok); }
+  .status.error .status-dot { background: var(--danger); }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 12px; align-items: start; }
+  @media (max-width: 940px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+  .stage-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+  .stage-head strong { color: var(--ink); font-size: 13px; }
+  .svg-wrap { width: 100%; border-radius: 11px; overflow: hidden; border: 1px solid #22324d; background: #0a1323; }
+  svg#circuit-svg { display: block; width: 100%; height: auto; aspect-ratio: 800 / 520; touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
+  .grid-line { stroke: rgba(125, 211, 252, 0.07); stroke-width: 1; }
+  .wire-visible { fill: none; stroke: var(--wire); stroke-width: 4; stroke-linecap: round; opacity: 0.92; }
+  .wire-hit { fill: none; stroke: transparent; stroke-width: 20; cursor: pointer; pointer-events: stroke; }
+  .wire-visible.selected { stroke: var(--accent-2); stroke-width: 5; }
+  .wire-preview { fill: none; stroke: #fbbf24; stroke-width: 3; stroke-dasharray: 7 6; stroke-linecap: round; pointer-events: none; }
+  .lead { stroke: #8aa2c4; stroke-width: 3; stroke-linecap: round; pointer-events: none; }
+  .comp-body { fill: #17263e; stroke: #4b6a94; stroke-width: 2; }
+  .component.selected .comp-body { stroke: var(--accent-2); stroke-width: 3; filter: drop-shadow(0 0 6px rgba(245,158,11,0.5)); }
+  .component { cursor: grab; }
+  .component:active { cursor: grabbing; }
+  .comp-name { fill: #9fb4d4; font-size: 13px; text-anchor: middle; pointer-events: none; }
+  .comp-val { fill: #f2f7ff; font-size: 17px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+  .comp-cur { fill: #7dd3fc; font-size: 12px; text-anchor: middle; pointer-events: none; }
+  .comp-sign { font-size: 16px; font-weight: 800; text-anchor: middle; pointer-events: none; }
+  .positive { fill: #fca5a5; }
+  .negative { fill: #93c5fd; }
+  .terminal { fill: #0b1220; stroke: #7dd3fc; stroke-width: 2.5; pointer-events: none; }
+  .terminal-hit { fill: transparent; cursor: crosshair; pointer-events: all; }
+  .terminal.pending { fill: #fbbf24; stroke: #fff7ed; }
+  .terminal.hover { fill: #34d399; stroke: #d1fae5; }
+  .switch-lever { stroke: #fbbf24; stroke-width: 4; stroke-linecap: round; pointer-events: none; }
+  .switch-contact { fill: #7dd3fc; pointer-events: none; }
+  .side { display: grid; gap: 12px; }
+  .side h2, .panel h2 { margin: 0 0 9px; font-size: 14px; letter-spacing: 0.3px; }
+  .inspector-empty { color: var(--muted); font-size: 13px; }
+  .field { display: grid; gap: 4px; margin-bottom: 9px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .field input[type="number"] {
+    width: 100%; font: inherit; font-size: 15px; color: var(--ink);
+    background: #0b1425; border: 1px solid #344966; border-radius: 8px; padding: 8px 9px;
+  }
+  .field input[type="number"]:focus { outline: 2px solid rgba(56,189,248,0.5); border-color: var(--accent); }
+  .inspector-title { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; flex-wrap: wrap; }
+  .inspector-title strong { font-size: 15px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .readings { display: grid; gap: 8px; max-height: 420px; overflow-y: auto; padding-right: 2px; }
+  .reading-card { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: #0f1a2d; }
+  .reading-head { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; flex-wrap: wrap; }
+  .reading-head strong { font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+  .reading-card.battery .dot { background: #fbbf24; }
+  .reading-card.resistor .dot { background: #60a5fa; }
+  .reading-card.bulb .dot { background: #fde047; }
+  .reading-card.switch .dot { background: #34d399; }
+  .reading-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .reading-grid div { background: rgba(255,255,255,0.03); border-radius: 7px; padding: 5px 6px; min-width: 0; }
+  .reading-grid span { display: block; font-size: 10px; color: var(--muted); }
+  .reading-grid b { display: block; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .reading-dir { margin-top: 6px; font-size: 12px; color: var(--accent); word-break: break-word; }
+  .reading-dir.warn { color: var(--accent-2); }
+  .reading-dir.err { color: var(--danger); }
+  .notes ol { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
+  .notes li { margin-bottom: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  @media (max-width: 520px) {
+    .wrap { padding: 10px 8px 28px; }
+    header.top h1 { font-size: 19px; }
+    .panel { padding: 10px; border-radius: 12px; }
+    button { padding: 7px 10px; font-size: 13px; }
+    .readings { max-height: none; }
+  }
+</style>
+  <script src="../../../../assets/analytics.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>简化电路实验台</h1>
+    <p>理想直流电池 · 电阻 · 开关 · 固定电阻灯泡 · 理想导线（节点法实时求解）</p>
+  </header>
+
+  <section class="panel toolbar" aria-label="实验台工具栏">
+    <span class="group-label">预设</span>
+    <button id="preset-series" class="primary" type="button">串联预设（12V / 100Ω / 200Ω）</button>
+    <button id="preset-parallel" type="button">并联预设（12V / 100Ω / 200Ω）</button>
+    <span class="spacer"></span>
+    <span class="group-label">添加</span>
+    <button id="add-battery" type="button">+ 电池</button>
+    <button id="add-resistor" type="button">+ 电阻</button>
+    <button id="add-bulb" type="button">+ 灯泡</button>
+    <button id="add-switch" type="button">+ 开关</button>
+    <span class="spacer"></span>
+    <button id="reset-btn" type="button">重置参数与电路</button>
+  </section>
+
+  <div id="status" class="status ok" role="status" aria-live="polite"></div>
+
+  <div class="workspace">
+    <section class="panel">
+      <div class="stage-head">
+        <strong>电路画布</strong>
+        <span>拖动元件移动 · 从端子拖到另一端子连线 · 轻点两个端子也可连线 · 点击选中后按 Delete 删除</span>
+      </div>
+      <div class="svg-wrap">
+        <svg id="circuit-svg" viewBox="0 0 800 520" role="img" aria-label="交互式电路图画布"></svg>
+      </div>
+      <div class="legend">
+        <span><i style="background:#fbbf24"></i>电源</span>
+        <span><i style="background:#60a5fa"></i>电阻</span>
+        <span><i style="background:#fde047"></i>灯泡（10Ω 固定电阻模型）</span>
+        <span><i style="background:#34d399"></i>开关</span>
+        <span><i style="background:#7dd3fc"></i>导线</span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel" id="inspector" aria-label="元件属性"></section>
+      <section class="panel" aria-label="元件读数">
+        <h2>元件读数</h2>
+        <div id="readings" class="readings"></div>
+      </section>
+      <section class="panel notes" aria-label="操作说明">
+        <h2>操作说明</h2>
+        <ol>
+          <li>拖动元件可改变位置，原有导线连接会保留；点击画布空白处取消选中。</li>
+          <li>按住端子拖到另一个端子，或依次轻点两个端子即可连线；点击导线后按 Delete 可删除。</li>
+          <li>选中电池或电阻后可在属性面板修改电压和阻值；选中开关可切换闭合/断开。</li>
+          <li>灯泡按固定 10 Ω 电阻建模，亮度随耗散功率变化；这是教学用简化直流模型。</li>
+          <li>发生短路、电源冲突或无唯一解时不会输出伪造电流，而是显示明确提示。</li>
+        </ol>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const VB_W = 800;
+  const VB_H = 520;
+  const TERM_DX = 64;
+  const BULB_R = 10;
+  const BULB_RATED_POWER = 14.4;
+  const TYPE_LABEL = { battery: "电源", resistor: "电阻", bulb: "灯泡", switch: "开关" };
+  const EPS = 1e-7;
+
+  let seq = 0;
+  const state = {
+    components: [],
+    wires: [],
+    selected: null,
+    pendingTerminal: null,
+    hoverTerminal: null,
+    pointerWorld: null,
+    drag: null,
+  };
+  let lastResult = { ok: true, errors: [], readings: new Map() };
+
+  const svg = document.getElementById("circuit-svg");
+  const statusEl = document.getElementById("status");
+  const inspectorEl = document.getElementById("inspector");
+  const readingsEl = document.getElementById("readings");
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function fmtNum(v, digits) {
+    if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+    const clean = Math.abs(v) < 1e-7 ? 0 : v;
+    const sign = clean < 0 ? "-" : "";
+    return sign + Math.abs(clean).toFixed(digits);
+  }
+  const fmtI = (v) => fmtNum(v, 3);
+  const fmtV = (v) => fmtNum(v, 2);
+  const fmtP = (v) => fmtNum(v, 3);
+  const fmtOhm = (r) => (Number.isFinite(r) ? String(Math.round(r * 1000) / 1000) : "—");
+
+  function nextLabel(type) {
+    let max = 0;
+    for (const c of state.components) {
+      if (c.type !== type) continue;
+      const m = /(\d+)\s*$/.exec(c.label || "");
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    return `${TYPE_LABEL[type]} ${max + 1}`;
+  }
+
+  function terminalPos(comp, which) {
+    return { x: comp.x + (which === "a" ? -TERM_DX : TERM_DX), y: comp.y };
+  }
+
+  function termKey(id, which) {
+    return `${id}:${which}`;
+  }
+
+  function compMap() {
+    return new Map(state.components.map((c) => [c.id, c]));
+  }
+
+  function findTerminalByKey(key) {
+    if (!key) return null;
+    const idx = key.lastIndexOf(":");
+    const id = key.slice(0, idx);
+    const which = key.slice(idx + 1);
+    const comp = state.components.find((c) => c.id === id);
+    if (!comp || (which !== "a" && which !== "b")) return null;
+    const p = terminalPos(comp, which);
+    return { key, compId: id, which, x: p.x, y: p.y };
+  }
+
+  function allTerminals() {
+    const list = [];
+    for (const c of state.components) {
+      list.push({ key: termKey(c.id, "a"), compId: c.id, which: "a", x: c.x - TERM_DX, y: c.y });
+      list.push({ key: termKey(c.id, "b"), compId: c.id, which: "b", x: c.x + TERM_DX, y: c.y });
+    }
+    return list;
+  }
+
+  function hitTerminal(world, excludeKey) {
+    let best = null;
+    let bestDist = 34;
+    for (const t of allTerminals()) {
+      if (excludeKey && t.key === excludeKey) continue;
+      const d = Math.hypot(t.x - world.x, t.y - world.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  // ---------- DC solver (nodal analysis / MNA per connected component) ----------
+
+  function makeDSU() {
+    const parent = new Map();
+    const find = (x) => {
+      if (!parent.has(x)) parent.set(x, x);
+      let root = x;
+      while (parent.get(root) !== root) root = parent.get(root);
+      while (parent.get(x) !== root) {
+        const next = parent.get(x);
+        parent.set(x, root);
+        x = next;
+      }
+      return root;
+    };
+    const union = (a, b) => {
+      const ra = find(a);
+      const rb = find(b);
+      if (ra !== rb) parent.set(ra, rb);
+    };
+    return { find, union };
+  }
+
+  function gaussSolve(A, b, n) {
+    const M = A.map((row, i) => [...row, b[i]]);
+    const EPSILON = 1e-10;
+    let row = 0;
+    for (let col = 0; col < n && row < n; col++) {
+      let pivotRow = row;
+      let maxAbs = Math.abs(M[row][col]);
+      for (let r = row + 1; r < n; r++) {
+        const v = Math.abs(M[r][col]);
+        if (v > maxAbs) {
+          maxAbs = v;
+          pivotRow = r;
+        }
+      }
+      if (maxAbs < EPSILON) continue;
+      if (pivotRow !== row) {
+        const tmp = M[row];
+        M[row] = M[pivotRow];
+        M[pivotRow] = tmp;
+      }
+      const pivot = M[row][col];
+      for (let r = row + 1; r < n; r++) {
+        const factor = M[r][col] / pivot;
+        if (Math.abs(factor) < 1e-15) continue;
+        for (let c = col; c <= n; c++) M[r][c] -= factor * M[row][c];
+      }
+      row++;
+    }
+    if (row < n) {
+      let inconsistent = false;
+      for (let r = row; r < n; r++) {
+        let coeff = 0;
+        for (let c = 0; c < n; c++) coeff = Math.max(coeff, Math.abs(M[r][c]));
+        if (coeff < 1e-7 && Math.abs(M[r][n]) > 1e-6) inconsistent = true;
+      }
+      return { ok: false, kind: inconsistent ? "inconsistent" : "singular" };
+    }
+    const x = new Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+      let sum = M[i][n];
+      for (let j = i + 1; j < n; j++) sum -= M[i][j] * x[j];
+      x[i] = sum / M[i][i];
+    }
+    return { ok: true, x };
+  }
+
+  function failResult(errors) {
+    const readings = new Map();
+    for (const c of state.components) {
+      readings.set(c.id, {
+        u: null,
+        i: null,
+        p: null,
+        dir: null,
+        status: "error",
+        brightness: 0,
+      });
+    }
+    return { ok: false, errors, readings };
+  }
+
+  function solveCircuit() {
+    const comps = state.components;
+    const errors = [];
+
+    for (const c of comps) {
+      if (c.type === "battery") {
+        if (!Number.isFinite(c.props.voltage)) {
+          errors.push({ type: "invalid", message: `参数无效：电源「${c.label}」的电压不是有限数字。` });
+        }
+      } else if (c.type === "resistor") {
+        if (!Number.isFinite(c.props.resistance) || c.props.resistance <= 0) {
+          errors.push({ type: "invalid", message: `参数无效：电阻「${c.label}」的阻值必须为大于 0 的有限数字。` });
+        }
+      }
+    }
+    if (errors.length) return failResult(errors);
+
+    // Wire connectivity -> electrical nodes.
+    const wireDSU = makeDSU();
+    for (const c of comps) {
+      wireDSU.find(termKey(c.id, "a"));
+      wireDSU.find(termKey(c.id, "b"));
+    }
+    const validTerms = new Set();
+    for (const c of comps) {
+      validTerms.add(termKey(c.id, "a"));
+      validTerms.add(termKey(c.id, "b"));
+    }
+    for (const w of state.wires) {
+      if (validTerms.has(w.a) && validTerms.has(w.b)) wireDSU.union(w.a, w.b);
+    }
+
+    // Short-circuit connectivity also treats closed switches as ideal connections.
+    const shortDSU = makeDSU();
+    for (const c of comps) {
+      shortDSU.find(termKey(c.id, "a"));
+      shortDSU.find(termKey(c.id, "b"));
+    }
+    for (const w of state.wires) {
+      if (validTerms.has(w.a) && validTerms.has(w.b)) shortDSU.union(w.a, w.b);
+    }
+    for (const c of comps) {
+      if (c.type === "switch" && c.props.closed) {
+        shortDSU.union(termKey(c.id, "a"), termKey(c.id, "b"));
+      }
+    }
+    for (const c of comps) {
+      if (c.type === "battery") {
+        const ra = shortDSU.find(termKey(c.id, "a"));
+        const rb = shortDSU.find(termKey(c.id, "b"));
+        if (ra === rb && Math.abs(c.props.voltage) > 1e-9) {
+          errors.push({
+            type: "short",
+            message: `短路警告：电源「${c.label}」的正负极被导线或闭合开关直接连通，请移除短路连接后再观察读数。`,
+          });
+        }
+      }
+    }
+    if (errors.length) return failResult(errors);
+
+    const rootToNode = new Map();
+    const nodeOfTerm = new Map();
+    const nodeOf = (key) => nodeOfTerm.get(key);
+    for (const c of comps) {
+      for (const which of ["a", "b"]) {
+        const key = termKey(c.id, which);
+        const root = wireDSU.find(key);
+        if (!rootToNode.has(root)) rootToNode.set(root, rootToNode.size);
+        nodeOfTerm.set(key, rootToNode.get(root));
+      }
+    }
+
+    const resEdges = [];
+    const vBranches = [];
+    for (const c of comps) {
+      const nA = nodeOf(termKey(c.id, "a"));
+      const nB = nodeOf(termKey(c.id, "b"));
+      if (c.type === "resistor") {
+        resEdges.push({ comp: c, nA, nB, R: c.props.resistance });
+      } else if (c.type === "bulb") {
+        resEdges.push({ comp: c, nA, nB, R: BULB_R });
+      } else if (c.type === "battery") {
+        if (nA !== nB) {
+          vBranches.push({
+            comp: c,
+            u: nB, // positive terminal
+            v: nA, // negative terminal
+            value: c.props.voltage,
+          });
+        }
+      } else if (c.type === "switch") {
+        if (c.props.closed && nA !== nB) {
+          vBranches.push({ comp: c, u: nA, v: nB, value: 0 });
+        }
+      }
+    }
+
+    const adj = new Map();
+    const addAdj = (u, v) => {
+      if (!adj.has(u)) adj.set(u, new Set());
+      if (!adj.has(v)) adj.set(v, new Set());
+      adj.get(u).add(v);
+      adj.get(v).add(u);
+    };
+    const activeRes = resEdges.filter((e) => e.nA !== e.nB);
+    for (const e of activeRes) addAdj(e.nA, e.nB);
+    for (const b of vBranches) addAdj(b.u, b.v);
+
+    const nodeVoltage = new Map();
+    const branchCurrent = new Map(); // comp.id -> signed branch current
+    const visited = new Set();
+
+    for (const start of adj.keys()) {
+      if (visited.has(start)) continue;
+      const nodes = [];
+      const stack = [start];
+      visited.add(start);
+      while (stack.length) {
+        const n = stack.pop();
+        nodes.push(n);
+        for (const nb of adj.get(n)) {
+          if (!visited.has(nb)) {
+            visited.add(nb);
+            stack.push(nb);
+          }
+        }
+      }
+      nodes.sort((a, b) => a - b);
+      const ref = nodes[0];
+      const varNodes = nodes.filter((n) => n !== ref);
+      const nodeCol = new Map(varNodes.map((n, i) => [n, i]));
+      const nodeSet = new Set(nodes);
+      const localRes = activeRes.filter((e) => nodeSet.has(e.nA) && nodeSet.has(e.nB));
+      const localBranches = vBranches.filter((b) => nodeSet.has(b.u) && nodeSet.has(b.v));
+      const m = varNodes.length;
+      const k = localBranches.length;
+      const n = m + k;
+      const A = Array.from({ length: n }, () => new Array(n).fill(0));
+      const rhs = new Array(n).fill(0);
+
+      for (const nw of varNodes) {
+        const row = nodeCol.get(nw);
+        for (const e of localRes) {
+          if (e.nA !== nw && e.nB !== nw) continue;
+          const other = e.nA === nw ? e.nB : e.nA;
+          const g = 1 / e.R;
+          A[row][row] += g;
+          if (other !== ref) A[row][nodeCol.get(other)] -= g;
+        }
+        for (let bi = 0; bi < localBranches.length; bi++) {
+          const br = localBranches[bi];
+          const col = m + bi;
+          if (br.u === nw) A[row][col] += 1;
+          if (br.v === nw) A[row][col] -= 1;
+        }
+      }
+      for (let bi = 0; bi < localBranches.length; bi++) {
+        const br = localBranches[bi];
+        const row = m + bi;
+        if (br.u !== ref) A[row][nodeCol.get(br.u)] += 1;
+        if (br.v !== ref) A[row][nodeCol.get(br.v)] -= 1;
+        rhs[row] = br.value;
+      }
+
+      const solved = gaussSolve(A, rhs, n);
+      if (!solved.ok) {
+        if (solved.kind === "inconsistent") {
+          errors.push({
+            type: "conflict",
+            message: "理想电源冲突：电路中存在相互矛盾的电压约束（例如不同电压的理想电源并联）。无法给出有效读数。",
+          });
+        } else {
+          errors.push({
+            type: "singular",
+            message: "电路无唯一解：存在理想电压源并联环路或纯电压源回路，电流分配不唯一。",
+          });
+        }
+        continue;
+      }
+      nodeVoltage.set(ref, 0);
+      varNodes.forEach((node, i) => nodeVoltage.set(node, solved.x[i]));
+      localBranches.forEach((br, bi) => {
+        branchCurrent.set(br.comp.id, solved.x[m + bi]);
+      });
+    }
+
+    if (errors.length) return failResult(errors);
+
+    const volt = (n) => (nodeVoltage.has(n) ? nodeVoltage.get(n) : 0);
+    const readings = new Map();
+    for (const c of comps) {
+      const nA = nodeOf(termKey(c.id, "a"));
+      const nB = nodeOf(termKey(c.id, "b"));
+
+      if (c.type === "resistor" || c.type === "bulb") {
+        const R = c.type === "resistor" ? c.props.resistance : BULB_R;
+        const u = nA === nB ? 0 : volt(nA) - volt(nB);
+        const i = nA === nB ? 0 : u / R;
+        const iClean = Math.abs(i) < EPS ? 0 : i;
+        const p = Math.abs(u * i);
+        const dir = iClean > 0 ? "左 → 右" : iClean < 0 ? "右 → 左" : "无电流（开路或零电流）";
+        readings.set(c.id, {
+          u,
+          i: iClean,
+          p,
+          dir,
+          status: iClean === 0 ? "zero" : "ok",
+          brightness:
+            c.type === "bulb"
+              ? Math.min(1, Math.sqrt(p / BULB_RATED_POWER))
+              : undefined,
+        });
+      } else if (c.type === "battery") {
+        const branch = branchCurrent.has(c.id) ? branchCurrent.get(c.id) : 0;
+        const iOut = -branch; // current leaving positive terminal into the circuit
+        const iClean = Math.abs(iOut) < EPS ? 0 : iOut;
+        const u = nB === nA ? 0 : volt(nB) - volt(nA);
+        const dir =
+          iClean > 0
+            ? "从正极流出"
+            : iClean < 0
+              ? "流入正极（充电）"
+              : "无电流";
+        readings.set(c.id, {
+          u,
+          i: iClean,
+          p: Math.abs(u * iClean),
+          dir,
+          status: iClean === 0 ? "zero" : "ok",
+          brightness: 0,
+        });
+      } else if (c.type === "switch") {
+        if (!c.props.closed) {
+          readings.set(c.id, {
+            u: null,
+            i: 0,
+            p: 0,
+            dir: "开关断开，电流为 0",
+            status: "open",
+            brightness: 0,
+          });
+        } else if (nA === nB) {
+          readings.set(c.id, {
+            u: 0,
+            i: null,
+            p: null,
+            dir: "开关两端被导线短接，支路电流不唯一",
+            status: "merged",
+            brightness: 0,
+          });
+        } else {
+          const iRaw = branchCurrent.has(c.id) ? branchCurrent.get(c.id) : 0;
+          const iClean = Math.abs(iRaw) < EPS ? 0 : iRaw;
+          const u = volt(nA) - volt(nB);
+          const dir =
+            iClean > 0
+              ? "左 → 右"
+              : iClean < 0
+                ? "右 → 左"
+                : "无电流（开路或零电流）";
+          readings.set(c.id, {
+            u,
+            i: iClean,
+            p: Math.abs(u * iClean),
+            dir,
+            status: iClean === 0 ? "zero" : "ok",
+            brightness: 0,
+          });
+        }
+      }
+    }
+    return { ok: true, errors: [], readings };
+  }
+
+  // ---------- State mutations ----------
+
+  function connectTerminals(a, b) {
+    if (!a || !b || a === b) return false;
+    if (!findTerminalByKey(a) || !findTerminalByKey(b)) return false;
+    const exists = state.wires.some(
+      (w) => (w.a === a && w.b === b) || (w.a === b && w.b === a),
+    );
+    if (exists) return false;
+    state.wires.push({ id: `w${++seq}`, a, b });
+    return true;
+  }
+
+  function addComponent(type) {
+    const defaults = {
+      battery: { voltage: 12 },
+      resistor: { resistance: 100 },
+      bulb: {},
+      switch: { closed: true },
+    };
+    const count = state.components.length;
+    const x = Math.min(VB_W - 95, 230 + (count % 3) * 150);
+    const y = Math.min(VB_H - 80, 120 + Math.floor(count / 3) * 130);
+    const comp = {
+      id: `c${++seq}`,
+      type,
+      label: nextLabel(type),
+      x,
+      y,
+      props: { ...defaults[type] },
+    };
+    state.components.push(comp);
+    state.selected = { kind: "component", id: comp.id };
+    state.pendingTerminal = null;
+    updateAll();
+  }
+
+  function deleteSelected() {
+    if (!state.selected) return;
+    if (state.selected.kind === "component") {
+      const id = state.selected.id;
+      state.components = state.components.filter((c) => c.id !== id);
+      state.wires = state.wires.filter(
+        (w) => !w.a.startsWith(`${id}:`) && !w.b.startsWith(`${id}:`),
+      );
+    } else if (state.selected.kind === "wire") {
+      state.wires = state.wires.filter((w) => w.id !== state.selected.id);
+    }
+    state.selected = null;
+    state.pendingTerminal = null;
+    state.hoverTerminal = null;
+    updateAll();
+  }
+
+  function loadPreset(kind) {
+    state.components = [];
+    state.wires = [];
+    state.selected = null;
+    state.pendingTerminal = null;
+    state.hoverTerminal = null;
+    state.drag = null;
+    state.pointerWorld = null;
+
+    const add = (type, x, y, props) => {
+      const comp = {
+        id: `c${++seq}`,
+        type,
+        label: nextLabel(type),
+        x,
+        y,
+        props: { ...props },
+      };
+      state.components.push(comp);
+      return comp;
+    };
+
+    if (kind === "parallel") {
+      const bat = add("battery", 150, 260, { voltage: 12 });
+      const r1 = add("resistor", 490, 150, { resistance: 100 });
+      const r2 = add("resistor", 490, 390, { resistance: 200 });
+      connectTerminals(termKey(bat.id, "b"), termKey(r1.id, "a"));
+      connectTerminals(termKey(bat.id, "b"), termKey(r2.id, "a"));
+      connectTerminals(termKey(r1.id, "b"), termKey(bat.id, "a"));
+      connectTerminals(termKey(r2.id, "b"), termKey(bat.id, "a"));
+    } else {
+      const bat = add("battery", 150, 150, { voltage: 12 });
+      const r1 = add("resistor", 470, 150, { resistance: 100 });
+      const r2 = add("resistor", 470, 380, { resistance: 200 });
+      connectTerminals(termKey(bat.id, "b"), termKey(r1.id, "a"));
+      connectTerminals(termKey(r1.id, "b"), termKey(r2.id, "a"));
+      connectTerminals(termKey(r2.id, "b"), termKey(bat.id, "a"));
+    }
+    updateAll();
+  }
+
+  // ---------- Rendering ----------
+
+  function wirePath(p1, p2) {
+    if (!p1 || !p2) return "";
+    if (Math.abs(p1.y - p2.y) < 0.5) {
+      return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} L ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    const dir = p2.x >= p1.x ? 1 : -1;
+    const dx = Math.max(45, Math.min(140, Math.abs(p2.x - p1.x) * 0.45 + 30));
+    const c1x = p1.x + dir * dx;
+    const c2x = p2.x - dir * dx;
+    return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} C ${c1x.toFixed(1)} ${p1.y.toFixed(1)}, ${c2x.toFixed(1)} ${p2.y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+
+  function currentTextFor(comp, reading) {
+    if (!reading || reading.i === null || reading.i === undefined) return "I —";
+    if (comp.type === "battery") {
+      if (reading.dir === "从正极流出") return `I ${fmtI(reading.i)} A 输出`;
+      if (reading.dir === "流入正极（充电）") return `I ${fmtI(reading.i)} A 流入`;
+      return `I ${fmtI(reading.i)} A`;
+    }
+    if (comp.type === "switch" && reading.status === "open") return "I 0.000 A（断开）";
+    if (comp.type === "switch" && reading.status === "merged") return "I —（短接）";
+    if (reading.i === 0) return "I 0.000 A";
+    return `I ${fmtI(reading.i)} A ${reading.dir === "左 → 右" ? "→" : "←"}`;
+  }
+
+  function renderComponent(c, selectedId, readings, pendingTerminal, hoverTerminal) {
+    const r = readings.get(c.id) || null;
+    const tA = termKey(c.id, "a");
+    const tB = termKey(c.id, "b");
+    const isSelected = selectedId === c.id;
+    const aX = -TERM_DX;
+    const bX = TERM_DX;
+    let body = "";
+    let valueText = "";
+    let extraText = "";
+    if (c.type === "battery") {
+      body = `
+        <rect class="comp-body" x="-55" y="-28" width="110" height="56" rx="12"></rect>
+        <text class="comp-sign negative" x="-44" y="-12">−</text>
+        <text class="comp-sign positive" x="44" y="-12">+</text>`;
+      valueText = `${fmtV(c.props.voltage)} V`;
+      extraText = currentTextFor(c, r);
+    } else if (c.type === "resistor") {
+      body = `<rect class="comp-body" x="-55" y="-28" width="110" height="56" rx="12"></rect>
+        <path d="M -40 18 L -32 12 L -24 18 L -16 12 L -8 18 L 0 12 L 8 18 L 16 12 L 24 18 L 32 12 L 40 18" fill="none" stroke="#3b5a85" stroke-width="2" pointer-events="none"></path>`;
+      valueText = `${fmtOhm(c.props.resistance)} Ω`;
+      extraText = currentTextFor(c, r);
+    } else if (c.type === "bulb") {
+      const brightness = r && r.brightness ? r.brightness : 0;
+      const glowOpacity = (brightness * 0.55).toFixed(2);
+      const coreFill = `hsl(50, 100%, ${Math.round(18 + brightness * 62)}%)`;
+      const glow = brightness > 0.01
+        ? `<circle cx="0" cy="0" r="${(36 + brightness * 12).toFixed(1)}" fill="#fde047" opacity="${glowOpacity}" pointer-events="none"></circle>`
+        : "";
+      body = `${glow}
+        <circle class="comp-body bulb-body" cx="0" cy="0" r="27" fill="${coreFill}"></circle>
+        <path d="M -12 12 L 12 -12 M -12 -12 L 12 12" stroke="${brightness > 0.35 ? "#7c2d12" : "#64748b"}" stroke-width="2.4" fill="none" pointer-events="none"></path>`;
+      valueText = `${BULB_R} Ω`;
+      extraText = currentTextFor(c, r);
+    } else if (c.type === "switch") {
+      const closed = !!c.props.closed;
+      body = `<rect class="comp-body" x="-55" y="-28" width="110" height="56" rx="12"></rect>
+        <circle class="switch-contact" cx="-28" cy="4" r="4.5"></circle>
+        <circle class="switch-contact" cx="28" cy="4" r="4.5"></circle>
+        <line class="switch-lever" x1="-28" y1="4" x2="${closed ? 28 : 22}" y2="${closed ? 4 : -16}"></line>
+        <text class="comp-val" x="0" y="24" style="font-size:12px;font-weight:600;fill:${closed ? "#86efac" : "#fca5a5"}">${closed ? "闭合" : "断开"}</text>`;
+      valueText = "";
+      extraText = currentTextFor(c, r);
+    }
+    const showValue = valueText
+      ? `<text class="comp-val" x="0" y="7">${escapeHtml(valueText)}</text>`
+      : "";
+    const termA = `<circle class="terminal-hit" cx="${aX}" cy="0" r="28" data-terminal="${tA}"></circle>
+      <circle class="terminal ${pendingTerminal === tA ? "pending" : ""} ${hoverTerminal === tA ? "hover" : ""}" cx="${aX}" cy="0" r="7"></circle>`;
+    const termB = `<circle class="terminal-hit" cx="${bX}" cy="0" r="28" data-terminal="${tB}"></circle>
+      <circle class="terminal ${pendingTerminal === tB ? "pending" : ""} ${hoverTerminal === tB ? "hover" : ""}" cx="${bX}" cy="0" r="7"></circle>`;
+    return `<g class="component ${isSelected ? "selected" : ""}" data-comp-id="${c.id}" transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})">
+      <line class="lead" x1="${aX}" y1="0" x2="-55" y2="0"></line>
+      <line class="lead" x1="55" y1="0" x2="${bX}" y2="0"></line>
+      ${body}
+      <text class="comp-name" x="0" y="-38">${escapeHtml(c.label)}</text>
+      ${showValue}
+      <text class="comp-cur" x="0" y="44">${escapeHtml(extraText)}</text>
+      ${termA}
+      ${termB}
+    </g>`;
+  }
+
+  function renderSvg() {
+    const readings = lastResult.readings;
+    const selectedId = state.selected?.kind === "component" ? state.selected.id : null;
+    const selectedWire = state.selected?.kind === "wire" ? state.selected.id : null;
+    const cmap = compMap();
+
+    let wiresSvg = "";
+    for (const w of state.wires) {
+      const p1 = findTerminalByKey(w.a);
+      const p2 = findTerminalByKey(w.b);
+      if (!p1 || !p2) continue;
+      const d = wirePath(p1, p2);
+      const sel = selectedWire === w.id;
+      wiresSvg += `<g data-wire-group="${w.id}">
+        <path class="wire-visible ${sel ? "selected" : ""}" d="${d}"></path>
+        <path class="wire-hit" d="${d}" data-wire-id="${w.id}"></path>
+      </g>`;
+    }
+
+    let previewSvg = "";
+    let startKey = null;
+    let target = null;
+    if (state.drag && state.drag.mode === "wire") {
+      startKey = state.drag.from;
+      target = state.pointerWorld;
+      if (state.hoverTerminal) {
+        const hp = findTerminalByKey(state.hoverTerminal);
+        if (hp) target = hp;
+      }
+    } else if (state.pendingTerminal) {
+      startKey = state.pendingTerminal;
+      target = state.pointerWorld;
+    }
+    if (startKey && target) {
+      const sp = findTerminalByKey(startKey);
+      if (sp) previewSvg = `<path class="wire-preview" d="${wirePath(sp, target)}"></path>`;
+    }
+
+    const compsSvg = state.components
+      .map((c) => renderComponent(c, selectedId, readings, state.pendingTerminal, state.hoverTerminal))
+      .join("");
+
+    let grid = "";
+    for (let x = 40; x < VB_W; x += 40) grid += `<line class="grid-line" x1="${x}" y1="0" x2="${x}" y2="${VB_H}"></line>`;
+    for (let y = 40; y < VB_H; y += 40) grid += `<line class="grid-line" x1="0" y1="${y}" x2="${VB_W}" y2="${y}"></line>`;
+
+    svg.innerHTML = `
+      <rect x="0" y="0" width="${VB_W}" height="${VB_H}" fill="#0a1323"></rect>
+      ${grid}
+      ${wiresSvg}
+      ${previewSvg}
+      ${compsSvg}
+    `;
+  }
+
+  function renderStatus() {
+    if (lastResult.ok) {
+      statusEl.className = "status ok";
+      statusEl.innerHTML = `<span class="status-dot"></span><div><strong>直流求解完成</strong>：已根据当前连接与参数更新各元件电压、电流与方向。</div>`;
+    } else {
+      statusEl.className = "status error";
+      statusEl.innerHTML =
+        `<span class="status-dot"></span><div><strong>无法给出有效读数</strong><ul>` +
+        lastResult.errors
+          .map((e) => `<li data-error-type="${e.type}">${escapeHtml(e.message)}</li>`)
+          .join("") +
+        `</ul></div>`;
+    }
+  }
+
+  function renderReadings() {
+    if (state.components.length === 0) {
+      readingsEl.innerHTML = `<div class="inspector-empty">尚未放置元件。请选择预设或添加元件。</div>`;
+      return;
+    }
+    const readings = lastResult.readings;
+    readingsEl.innerHTML = state.components
+      .map((c) => {
+        const r = readings.get(c.id) || { u: null, i: null, p: null, dir: null };
+        const voltage =
+          r.u === null || r.u === undefined ? "—" : `${fmtV(r.u)} V`;
+        const current =
+          r.i === null || r.i === undefined ? "—" : `${fmtI(r.i)} A`;
+        const power =
+          r.p === null || r.p === undefined ? "—" : `${fmtP(r.p)} W`;
+        let dirClass = "";
+        let dirText = r.dir || "—";
+        if (!lastResult.ok) {
+          dirText = "求解失败：不输出伪造电流";
+          dirClass = "err";
+        } else if (c.type === "bulb") {
+          const pct = Math.round((r.brightness || 0) * 100);
+          dirText = `${r.dir} · 亮度 ${pct}%（按耗散功率）`;
+          if (r.status === "zero") dirClass = "warn";
+        } else if (r.status === "zero") {
+          dirClass = "warn";
+        } else if (r.status === "open" || r.status === "merged") {
+          dirClass = "warn";
+        }
+        const polarity =
+          r.u === null || r.u === undefined
+            ? ""
+            : Math.abs(r.u) < 1e-7
+              ? "（等势）"
+              : r.u > 0
+                ? "（左/负端高 → 右/正端低）"
+                : "（右/正端高 → 左/负端低）";
+        const titleNote =
+          c.type === "battery"
+            ? "正极在右（b），负极在左（a）"
+            : c.type === "bulb"
+              ? "固定 10 Ω 电阻模型"
+              : "";
+        const extraTag = titleNote ? `<span class="tag">${titleNote}</span>` : "";
+        return `<div class="reading-card ${c.type}" data-reading-id="${c.id}" data-comp-type="${c.type}">
+          <div class="reading-head"><span class="dot"></span><strong>${escapeHtml(c.label)}</strong><span class="tag">${TYPE_LABEL[c.type]}</span>${extraTag}</div>
+          <div class="reading-grid">
+            <div><span>电压 U</span><b data-field="voltage">${voltage}</b></div>
+            <div><span>电流 I</span><b data-field="current">${current}</b></div>
+            <div><span>功率 P</span><b data-field="power">${power}</b></div>
+          </div>
+          <div class="reading-dir ${dirClass}" data-field="direction">${escapeHtml(dirText)}${c.type === "resistor" || c.type === "bulb" ? `<span style="color:var(--muted)"> · 左端 a / 右端 b</span>` : ""}</div>
+        </div>`;
+      })
+      .join("");
+  }
+
+  function renderInspector() {
+    const sel = state.selected;
+    if (!sel) {
+      inspectorEl.innerHTML = `<h2>属性面板</h2><div class="inspector-empty">点击画布中的元件或导线查看并编辑属性。拖动元件可移动位置，连接会自动保留。</div>`;
+      return;
+    }
+    if (sel.kind === "wire") {
+      const w = state.wires.find((x) => x.id === sel.id);
+      if (!w) {
+        inspectorEl.innerHTML = `<h2>属性面板</h2><div class="inspector-empty">未找到导线。</div>`;
+        return;
+      }
+      const t1 = findTerminalByKey(w.a);
+      const t2 = findTerminalByKey(w.b);
+      const c1 = t1 ? state.components.find((c) => c.id === t1.compId) : null;
+      const c2 = t2 ? state.components.find((c) => c.id === t2.compId) : null;
+      const label1 = c1 ? `${c1.label}（${t1.which === "a" ? "左" : "右"}端子）` : w.a;
+      const label2 = c2 ? `${c2.label}（${t2.which === "a" ? "左" : "右"}端子）` : w.b;
+      inspectorEl.innerHTML = `<h2>属性面板</h2>
+        <div class="inspector-title"><strong>导线</strong><span class="tag">理想导线</span></div>
+        <div class="hint">连接：${escapeHtml(label1)} ↔ ${escapeHtml(label2)}</div>
+        <div style="margin-top:10px"><button type="button" class="danger" id="delete-selected">删除导线</button></div>`;
+      document.getElementById("delete-selected").addEventListener("click", deleteSelected);
+      return;
+    }
+    const c = state.components.find((x) => x.id === sel.id);
+    if (!c) {
+      inspectorEl.innerHTML = `<h2>属性面板</h2><div class="inspector-empty">未找到元件。</div>`;
+      return;
+    }
+    let fields = "";
+    if (c.type === "battery") {
+      fields = `<div class="field"><label for="prop-voltage">电压（V）</label>
+        <input id="prop-voltage" type="number" step="0.1" inputmode="decimal" value="${escapeHtml(String(c.props.voltage))}" /></div>
+        <div class="hint">正极在右侧端子 b，负极在左侧端子 a。可输入 0 或负值观察理想电源约束。</div>`;
+    } else if (c.type === "resistor") {
+      fields = `<div class="field"><label for="prop-resistance">阻值（Ω）</label>
+        <input id="prop-resistance" type="number" step="1" min="0.001" inputmode="decimal" value="${escapeHtml(String(c.props.resistance))}" /></div>
+        <div class="hint">理想电阻模型，需为大于 0 的有限数字。</div>`;
+    } else if (c.type === "bulb") {
+      fields = `<div class="hint">灯泡按固定 ${BULB_R} Ω 电阻建模，不能修改阻值；亮度随耗散功率变化（这是简化模型，并非真实白炽灯特性）。</div>`;
+    } else if (c.type === "switch") {
+      fields = `<div class="hint">当前状态：<strong>${c.props.closed ? "闭合（理想导线）" : "断开（开路）"}</strong></div>
+        <div style="margin-top:8px"><button type="button" class="primary" id="toggle-switch">${c.props.closed ? "切换为断开" : "切换为闭合"}</button></div>`;
+    }
+    inspectorEl.innerHTML = `<h2>属性面板</h2>
+      <div class="inspector-title"><strong>${escapeHtml(c.label)}</strong><span class="tag">${TYPE_LABEL[c.type]}</span></div>
+      ${fields}
+      <div style="margin-top:10px"><button type="button" class="danger" id="delete-selected">删除元件</button></div>`;
+
+    const deleteBtn = document.getElementById("delete-selected");
+    if (deleteBtn) deleteBtn.addEventListener("click", deleteSelected);
+    if (c.type === "battery") {
+      const input = document.getElementById("prop-voltage");
+      input.addEventListener("input", () => {
+        const v = Number(input.value);
+        c.props.voltage = input.value.trim() === "" ? NaN : v;
+        updateSimulation();
+      });
+    } else if (c.type === "resistor") {
+      const input = document.getElementById("prop-resistance");
+      input.addEventListener("input", () => {
+        const v = Number(input.value);
+        c.props.resistance = input.value.trim() === "" ? NaN : v;
+        updateSimulation();
+      });
+    } else if (c.type === "switch") {
+      const btn = document.getElementById("toggle-switch");
+      btn.addEventListener("click", () => {
+        c.props.closed = !c.props.closed;
+        updateAll();
+      });
+    }
+  }
+
+  function updateAll() {
+    lastResult = solveCircuit();
+    renderSvg();
+    renderInspector();
+    renderReadings();
+    renderStatus();
+  }
+
+  function updateSimulation() {
+    lastResult = solveCircuit();
+    renderSvg();
+    renderReadings();
+    renderStatus();
+  }
+
+  // ---------- Pointer interaction ----------
+
+  function clientToWorld(clientX, clientY) {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { x: 0, y: 0 };
+    return {
+      x: ((clientX - rect.left) / rect.width) * VB_W,
+      y: ((clientY - rect.top) / rect.height) * VB_H,
+    };
+  }
+
+  function finishPointer(e, cancelled) {
+    const d = state.drag;
+    if (!d) return;
+    const world = clientToWorld(e.clientX, e.clientY);
+    state.pointerWorld = world;
+    if (d.mode === "component") {
+      state.drag = null;
+      updateAll();
+      return;
+    }
+    if (d.mode === "wire") {
+      state.drag = null;
+      if (!cancelled) {
+        const hit = hitTerminal(world, null);
+        if (hit && hit.key !== d.from) {
+          connectTerminals(d.from, hit.key);
+          state.pendingTerminal = null;
+        } else if (!d.moved) {
+          if (state.pendingTerminal && state.pendingTerminal !== d.from) {
+            connectTerminals(state.pendingTerminal, d.from);
+            state.pendingTerminal = null;
+          } else if (state.pendingTerminal === d.from) {
+            state.pendingTerminal = null;
+          } else {
+            state.pendingTerminal = d.from;
+          }
+        } else {
+          state.pendingTerminal = null;
+        }
+      }
+      state.hoverTerminal = null;
+      updateAll();
+    }
+  }
+
+  svg.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const world = clientToWorld(e.clientX, e.clientY);
+    state.pointerWorld = world;
+    const target = e.target;
+    const terminalEl = target.closest ? target.closest("[data-terminal]") : null;
+    try {
+      svg.setPointerCapture(e.pointerId);
+    } catch {}
+    if (terminalEl) {
+      const key = terminalEl.getAttribute("data-terminal");
+      state.drag = {
+        mode: "wire",
+        pointerId: e.pointerId,
+        from: key,
+        startClient: { x: e.clientX, y: e.clientY },
+        moved: false,
+      };
+      state.hoverTerminal = key;
+      e.preventDefault();
+      renderSvg();
+      return;
+    }
+    const wireEl = target.closest ? target.closest("[data-wire-id]") : null;
+    if (wireEl) {
+      state.selected = { kind: "wire", id: wireEl.getAttribute("data-wire-id") };
+      state.pendingTerminal = null;
+      state.drag = null;
+      updateAll();
+      return;
+    }
+    const compEl = target.closest ? target.closest("[data-comp-id]") : null;
+    if (compEl) {
+      const cid = compEl.getAttribute("data-comp-id");
+      const comp = state.components.find((c) => c.id === cid);
+      if (comp) {
+        state.selected = { kind: "component", id: cid };
+        state.pendingTerminal = null;
+        state.hoverTerminal = null;
+        state.drag = {
+          mode: "component",
+          pointerId: e.pointerId,
+          compId: cid,
+          offsetX: world.x - comp.x,
+          offsetY: world.y - comp.y,
+          moved: false,
+        };
+        renderSvg();
+        renderInspector();
+      }
+      e.preventDefault();
+      return;
+    }
+    state.selected = null;
+    state.pendingTerminal = null;
+    state.hoverTerminal = null;
+    state.drag = null;
+    updateAll();
+  });
+
+  svg.addEventListener("pointermove", (e) => {
+    const world = clientToWorld(e.clientX, e.clientY);
+    state.pointerWorld = world;
+    const d = state.drag;
+    if (d) {
+      if (d.mode === "component") {
+        const comp = state.components.find((c) => c.id === d.compId);
+        if (comp) {
+          const nx = world.x - d.offsetX;
+          const ny = world.y - d.offsetY;
+          const clampedX = Math.min(VB_W - 95, Math.max(95, nx));
+          const clampedY = Math.min(VB_H - 70, Math.max(55, ny));
+          if (Math.abs(clampedX - comp.x) > 0.01 || Math.abs(clampedY - comp.y) > 0.01) {
+            comp.x = clampedX;
+            comp.y = clampedY;
+            d.moved = true;
+            updateSimulation();
+          }
+        }
+        return;
+      }
+      if (d.mode === "wire") {
+        if (Math.hypot(e.clientX - d.startClient.x, e.clientY - d.startClient.y) > 6) {
+          d.moved = true;
+        }
+        const hit = hitTerminal(world, d.from);
+        state.hoverTerminal = hit ? hit.key : null;
+        renderSvg();
+        return;
+      }
+    }
+    if (state.pendingTerminal) {
+      const hit = hitTerminal(world, null);
+      const nextHover = hit ? hit.key : null;
+      if (nextHover !== state.hoverTerminal) {
+        state.hoverTerminal = nextHover;
+        renderSvg();
+      }
+    }
+  });
+
+  svg.addEventListener("pointerup", (e) => {
+    finishPointer(e, false);
+    try {
+      svg.releasePointerCapture(e.pointerId);
+    } catch {}
+  });
+  svg.addEventListener("pointercancel", (e) => {
+    finishPointer(e, true);
+  });
+  svg.addEventListener("pointerleave", () => {
+    if (state.drag) return;
+    state.pointerWorld = null;
+    if (state.pendingTerminal || state.hoverTerminal) {
+      state.hoverTerminal = null;
+      renderSvg();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Delete" && e.key !== "Backspace") return;
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) return;
+    if (state.selected) {
+      e.preventDefault();
+      deleteSelected();
+    }
+  });
+
+  document.getElementById("preset-series").addEventListener("click", () => loadPreset("series"));
+  document.getElementById("preset-parallel").addEventListener("click", () => loadPreset("parallel"));
+  document.getElementById("reset-btn").addEventListener("click", () => loadPreset("series"));
+  document.getElementById("add-battery").addEventListener("click", () => addComponent("battery"));
+  document.getElementById("add-resistor").addEventListener("click", () => addComponent("resistor"));
+  document.getElementById("add-bulb").addEventListener("click", () => addComponent("bulb"));
+  document.getElementById("add-switch").addEventListener("click", () => addComponent("switch"));
+
+  loadPreset("series");
+})();
+</script>
+</body>
+</html>

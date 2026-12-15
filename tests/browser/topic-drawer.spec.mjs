@@ -90,8 +90,23 @@ test("confirmed snapshots merge per version and switch back to one model", async
   await page.goto(base);
   const rows = page.locator(".board-row");
   const before = await rows.count();
+  const expectedMerged = await page.evaluate(() => {
+    const modelIds = new Set(
+      window.ARCHIVE.runs
+        .filter((r) => r.topicId === "bluebook" && r.promptId === "v2")
+        .map((r) => r.modelId),
+    );
+    const keys = new Set(
+      [...modelIds].map((id) => {
+        const m = window.ARCHIVE.models.find((x) => x.id === id);
+        return m?.lineage?.id ? `lineage:${m.lineage.id}` : `model:${id}`;
+      }),
+    );
+    return keys.size;
+  });
+  expect(expectedMerged).toBeLessThan(before);
   await page.locator("#merge-lineage").check();
-  await expect(rows).toHaveCount(before - 2);
+  await expect(rows).toHaveCount(expectedMerged);
   await expect(page).toHaveURL(/lineage=merge/);
   await page.reload();
   await expect(page.locator("#merge-lineage")).toBeChecked();

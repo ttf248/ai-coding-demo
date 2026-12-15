@@ -77,6 +77,7 @@ test("registered models follow curated official release evidence instead of vers
     "qwen3-8-flash",
   ]);
   assert.deepEqual(ids("Deepseek"), [
+    "deepseek-v4-1-flash-1214",
     "deepseek-v4-1-flash-1017",
     "deepseek-v4-pro-0813",
     "deepseek-v4-1-flash-0731",
