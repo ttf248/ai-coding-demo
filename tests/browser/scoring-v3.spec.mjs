@@ -12,7 +12,7 @@ for (const width of [1440, 390]) {
     await details.locator(":scope > summary").click();
     await expect(details.locator(".score-check-list li")).toHaveCount(20);
     await expect(details.locator(".score-review-group")).toHaveCount(5);
-    await expect(details).toContainText("规则 v3");
+    await expect(details).toContainText("规则 v4");
     await expect(details).toContainText("证据置信度");
     await expect(details.locator(".score-limitations")).toBeVisible();
     if (width === 1440) {

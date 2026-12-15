@@ -16,7 +16,7 @@ test("evidence differences require same task and scoring definition and never ra
     score: {
       status: "rated",
       total: 80,
-      rubricVersion: 3,
+      rubricVersion: 4,
       criteriaHash: "x",
       rubricHash: "rule",
     },

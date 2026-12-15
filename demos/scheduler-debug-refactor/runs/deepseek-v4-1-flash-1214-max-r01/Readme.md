@@ -32,4 +32,5 @@
 
 - 基于 new:demo 自动复制的 harness/starter 种子仓库完成缺陷修复与结构整理；公开导出 validateGraph / createScheduler / SnapshotStore 保持不变，未引入外部依赖。
 - 维护者为工程报告接入公共访问统计，清理 HTML 空行空白，并登记源黑盒实测证据。
+- 维护者按 v4 评分规则同步无可用预览/工程评测记录的规则版本与校验指纹（2026-12-15）。
 <!-- archive:end -->

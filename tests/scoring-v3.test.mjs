@@ -59,8 +59,8 @@ test("manual review totals require independent task and visual points", () => {
   };
   const score = expandManualReview(entry, rubric, capture);
   assert.equal(score.dimensions.taskCoverage, 20);
-  assert.equal(score.dimensions.composition, 10);
-  assert.equal(score.dimensions.readability, 12);
+  assert.equal(score.dimensions.composition, 6);
+  assert.equal(score.dimensions.readability, 13);
   assert.equal(score.total, 53);
   assert.throws(() =>
     expandManualReview({ ...entry, visualPoints: [5] }, rubric, capture),
@@ -75,7 +75,8 @@ test("manual review totals require independent task and visual points", () => {
     rubric,
     capture,
   );
-  assert.equal(blocked.total, 39);
+  const expectedTotal = Math.min(rubric.stateCeilings.blocked, 100);
+  assert.equal(blocked.total, expectedTotal);
 });
 
 test("v3 separates eight task checks and twelve visual observations", () => {

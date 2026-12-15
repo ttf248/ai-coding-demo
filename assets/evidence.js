@@ -2,13 +2,22 @@
   "use strict";
   const U = global.ArchiveUI,
     e = U.escape;
-  const dimensions = [
-    ["taskCoverage", "任务可见覆盖", 40],
-    ["composition", "构图与层级", 20],
-    ["readability", "可读性", 15],
-    ["interactionClarity", "操作表达", 10],
-    ["craft", "视觉精修", 15],
-  ];
+  const dimensionsFor = (version) =>
+    version === 3
+      ? [
+          ["taskCoverage", "任务可见覆盖", 40],
+          ["composition", "构图与层级", 20],
+          ["readability", "可读性", 15],
+          ["interactionClarity", "操作表达", 10],
+          ["craft", "视觉精修", 15],
+        ]
+      : [
+          ["taskCoverage", "任务可见覆盖", 40],
+          ["composition", "构图与层级", 15],
+          ["readability", "可读性", 15],
+          ["interactionClarity", "操作表达", 15],
+          ["craft", "视觉精修", 15],
+        ];
   function comparable(data, a, b) {
     return !!(
       a &&
@@ -27,9 +36,13 @@
   }
   function splitScore(run) {
     const s = run.score;
-    if (s?.status !== "rated" || s.rubricVersion !== 3 || !s.dimensions)
+    if (
+      s?.status !== "rated" ||
+      ![3, 4].includes(s.rubricVersion) ||
+      !s.dimensions
+    )
       return "截图分项暂无可用数据";
-    const visual = dimensions
+    const visual = dimensionsFor(s.rubricVersion)
       .slice(1)
       .reduce((sum, [key]) => sum + s.dimensions[key], 0);
     return `任务可见覆盖 ${s.dimensions.taskCoverage}/40 · 视觉表现 ${visual}/60`;
@@ -47,8 +60,9 @@
     return `<section class="difference-summary" aria-label="差异摘要"><h2>差异摘要</h2><p>根据已有人工复核观察整理，仅评价截图可见成果。1–2 分差异不解释为模型能力差异。</p><div class="difference-records">${runs
       .map((run, index) => {
         const canCompare = comparable(data, base, run);
+        const dims = dimensionsFor(run.score?.rubricVersion);
         const changes = canCompare
-          ? dimensions
+          ? dims
               .map(([key, label]) => ({
                 key,
                 label,
@@ -59,7 +73,7 @@
               .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
           : [];
         const lead = changes[0];
-        return `<article class="difference-record"><h3>${e(sideLabels[index] || "ABCD"[index])} · ${e(U.runSummary(data, run))}</h3><p>${e(splitScore(run))}</p><p>${index === 0 ? "作为本组观察基准" : e(U.relation(data, base, run))}</p><p>${lead ? `与 ${e(baseLabel)} 相差最多的维度：${e(lead.label)} ${lead.delta > 0 ? "+" : ""}${lead.delta} 分。` : canCompare ? "各维度分数相同，仍需查看具体观察。" : index ? "任务或评分依据不满足直接计算分差的条件。" : ""}</p><p class="difference-observation">已记录的${e(lead?.label || "任务覆盖")}观察：${e(run.score?.observations?.[lead?.key || "taskCoverage"] || "未记录具体观察")}</p><details><summary>查看五维观察与证据限制</summary>${dimensions.map(([key, label, max]) => `<section><h4>${label}${run.score?.status === "rated" && Number.isFinite(run.score.dimensions?.[key]) ? ` · ${run.score.dimensions[key]}/${max}` : ""}</h4><p>${e(run.score?.observations?.[key] || "未记录观察")}</p></section>`).join("")}<p>证据置信度：${e({ high: "高", medium: "中", low: "低" }[run.score?.confidence] || "未记录")}</p><ul>${(run.score?.limitations || []).map((note) => `<li>${e(note)}</li>`).join("")}</ul><p>以下为该实验完整复核证据；现有观察未逐项绑定特定取景。</p><ul>${
+        return `<article class="difference-record"><h3>${e(sideLabels[index] || "ABCD"[index])} · ${e(U.runSummary(data, run))}</h3><p>${e(splitScore(run))}</p><p>${index === 0 ? "作为本组观察基准" : e(U.relation(data, base, run))}</p><p>${lead ? `与 ${e(baseLabel)} 相差最多的维度：${e(lead.label)} ${lead.delta > 0 ? "+" : ""}${lead.delta} 分。` : canCompare ? "各维度分数相同，仍需查看具体观察。" : index ? "任务或评分依据不满足直接计算分差的条件。" : ""}</p><p class="difference-observation">已记录的${e(lead?.label || "任务覆盖")}观察：${e(run.score?.observations?.[lead?.key || "taskCoverage"] || "未记录具体观察")}</p><details><summary>查看五维观察与证据限制</summary>${dims.map(([key, label, max]) => `<section><h4>${label}${run.score?.status === "rated" && Number.isFinite(run.score.dimensions?.[key]) ? ` · ${run.score.dimensions[key]}/${max}` : ""}</h4><p>${e(run.score?.observations?.[key] || "未记录观察")}</p></section>`).join("")}<p>证据置信度：${e({ high: "高", medium: "中", low: "低" }[run.score?.confidence] || "未记录")}</p><ul>${(run.score?.limitations || []).map((note) => `<li>${e(note)}</li>`).join("")}</ul><p>以下为该实验完整复核证据；现有观察未逐项绑定特定取景。</p><ul>${
           U.captureFrames(run)
             .filter((frame) => run.score?.reviewedFrames?.includes(frame.id))
             .map(

@@ -113,7 +113,7 @@ test("score details preserve evidence states and escape review text", () => {
   });
   assert.equal((html.match(/<meter /g) || []).length, 5);
   assert.ok(html.includes(`${rated.score.total}/100`));
-  assert.ok(html.includes("规则 v3"));
+  assert.ok(html.includes(`规则 v${rated.score.rubricVersion}`));
   assert.equal((html.match(/\/5<\/strong>/g) || []).length, 20);
   assert.ok(html.includes("证据置信度"));
   assert.ok(html.includes("证据限制"));

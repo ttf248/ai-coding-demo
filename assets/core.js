@@ -1265,13 +1265,22 @@
       blocked: "环境阻塞",
       undemonstrated: "主体未展示",
     };
-    const dimensions = [
-      ["taskCoverage", "任务可见覆盖", 40],
-      ["composition", "构图与层级", 20],
-      ["readability", "可读性", 15],
-      ["interactionClarity", "操作表达", 10],
-      ["craft", "视觉精修", 15],
-    ];
+    const dimensions =
+      s?.rubricVersion === 3
+        ? [
+            ["taskCoverage", "任务可见覆盖", 40],
+            ["composition", "构图与层级", 20],
+            ["readability", "可读性", 15],
+            ["interactionClarity", "操作表达", 10],
+            ["craft", "视觉精修", 15],
+          ]
+        : [
+            ["taskCoverage", "任务可见覆盖", 40],
+            ["composition", "构图与层级", 15],
+            ["readability", "可读性", 15],
+            ["interactionClarity", "操作表达", 15],
+            ["craft", "视觉精修", 15],
+          ];
     const groups = s?.observations
       ? dimensions
           .map(([key, label]) => {
@@ -1403,7 +1412,10 @@
       manifest +
       gallery +
       (s?.ceiling < 100 && total !== null
-        ? "<p>环境阻塞上限：" + s.ceiling + " 分；维度独立评分。</p>"
+        ? "<p>" +
+          (s?.captureState === "blocked" ? "环境阻塞上限：" : "取景状态上限：") +
+          s.ceiling +
+          " 分；维度独立评分。</p>"
         : "") +
       "<small>仅评价截图可见成果；同任务、同规则下参考，不能证明功能或性能。</small></div></details>"
     );

@@ -33,4 +33,5 @@ node cli.mjs --data ../../harness/fixtures/company.json --sql "SELECT COUNT(*) A
 
 - 静态报告模板在 style 标签前的空行产生两个行末空格，入库时清除此缩进。原始测量保存在 verification-report.json。
 - 从模型测试分支提交 c32fd6b0 迁入原始输入、源码和首次黑盒实测报告。入库时在工程报告 HTML 增加对公共统计脚本的 defer 引用。
+- 维护者按 v4 评分规则同步无可用预览/工程评测记录的规则版本与校验指纹（2026-12-15）。
 <!-- archive:end -->

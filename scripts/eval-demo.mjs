@@ -333,7 +333,7 @@ async function main() {
       })),
     };
     stored.score = {
-      rubricVersion: 3,
+      rubricVersion: 4,
       status: "unavailable",
       total: null,
       dimensions: null,

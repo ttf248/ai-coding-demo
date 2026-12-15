@@ -4,7 +4,7 @@ export const evidenceSetHash = (capture) =>
   crypto.createHash("sha256").update(JSON.stringify(capture)).digest("hex");
 
 export function expandManualReview(entry, rubric, capture) {
-  const score = { ...entry, rubricVersion: 3, total: null };
+  const score = { ...entry, rubricVersion: rubric.version || 4, total: null };
   if (entry.status !== "rated") return score;
   for (const [field, size] of [
     ["taskPoints", 8],
@@ -46,12 +46,12 @@ export function expandManualReview(entry, rubric, capture) {
 export function v3RubricErrors(rubric, catalog) {
   const errors = [];
   if (
-    rubric.version !== 3 ||
+    ![3, 4].includes(rubric.version) ||
     rubric.taskCheckMaximum !== 5 ||
     rubric.taskCheckCount !== 8
   )
     errors.push(
-      "v3 requires eight separately observed task checks worth five points each",
+      "Rubric requires eight separately observed task checks worth five points each",
     );
   if (rubric.dimensionMaximums.taskCoverage !== 40)
     errors.push("Task coverage must total forty points");

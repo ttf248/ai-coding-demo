@@ -36,4 +36,5 @@ node cli.mjs sync --left ./left --right ./right --state ./sync.json --dry-run --
 ### 部署适配记录
 
 - 维护者为工程报告接入公共访问统计，清理 HTML 空行缩进。
+- 维护者按 v4 评分规则同步无可用预览/工程评测记录的规则版本与校验指纹（2026-12-15）。
 <!-- archive:end -->

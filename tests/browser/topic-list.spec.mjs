@@ -215,7 +215,7 @@ test("screenshot ranking restores from URL and expands real evidence", async ({
   );
   await first.locator(".score-details > summary").click();
   await expect(first.locator("meter")).toHaveCount(5);
-  await expect(first.locator(".score-evidence")).toContainText("规则 v3");
+  await expect(first.locator(".score-evidence")).toContainText("规则 v4");
   await page.reload();
   await expect(page.locator("#topic-sort")).toHaveValue("score");
 });

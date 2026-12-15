@@ -212,7 +212,7 @@ writeJSON(`${dir}/run.json`, {
     externalUrl: null,
   },
   score: {
-    rubricVersion: 3,
+    rubricVersion: 4,
     status: "pending",
     total: null,
     dimensions: null,

@@ -26,7 +26,7 @@ const run = (
   score: {
     total,
     status: total === null ? "insufficient" : "rated",
-    rubricVersion: 3,
+    rubricVersion: 4,
   },
 });
 const a = run("r01", 91),

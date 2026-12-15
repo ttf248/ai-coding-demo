@@ -48,10 +48,11 @@ export function rubricErrors(rubric, catalog, schema) {
     )
   )
     errors.push("Scoring weights must match schema and sum to 100");
-  if (
-    JSON.stringify(rubric.stateCeilings) !==
-    JSON.stringify({ result: 100, initial: 100, partial: 100, blocked: 39 })
-  )
+  const expectedCeilings =
+    rubric.version >= 4
+      ? { result: 100, partial: 85, initial: 79, blocked: 39 }
+      : { result: 100, initial: 100, partial: 100, blocked: 39 };
+  if (JSON.stringify(rubric.stateCeilings) !== JSON.stringify(expectedCeilings))
     errors.push(
       "Unexpected screenshot state ceilings; update rubric version and validation together",
     );

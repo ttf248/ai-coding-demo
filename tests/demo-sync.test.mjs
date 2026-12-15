@@ -38,7 +38,7 @@ function fixture() {
   write("catalog/batches.json", "[]");
   write(
     "catalog/scoring-rubric.json",
-    JSON.stringify({ version: 3, dimensionMaximums: {}, tasks: {} }),
+    JSON.stringify({ version: 4, dimensionMaximums: {}, tasks: {} }),
   );
   return { temporary, write };
 }
@@ -199,7 +199,7 @@ function preparedDraft(batch = "test") {
   };
   record.score = {
     ...record.score,
-    rubricVersion: 3,
+    rubricVersion: 4,
     status: "insufficient",
     captureState: "undemonstrated",
     assessedAt: "2026-10-22",
@@ -222,7 +222,7 @@ function preparedDraft(batch = "test") {
   f.write(
     "catalog/scoring-rubric.json",
     JSON.stringify({
-      version: 3,
+      version: 4,
       tasks: { "sample/v1": { promptHash: hash("真实正文"), checks: [] } },
     }),
   );
@@ -310,7 +310,7 @@ test("new imports reuse the current twenty-check rubric and first fingerprints i
       rubricVersion: rubric.version,
       status: "rated",
       captureState: "initial",
-      ceiling: 100,
+      ceiling: rubric.stateCeilings.initial,
       total: 72,
       taskChecks: Object.fromEntries(
         checks.map((check, index) => [check.id, points[index]]),
@@ -322,9 +322,9 @@ test("new imports reuse the current twenty-check rubric and first fingerprints i
       ),
       dimensions: {
         taskCoverage: 24,
-        composition: 16,
+        composition: 12,
         readability: 12,
-        interactionClarity: 8,
+        interactionClarity: 12,
         craft: 12,
       },
       observations: Object.fromEntries(

@@ -53,4 +53,5 @@ node cli.mjs sync --left <dir> --right <dir> --state <state-file> \
 
 - 维护者为工程报告接入公共统计；原始黑盒实测 JSON 保留。
 - 归档时清理 HTML 空行缩进。
+- 维护者按 v4 评分规则同步无可用预览/工程评测记录的规则版本与校验指纹（2026-12-15）。
 <!-- archive:end -->

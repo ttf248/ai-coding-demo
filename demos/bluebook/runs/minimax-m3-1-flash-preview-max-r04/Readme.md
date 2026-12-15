@@ -93,4 +93,5 @@
 - 第 10 轮：滚动加载的观察根与去抖——IntersectionObserver 原来没写 root，默认以视口为根，而真正的滚动容器是 main[data-scroll-root]——rootMargin 作用在视口而不是列表底部，提前量算不准。现在显式指定 root 为滚动容器，并加 180ms 去抖，避免列宽变化或图片加载后重排导致的连续触发。
 - 同轮更新归档：测试分支后续更新的完整产物、执行记录和文档已并入本条实验记录，不另建新轮次。来源：F:/dev/ai-coding-demo-test（model-test-base）/demos/bluebook/runs/minimax-m3-1-flash-preview-max-r01。
 - 维护者于 2026-10-22 按 v3 对本轮桌面、手机及补充状态逐图重评并绑定 captures 证据；旧截图和 v2 评分见 catalog/score-reviews/2026-10-21-v3-source.json。未重跑模型或改写实验源码，截图不证明完整功能、算法、手势或性能。
+- 维护者按 v4 评分标准（40/15/15/15/15 权重与状态上限）逐帧复核全部历史及补拍截图并更新封面与评分（2026-12-15）。
 <!-- archive:end -->
