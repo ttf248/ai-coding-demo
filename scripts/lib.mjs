@@ -141,6 +141,9 @@ export function loadCatalog() {
   const batches = fs.existsSync(resolveLocal("catalog/batches.json"))
     ? readJSON("catalog/batches.json")
     : [];
+  const suites = fs.existsSync(resolveLocal("catalog/engineering-suites.json"))
+    ? readJSON("catalog/engineering-suites.json")
+    : {};
   const topics = [],
     runs = [],
     prompts = [];
@@ -179,8 +182,12 @@ export function loadCatalog() {
         run.preview.kind === "build"
           ? `previews/${topicId}/${runId}`
           : directory;
+      const versions = suites[topicId];
+      const suiteVersion = run.engineeringReport && versions
+        ? Number(Object.keys(versions).find(v => versions[v] === run.engineeringReport.suiteHash)) : null;
       runs.push({
         ...run,
+        ...(suiteVersion ? { suiteVersion, legacySuite: suiteVersion !== Math.max(...Object.keys(versions).map(Number)) } : {}),
         billing,
         archivedAt: run.archivedAt || null,
         sourceRunId: run.sourceRunId || null,

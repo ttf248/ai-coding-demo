@@ -331,7 +331,7 @@
 
   function runMetric(run, isEngineering) {
     if (!run) return null;
-    if (isEngineering) return run.engineeringReport?.passRate ?? null;
+    if (isEngineering) return U.engineeringRate(run);
     return U.scoreValue(run);
   }
 

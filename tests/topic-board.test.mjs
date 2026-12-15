@@ -222,3 +222,26 @@ test("provider slots and score thresholds", () => {
     /90%/,
   );
 });
+
+test("historical suite remains readable but cannot outrank a current report", () => {
+  const topic = data.topics.find((t) => t.id === "scheduler-debug-refactor");
+  const archived = data.runs.find(
+    (r) => r.topicId === topic.id && r.suiteVersion === 1,
+  );
+  assert.equal(archived.legacySuite, true);
+  assert.equal(archived.engineeringReport.passRate, 90);
+  assert.equal(U.engineeringRate(archived), null);
+  const current = {
+    ...archived,
+    id: "current",
+    suiteVersion: 2,
+    legacySuite: false,
+    engineeringReport: { passRate: 70 },
+  };
+  const board = B.buildBoard(data, topic, [archived, current], {
+    promptId: archived.promptId,
+  });
+  assert.equal(board.ranked[0].representative.id, "current");
+  assert.equal(board.ranked[0].spread, null);
+  assert.equal(B.metricOf(data, topic, archived).state, "legacy-suite");
+});

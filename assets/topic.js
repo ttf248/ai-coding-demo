@@ -226,7 +226,7 @@ ${sortControl}<label id="merge-wrap"><input type="checkbox" id="merge-lineage"> 
   const boardOptions = root.querySelector(".board-options");
   const sheet = $("filter-sheet");
   const legend = `<div class="board-legend">${["≥92", "88–91", "82–87", "75–81", "<75"].map((v, i) => `<span data-tone="${["top", "high", "mid", "low", "poor"][i]}">${v}</span>`).join("")} · 未测试　? 证据不足　${topic.evaluationTrack === "engineering" ? "工程通过率" : "截图人工复核"}，仅同版本可比</div>`;
-  const note = `<p class="board-note">${topic.evaluationTrack === "engineering" ? "工程通过率来自已登记的黑盒测试报告" : "评分为截图人工复核分（v3，满分 100）"}，仅在同一任务版本内可比，不代表公平性能评测。档位顺序为本站浏览顺序，不是跨模型强弱排名。工具、执行模式、重跑次数、人工修改与输入完整度请见记录。</p>`;
+  const note = `<p class="board-note">${topic.evaluationTrack === "engineering" ? "工程榜仅纳入当前套件的实测报告，历史套件保留原始结果" : "评分为截图人工复核分（v3，满分 100）"}，仅在同一任务版本内可比，不代表公平性能评测。档位顺序为本站浏览顺序，不是跨模型强弱排名。工具、执行模式、重跑次数、人工修改与输入完整度请见记录。</p>`;
   const observer = new IntersectionObserver(
     ([entry]) =>
       root
@@ -383,6 +383,7 @@ ${sortControl}<label id="merge-wrap"><input type="checkbox" id="merge-lineage"> 
   function scoreMarkup(row) {
     const { representative: run, metric: m } = row;
     if (!run) return "未测试";
+    if (m.state === "legacy-suite") return `<span class="board-warning">历史套件 v${run.suiteVersion}</span>`;
     if (m.value === null)
       return `<span class="board-warning">${m.state === "legacy" ? "旧规则 v" + m.rubricVersion : m.state === "insufficient" ? "证据不足" : topic.evaluationTrack === "engineering" ? "无报告" : "无截图"}</span>`;
     const rate = m.kind === "passRate";
@@ -572,7 +573,7 @@ ${sortControl}<label id="merge-wrap"><input type="checkbox" id="merge-lineage"> 
                         ? `<a class="topic-art-preview" href="${e(href)}" target="_blank" rel="noopener" aria-label="打开 ${e(U.runSummary(data, r))} ${e(previewLabel)}"><img loading="lazy" decoding="async" src="${e(image)}"${srcset} sizes="(max-width: 700px) 88px, (min-width: 1288px) 118px, calc(11vw - 23.5px)" alt="${e(r.title)} 实际截图"><span class="topic-live-badge" aria-hidden="true">${e(previewActionLabel(r, true))}</span></a>`
                         : `<a class="topic-capture-link" href="${e(U.captureURL(r))}" aria-label="查看 ${e(U.runSummary(data, r))} 全部 ${captureCount} 张截图"><img loading="lazy" decoding="async" src="${e(image)}"${srcset} sizes="(max-width: 700px) 88px, (min-width: 1288px) 118px, calc(11vw - 23.5px)" alt="${e(r.title)} 实际截图"><span class="topic-capture-count">${captureCount} 张</span></a>`
                       : r.engineeringReport
-                        ? `<a class="topic-engineering-tile ${r.engineeringReport.passed === r.engineeringReport.total ? "eng-tone-pass" : "eng-tone-warn"}" href="${e(href || U.documentURL(r))}" target="_blank" rel="noopener" aria-label="打开 ${e(U.runSummary(data, r))} 工程验证报告"><strong>${r.engineeringReport.passed}/${r.engineeringReport.total}</strong><span>${r.engineeringReport.passRate}%</span>${U.engineeringCaseStrip(r)}</a>`
+                        ? `<a class="topic-engineering-tile ${r.engineeringReport.passed === r.engineeringReport.total ? "eng-tone-pass" : "eng-tone-warn"}" href="${e(href || U.documentURL(r))}" target="_blank" rel="noopener" aria-label="打开 ${e(U.runSummary(data, r))} 工程验证报告"><strong>${r.engineeringReport.passed}/${r.engineeringReport.total}</strong><span>${r.legacySuite ? "历史套件 v" + r.suiteVersion : r.engineeringReport.passRate + "%"}</span>${U.engineeringCaseStrip(r)}</a>`
                         : '<span class="missing-record">无截图</span>';
                     return `<tr class="topic-run-row" id="run-${e(r.id)}">
                     <td class="topic-run-art">${artCell}</td>

@@ -1,3 +1,4 @@
+import { checkEngineering } from "./engineering-suites.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { validateModelLineage } from "./model-lineage.mjs";
@@ -45,6 +46,13 @@ const schemas = Object.fromEntries(
   ]),
 );
 const catalog = loadCatalog();
+checkEngineering(catalog, check);
+const acceptanceSuite = readJSON("catalog/acceptance-suite.json");
+check(
+  Number.isInteger(acceptanceSuite.version) && acceptanceSuite.version > 0 &&
+    treeHash("scripts/acceptance") === acceptanceSuite.hash,
+  "Independent acceptance suite version or fingerprint mismatch",
+);
 for (const run of catalog.runs) {
   for (const checkItem of run.verification?.checks || []) {
     if (checkItem.evidence)

@@ -1012,7 +1012,7 @@
         "工程自动化验证",
         (r) =>
           r.engineeringReport
-            ? `${r.engineeringReport.passed}/${r.engineeringReport.total} 通过（${r.engineeringReport.passRate}%）· ${r.engineeringReport.runtime}`
+            ? `${r.legacySuite ? "历史套件" : "套件"} v${r.suiteVersion} · ${r.engineeringReport.passed}/${r.engineeringReport.total} 通过（${r.engineeringReport.passRate}%）· ${r.engineeringReport.runtime}`
             : "不适用 / 未登记",
       ],
       ["评分依据", (r) => r.score?.evidence || "未记录"],

@@ -73,7 +73,7 @@
   function metricOf(data, topic, run) {
     const score =
       topic.evaluationTrack === "engineering" ? null : U.scoreValue(run);
-    const rate = run?.engineeringReport?.passRate;
+    const rate = U.engineeringRate(run);
     const value = score ?? (Number.isFinite(rate) ? rate : null);
     const kind = score !== null ? "score" : value !== null ? "passRate" : null;
     const task =
@@ -83,7 +83,11 @@
       kind,
       task,
       visual: task === null ? null : value - task,
-      state: kind ? "rated" : run?.score?.status || "none",
+      state: run?.legacySuite
+        ? "legacy-suite"
+        : kind
+          ? "rated"
+          : run?.score?.status || "none",
       rubricVersion: kind === "score" ? (run.score?.rubricVersion ?? 1) : null,
     };
   }
@@ -122,8 +126,7 @@
     if (topic.evaluationTrack !== "engineering")
       return U.compareRunsBySort(data, a, b, "score");
     return (
-      (b.engineeringReport?.passRate ?? -1) -
-        (a.engineeringReport?.passRate ?? -1) ||
+      (U.engineeringRate(b) ?? -1) - (U.engineeringRate(a) ?? -1) ||
       (b.date || "").localeCompare(a.date || "") ||
       a.id.localeCompare(b.id, "en")
     );

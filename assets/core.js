@@ -435,6 +435,9 @@
       return '<span class="pill" title="同时使用黑盒自动化测试与浏览器视觉复核">双轨评测</span>';
     return "";
   }
+  function engineeringRate(run) {
+    return run?.legacySuite ? null : (run?.engineeringReport?.passRate ?? null);
+  }
   function engineeringSummary(run) {
     const er = run?.engineeringReport;
     if (!er) return "";
@@ -491,11 +494,7 @@
     return '<span class="score-chip score-pending">待评分</span>';
   }
   function compareRunScores(a, b) {
-    const rank = (run) =>
-      scoreValue(run) ??
-      (typeof run?.engineeringReport?.passRate === "number"
-        ? run.engineeringReport.passRate
-        : -1);
+    const rank = (run) => scoreValue(run) ?? engineeringRate(run) ?? -1;
     return (
       rank(b) - rank(a) ||
       (b.date || "").localeCompare(a.date || "") ||
@@ -595,13 +594,7 @@
         .filter((r) => r.topicId === topic.id)
         .reduce(
           (score, r) =>
-            Math.max(
-              score,
-              scoreValue(r) ??
-                (typeof r.engineeringReport?.passRate === "number"
-                  ? r.engineeringReport.passRate
-                  : -1),
-            ),
+            Math.max(score, scoreValue(r) ?? engineeringRate(r) ?? -1),
           -1,
         );
     const trackOrder =
@@ -1524,6 +1517,7 @@
     relation,
     compareComplexity,
     evaluationTrackBadge,
+    engineeringRate,
     engineeringSummary,
     engineeringCaseStrip,
     engineeringFailedLabels,

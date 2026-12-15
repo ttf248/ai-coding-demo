@@ -292,7 +292,7 @@
 
   function metricFor(run, isEngineering) {
     if (!run) return null;
-    if (isEngineering) return run.engineeringReport?.passRate ?? null;
+    if (isEngineering) return U.engineeringRate(run);
     return U.scoreValue(run);
   }
 
@@ -348,7 +348,7 @@
       scoreVal !== null
         ? `<span class="cross-score${isLeader ? " is-leader" : ""}">${scoreVal}/100</span>`
         : er
-          ? `<span class="cross-score${isLeader ? " is-leader" : ""}">${er.passed}/${er.total} · ${er.passRate}%</span>`
+          ? `<span class="cross-score${isLeader ? " is-leader" : ""}">${run.legacySuite ? "历史 v"+run.suiteVersion+" · " : ""}${er.passed}/${er.total} · ${er.passRate}%</span>`
           : '<span class="cross-score cross-score-muted">未评分</span>';
     const media = image
       ? href
@@ -390,7 +390,7 @@
       scoreVal !== null
         ? `<span class="cross-score${isLeader ? " is-leader" : ""}">${scoreVal}/100</span>`
         : er
-          ? `<span class="cross-score${isLeader ? " is-leader" : ""}">${er.passed}/${er.total} · ${er.passRate}%</span>`
+          ? `<span class="cross-score${isLeader ? " is-leader" : ""}">${run.legacySuite ? "历史 v"+run.suiteVersion+" · " : ""}${er.passed}/${er.total} · ${er.passRate}%</span>`
           : `<span class="cross-score cross-score-muted">${e(stateLabel || "未评分")}</span>`;
 
     const media = image

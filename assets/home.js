@@ -305,7 +305,7 @@
       '</strong><span class="eng-rate">' +
       er.passRate +
       '%</span><span class="eng-state">' +
-      (allPass ? "全部通过" : failed.length + " 项未通过") +
+      (run.legacySuite ? "历史套件 v" + run.suiteVersion : allPass ? "全部通过" : failed.length + " 项未通过") +
       '</span></div><div class="eng-matrix-block">' +
       U.engineeringCaseStrip(run) +
       '<div class="eng-case-note">' +

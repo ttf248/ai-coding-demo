@@ -4,20 +4,23 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+// The cleanup probe replaces global timers inside fn() before the watchdog starts.
+import { setTimeout as armGuard, clearTimeout as cancelGuard } from "node:timers";
+
 async function withTimeout(promise, ms, label) {
   let timer;
   try {
     return await Promise.race([
       promise,
       new Promise((_, reject) => {
-        timer = setTimeout(
+        timer = armGuard(
           () => reject(new Error(`${label} timed out after ${ms}ms (possible deadlock)`)),
           ms,
         );
       }),
     ]);
   } finally {
-    clearTimeout(timer);
+    cancelGuard(timer);
   }
 }
 

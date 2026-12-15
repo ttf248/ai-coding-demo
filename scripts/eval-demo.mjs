@@ -1,3 +1,4 @@
+import { publicSuite } from "./engineering-suites.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -9,7 +10,6 @@ import {
   writeJSON,
   resolveLocal,
   loadCatalog,
-  harnessHash,
   escape,
   files,
 } from "./lib.mjs";
@@ -62,7 +62,9 @@ export function renderReportHtml({
     ? `<section class="panel"><h2>归档源码清单（${sourceFiles.length} 个文件）</h2><ul class="file-list">${sourceFiles
         .slice(0, 80)
         .map((f) => `<li><code>${escape(f)}</code></li>`)
-        .join("")}${sourceFiles.length > 80 ? `<li>… 其余 ${sourceFiles.length - 80} 个文件未展开</li>` : ""}</ul></section>`
+        .join(
+          "",
+        )}${sourceFiles.length > 80 ? `<li>… 其余 ${sourceFiles.length - 80} 个文件未展开</li>` : ""}</ul></section>`
     : "";
   return `<!doctype html>
 <html lang="zh-CN">
@@ -149,14 +151,17 @@ export async function runEngineeringEvaluation({
   topic,
   targetDir,
   run = null,
+  version = null,
 }) {
   if (!topic?.harness)
     throw Error(`Topic ${topic?.id || "unknown"} has no harness configured.`);
-  const suite = readJSON(topic.harness.suite);
-  const runnerPath = resolveLocal(topic.harness.runner);
+  const { suite, hash, runner } = publicSuite(topic, version);
+  const runnerPath = resolveLocal(runner);
   const mod = await import(pathToFileURL(runnerPath).href);
   if (typeof mod.evaluate !== "function")
-    throw Error(`Harness runner must export async evaluate(): ${topic.harness.runner}`);
+    throw Error(
+      `Harness runner must export async evaluate(): ${topic.harness.runner}`,
+    );
   const startedAt = Date.now();
   const rawResults = await mod.evaluate({
     targetDir: path.resolve(targetDir),
@@ -165,6 +170,11 @@ export async function runEngineeringEvaluation({
   });
   const totalDuration = Math.max(0, Date.now() - startedAt);
   const byId = new Map(rawResults.map((item) => [item.id, item]));
+  if (
+    byId.size !== rawResults.length ||
+    rawResults.some((item) => !suite.cases.some((c) => c.id === item.id))
+  )
+    throw Error("Suite runner returned duplicate or unknown cases");
   const cases = suite.cases.map((spec) => {
     const result = byId.get(spec.id);
     if (!result)
@@ -195,7 +205,7 @@ export async function runEngineeringEvaluation({
     topicId: topic.id,
     runId: run?.id || null,
     suiteVersion: suite.version || 1,
-    suiteHash: harnessHash(topic),
+    suiteHash: hash,
     executedAt: new Date().toISOString(),
     runtime: `Node.js ${process.version} (${process.platform})`,
     passed,
@@ -212,6 +222,7 @@ async function main() {
     options: {
       topic: { type: "string" },
       target: { type: "string" },
+      "suite-version": { type: "string" },
       "write-run": { type: "boolean" },
       "out-dir": { type: "string" },
       json: { type: "boolean" },
@@ -238,17 +249,29 @@ async function main() {
       : path.resolve(ROOT, values.target);
   } else {
     throw Error(
-      "Usage: npm run eval:demo -- <run-id> [--write-run] | --topic <topic-id> --target <dir> [--out-dir <dir>] [--json]",
+      "Usage: npm run eval:demo -- <run-id> [--write-run] | --topic <topic-id> --target <dir> [--suite-version <n>] [--out-dir <new-dir>] [--json]",
     );
   }
 
-  const report = await runEngineeringEvaluation({ topic, targetDir, run });
+  const version =
+    values["suite-version"] === undefined
+      ? null
+      : Number(values["suite-version"]);
+  if (
+    values["write-run"] &&
+    (!run || run.status !== "draft" || version !== null || values["out-dir"])
+  )
+    throw Error(
+      "Only draft runs using the current suite can be written. Use --out-dir for a new separate report.",
+    );
+  const report = await runEngineeringEvaluation({
+    topic,
+    targetDir,
+    run,
+    version,
+  });
 
   if (run && values["write-run"]) {
-    if (run.status !== "draft")
-      throw Error(
-        `${run.id} is not a draft (status: ${run.status}); refusing to overwrite registered evidence.`,
-      );
     const reportJsonRel = `${run.directory}/verification-report.json`;
     const reportHtmlRel = `${run.directory}/report.html`;
     writeJSON(reportJsonRel, report);
@@ -374,13 +397,21 @@ async function main() {
       ? values["out-dir"]
       : path.resolve(ROOT, values["out-dir"]);
     fs.mkdirSync(outDir, { recursive: true });
+    if (
+      ["verification-report.json", "report.html"].some((f) =>
+        fs.existsSync(path.join(outDir, f)),
+      )
+    )
+      throw Error("Refusing to overwrite a report. Choose a new --out-dir.");
     fs.writeFileSync(
       path.join(outDir, "verification-report.json"),
       JSON.stringify(report, null, 2) + "\n",
+      { flag: "wx" },
     );
     fs.writeFileSync(
       path.join(outDir, "report.html"),
       renderReportHtml({ topic, run, report, analyticsHref: null }),
+      { flag: "wx" },
     );
   }
 
@@ -388,7 +419,7 @@ async function main() {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(
-      `[${topic.id}] ${report.passed}/${report.total} passed (${report.passRate}%) in ${report.durationMs}ms`,
+      `[${topic.id} suite v${report.suiteVersion}] ${report.passed}/${report.total} passed (${report.passRate}%) in ${report.durationMs}ms`,
     );
     for (const c of report.cases) {
       const mark = c.status === "passed" ? "PASS" : "FAIL";

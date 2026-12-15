@@ -6,6 +6,7 @@ const PAGES = {
   home: "index.html?testing=all",
   topic: "topic.html?id=bluebook&view=list",
   topicGallery: "topic.html?id=voxel-construction-site&view=gallery",
+  engineeringHistory: "topic.html?id=scheduler-debug-refactor",
   topicBoard: "topic.html?id=bluebook",
   topicDrawer: "topic.html?id=bluebook&model=claude-opus-5-5",
   model: "model.html?id=minimax-m3-1-flash",
@@ -19,6 +20,8 @@ const PAGES = {
 };
 
 const BASELINE = {
+  "engineeringHistory@1440": { ".board-warning": { "font-size": "12px", padding:"3px 6px" } },
+  "engineeringHistory@390": { ".board-warning": { "font-size": "12px", padding:"3px 6px" } },
   "home@1440": {
     "#open-recommendations": { padding: "0px 14px", "min-height": "36px" },
     ".hero h1": {
