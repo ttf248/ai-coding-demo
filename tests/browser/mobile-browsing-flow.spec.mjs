@@ -146,8 +146,8 @@ test("mobile comparison keeps switches available and zooms the selected original
   await expect(panel.locator("[data-zoom-snapshot]")).toBeFocused();
   await page.evaluate(() => scrollTo(0, 250));
   const switcher = await page.locator(".compare-switcher").boundingBox();
-  expect(switcher.y).toBeGreaterThanOrEqual(0);
-  expect(switcher.y).toBeLessThan(10);
+  const header = await page.locator(".site-header").boundingBox();
+  expect(switcher.y).toBeCloseTo(header.y + header.height, 0);
   await page.locator('[data-mobile="left"]').click();
   await expect(page.locator("#panel-left")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(

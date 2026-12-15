@@ -178,6 +178,13 @@
       runs
         .map((r, i) => {
           const provider = U.modelProvider(data, r);
+          const score = U.scoreValue(r);
+          const value = score ?? r.engineeringReport?.passRate;
+          const metric = U.scoreChip({
+            value,
+            kind: score === null ? "passRate" : "score",
+            state: Number.isFinite(value) ? "rated" : r.score?.status,
+          });
           const heading =
             i === 0 || provider !== U.modelProvider(data, runs[i - 1])
               ? '<h3 class="model-provider">' +
@@ -193,7 +200,7 @@
             .join(" / ");
           return (
             heading +
-            `<button class="model-choice" data-choice="${e(r.id)}" ${slots().some((s) => s !== side && state[s] === r.id) ? "disabled" : ""}><strong>${e(runLabel(r))}</strong><span>${e(r.title)} · ${e(r.date || "日期未记录")}</span><small>${occupied ? "已选 " + occupied + " · " : ""}${seen.has(r.id) ? "已浏览 · " : ""}${r.preview.kind === "none" ? "无预览" : r.preview.embed ? "可预览" : "独立打开"} · ${e(U.completenessLabel(r.input.completeness))} · ${e(U.executionModeText(r))}</small></button>`
+            `<button class="model-choice" data-choice="${e(r.id)}" ${slots().some((s) => s !== side && state[s] === r.id) ? "disabled" : ""}><strong>${U.providerChip(provider, runLabel(r))} ${metric}</strong><span>${e(r.title)} · ${e(r.date || "日期未记录")}</span><small>${occupied ? "已选 " + occupied + " · " : ""}${seen.has(r.id) ? "已浏览 · " : ""}${r.preview.kind === "none" ? "无预览" : r.preview.embed ? "可预览" : "独立打开"} · ${e(U.completenessLabel(r.input.completeness))} · ${e(U.executionModeText(r))}</small></button>`
           );
         })
         .join("") ||

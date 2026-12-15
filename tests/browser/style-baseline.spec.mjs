@@ -266,6 +266,14 @@ for (const width of [1440, 390]) {
     color: "rgb(67, 56, 202)",
     "font-weight": "600",
   };
+  BASELINE["compare@" + width][".model-choice .provider-dot"] = {
+    width: "8px",
+    height: "8px",
+  };
+  BASELINE["compare@" + width][".model-choice .score-chip"] = {
+    "font-size": "12px",
+    "font-weight": "650",
+  };
   BASELINE["home@" + width][".top-contender"] = { height: "32px" };
   BASELINE["home@" + width][".topic-card"] = { "border-radius": "14px" };
   BASELINE[`compare@${width}`]["#live-next"] = {
@@ -416,7 +424,7 @@ BASELINE["home@390"][".quick-filters button"] = {
 BASELINE["topic@390"][".topic-run-facts"] = { "grid-row-start": "4" };
 BASELINE["compare@390"][".compare-switcher"] = {
   position: "sticky",
-  top: "0px",
+  top: "56px",
 };
 BASELINE["compare@390"][".panel-header"]["grid-template-columns"] = "358px";
 

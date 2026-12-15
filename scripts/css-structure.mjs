@@ -8,7 +8,7 @@ export const CSS_BASELINE = {
   acrossFiles: 0,
   // 同一文件里出现两次以上、且声明值完全相同的重复声明数量上限
   repeated: 0,
-  rawColors: 88,
+  rawColors: 10,
 };
 
 export function parseCss(text, media = "") {
