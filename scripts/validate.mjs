@@ -1,3 +1,4 @@
+import { checkEngineering } from "./engineering-suites.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import Ajv from "ajv";
@@ -39,6 +40,7 @@ const schemas = Object.fromEntries(
   ]),
 );
 const catalog = loadCatalog();
+checkEngineering(catalog, check);
 for (const [kind, list] of [
   ["topic", catalog.topics],
   ["prompt", catalog.prompts],

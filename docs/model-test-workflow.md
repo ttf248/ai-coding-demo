@@ -28,7 +28,9 @@ npm ci
 - 构建型前端执行 `npm run build:demo -- <id>`。
 - 非纯前端工程主题（`evaluationTrack: "engineering"`，如 `ticket-ledger-api`、`scheduler-debug-refactor`、`mini-sql-engine`、`dir-sync-cli`）：
   - `--type` 按实际产物选用 `backend`、`cli`、`library` 或 `refactor`；配置了 `harness.starter` 的主题（如 `scheduler-debug-refactor`）在执行 `new:demo` 时会自动将种子仓库复制到 `runs/<run>/workspace/`。
-  - 实现完成后执行 `npm run eval:demo -- <id> --write-run`，运行本地黑盒测试套件、生成 `verification-report.json` 与 `report.html`，并自动填写 `engineeringReport`、`verification` 与 `preview`（`kind: "report"`）。
+  - 实现完成后在 Windows PowerShell 执行 `npm.cmd run eval:demo -- <id> --write-run`，运行本地黑盒测试套件、生成 `verification-report.json` 与 `report.html`，并自动填写 `engineeringReport`、`verification` 与 `preview`（`kind: "report"`）。
+
+公开套件版本与指纹由 [engineering-suites.json](../catalog/engineering-suites.json) 登记。调度器当前使用 v2，已排除测试框架自身计时器的干扰。历史复现可用 `npm.cmd run eval:demo -- <id> --suite-version 1 --out-dir .cache/replay-v1` 导出到新目录。仅当前套件可用 `--write-run` 写入草稿。保存原始产物后，独立验收由主仓库在导入阶段执行。此基线只维护公开套件，不收录主仓库的独立用例、校准样本或实验结果。
 
 之后运行：
 
