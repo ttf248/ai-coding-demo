@@ -3,7 +3,7 @@
 
 在同机双实例下异步受理支付，处理超时、回包丢失、切换通道和进程崩溃，核对逐笔账务。
 
-[打开主题目录](../../topic.html?id=payment-relay) · 工程自动化测试轨道
+[打开主题目录](../../topic.html?id=payment-relay) · 已归档，不再参与后续测试 · 工程自动化测试轨道
 
 [任务正文 v1](prompts/v1/prompt.md) · [参考实现（非模型实验）](../../demos/payment-relay/reference/server.mjs)
 
@@ -12,5 +12,9 @@
 - 测试套件：[demos/payment-relay/harness/suite.json](../../demos/payment-relay/harness/suite.json)
 - 运行入口：[demos/payment-relay/harness/run.mjs](../../demos/payment-relay/harness/run.mjs)（Node.js 22.16+（本机双实例））
 - 执行命令：`npm run eval:demo -- <run-id>`
+
+## 测试状态记录
+
+- 2026-12-15：归档；维护者决定停止后续后端模型测试；保留现有材料作为历史记录
 
 尚无模型实验记录。

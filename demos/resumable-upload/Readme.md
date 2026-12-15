@@ -3,7 +3,7 @@
 
 用二进制 HTTP 验证跨进程偏移竞争、校验失败回滚、断点恢复和有序分片合并。
 
-[打开主题目录](../../topic.html?id=resumable-upload) · 工程自动化测试轨道
+[打开主题目录](../../topic.html?id=resumable-upload) · 已归档，不再参与后续测试 · 工程自动化测试轨道
 
 [任务正文 v1](prompts/v1/prompt.md) · [参考实现（非模型实验）](../../demos/resumable-upload/reference/server.mjs)
 
@@ -12,5 +12,9 @@
 - 测试套件：[demos/resumable-upload/harness/suite.json](../../demos/resumable-upload/harness/suite.json)
 - 运行入口：[demos/resumable-upload/harness/run.mjs](../../demos/resumable-upload/harness/run.mjs)（Node.js 22.16+（本机双实例））
 - 执行命令：`npm run eval:demo -- <run-id>`
+
+## 测试状态记录
+
+- 2026-12-15：归档；维护者决定停止后续后端模型测试；保留现有材料作为历史记录
 
 尚无模型实验记录。

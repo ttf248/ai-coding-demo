@@ -507,7 +507,7 @@
 
 ### 双通道支付中继与故障对账
 
-[主题与版本对比](topic.html?id=payment-relay) · [主题说明](demos/payment-relay/Readme.md)
+[主题与版本对比](topic.html?id=payment-relay) · [主题说明](demos/payment-relay/Readme.md) · 已归档，不再参与后续测试
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|
@@ -569,7 +569,7 @@
 
 ### 多实例断点续传与分片合并
 
-[主题与版本对比](topic.html?id=resumable-upload) · [主题说明](demos/resumable-upload/Readme.md)
+[主题与版本对比](topic.html?id=resumable-upload) · [主题说明](demos/resumable-upload/Readme.md) · 已归档，不再参与后续测试
 
 | 实验 | 模型 / 档位 | 日期 | 提示词 | 预览 |
 |---|---|---|---|---|

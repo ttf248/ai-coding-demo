@@ -35,9 +35,7 @@ test("archived topics are separately browsable and historical experiments remain
     await page.locator("#load-more").click();
   await expect(page.locator(".topic-card")).toHaveCount(
     fixture.topics.filter(
-      (t) =>
-        t.testingStatus === "archived" &&
-        fixture.runs.some((r) => r.topicId === t.id),
+      (t) => t.testingStatus === "archived",
     ).length,
   );
   await expect(page.locator(".topic-card").first()).toContainText("已归档");

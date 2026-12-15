@@ -453,7 +453,7 @@
         if (!all.length && t.harness?.reference) {
           return `<article class="card topic-card engineering-card" data-item="${e(t.id)}">
             ${engineeringPanel(t, null)}
-            <div class="topic-body"><h3><a href="topic.html?id=${e(t.id)}">${e(t.title)}</a></h3>
+            <div class="topic-body"><div class="card-top"><span class="eyebrow">非前端工程</span><div class="card-badges">${U.isTopicArchived(t) ? '<span class="pill">已归档</span>' : ""}${U.evaluationTrackBadge(t)}</div></div><h3><a href="topic.html?id=${e(t.id)}">${e(t.title)}</a></h3>
             <p class="topic-secondary">${e(t.description)}</p></div>
             <div class="card-actions"><a class="enter-board link-button" href="topic.html?id=${e(t.id)}&amp;view=prompt">阅读题目 →</a>
             <a class="preview-link" href="${e(t.harness.reference)}">参考实现 ↗</a></div></article>`;

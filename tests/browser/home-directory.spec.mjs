@@ -864,40 +864,35 @@ test("home distinguishes cumulative counts and selects the displayed screenshot 
   );
 });
 
-test("dual-track homepage separates visual gallery and engineering benchmark cards with blueprint telemetry", async ({
+test("active homepage hides archived engineering cases while archived reports remain available", async ({
   page,
 }) => {
   await page.goto("./");
-  await expect(
-    page.locator('[data-track-section="engineering"]'),
-  ).toBeVisible();
+  await expect(page.locator('[data-track-section="engineering"]')).toHaveCount(0);
   await expect(
     page.locator(".topic-card").first().locator(".topic-cover img"),
   ).toBeVisible();
+  await page.goto("./?testing=active&track=engineering");
+  await expect(page.locator(".engineering-card")).toHaveCount(0);
   await page.goto("./?testing=archived&track=engineering");
   const engCards = page.locator(".engineering-track-grid .engineering-card");
   expect(await engCards.count()).toBeGreaterThan(0);
-  await expect(engCards.first().locator(".topic-placeholder")).toHaveCount(0);
   await expect(
-    engCards.first().locator(".eng-case-strip .eng-cell").first(),
+    page.locator('[data-item="payment-relay"]'),
+  ).toContainText("已归档");
+  await expect(
+    page.locator('[data-item="resumable-upload"]'),
+  ).toContainText("已归档");
+  const reportedCard = page.locator(".engineering-card:has(.eng-case-strip)").first();
+  await expect(
+    reportedCard.locator(".eng-case-strip .eng-cell").first(),
   ).toBeVisible();
-  await engCards.first().locator(".eng-panel-foot").click();
+  await reportedCard.locator(".eng-panel-foot").click();
   await expect(page.locator("#preview-dialog")).toBeVisible();
   await expect(page.locator("#preview-stage iframe")).toHaveCount(1);
   await page.locator("#preview-close").click();
-  await page.goto("./");
-  await page.locator('[data-track="engineering"]').click();
-  await expect(page.locator('[data-track="engineering"]')).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.locator(".topic-cover")).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator('[data-track="engineering"]')).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./?testing=archived&track=engineering");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -941,7 +936,7 @@ test("home Top 3 links match the default board and open the selected attempt", a
   expect(actual).toEqual(ids);
 });
 
-test("backend tasks without submissions expose prompts and separate reference code", async ({
+test("archived backend tasks keep prompts and reference code available", async ({
   page,
 }) => {
   const ids = ["payment-relay", "resumable-upload"];
@@ -955,17 +950,21 @@ test("backend tasks without submissions expose prompts and separate reference co
       }),
     );
   }
-  await page.goto("./?track=engineering");
+  await page.goto("./?testing=archived&track=engineering");
   for (const id of ids) {
     const card = page.locator(`[data-item="${id}"]`);
     await expect(card).toBeVisible();
-    const reference = await card.getByRole("link", { name: /参考实现/ }).getAttribute("href");
+    const reference = await card
+      .getByRole("link", { name: /参考实现/ })
+      .getAttribute("href");
     expect(reference).toBe(`demos/${id}/reference/server.mjs`);
     const response = await page.request.get(reference);
     expect(response.ok()).toBe(true);
     await card.getByRole("link", { name: /阅读题目/ }).click();
     await expect(page.locator("#topic-prompts pre")).toContainText("node server.mjs");
-    await expect(page.locator("#topic-prompts a[href*='reference/']")).toHaveAttribute("href", reference);
+    await expect(
+      page.locator("#topic-prompts a[href*='reference/']"),
+    ).toHaveAttribute("href", reference);
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.goBack();

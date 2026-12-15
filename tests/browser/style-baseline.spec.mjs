@@ -21,8 +21,8 @@ const PAGES = {
 };
 
 const BASELINE = {
-  "newBackend@1440": { ".eng-subnote": { "font-size":"12px" } },
-  "newBackend@390": { ".eng-subnote": { "font-size":"12px" } },
+  "newBackend@1440": { ".eng-subnote": null },
+  "newBackend@390": { ".eng-subnote": null },
   "engineeringHistory@1440": { ".board-warning": { "font-size": "12px", padding:"3px 6px" } },
   "engineeringHistory@390": { ".board-warning": { "font-size": "12px", padding:"3px 6px" } },
   "home@1440": {
@@ -479,7 +479,7 @@ for (const [width, sizes] of [
       const selectors = Object.fromEntries(
         Object.entries(expected).map(([selector, values]) => [
           selector,
-          Object.keys(values),
+          values ? Object.keys(values) : [],
         ]),
       );
       const actual = await page.evaluate((selectors) => {
