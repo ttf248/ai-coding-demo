@@ -181,6 +181,9 @@ export function browserOutputs(catalog) {
     json(rawHref, raw);
     return {
       ...summary,
+      ...(billing?.type === "batch" && billing.batchId
+        ? { batchId: billing.batchId }
+        : {}),
       ...(engineeringReport
         ? {
             engineeringReport: {

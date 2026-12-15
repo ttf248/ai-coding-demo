@@ -573,6 +573,7 @@ for (const file of [
   "assets/model.js",
   "assets/model.css",
   "matrix.html",
+  "assets/batch-compare.js",
   "assets/matrix.js",
   "assets/matrix.css",
   "library.html",
